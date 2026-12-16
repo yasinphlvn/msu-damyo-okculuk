@@ -846,10 +846,16 @@ function resolveShareEndpoints(req, targetMode = 'auto') {
   const reqIsLocal = isLocalHostname(host);
   const reqIsPrivateIp = /^(192\.168\.|10\.|172\.(1[6-9]|2\d|3[0-1])\.)/.test(host.replace(/:\d+$/, ''));
 
+  const isCloudHost = Boolean(
+    process.env.RENDER ||
+      process.env.RENDER_EXTERNAL_URL ||
+      process.env.RAILWAY_ENVIRONMENT ||
+      process.env.FLY_APP_NAME
+  );
   const configuredPublic = normalizePublicUrl(runtimePublicUrl || state.settings.publicUrl || '');
   const requestOnline = !reqIsLocal && !reqIsPrivateIp ? requestBase : '';
   const onlineUrl = configuredPublic || requestOnline;
-  const lanUrls = getLocalLanIPs().map((ip) => `http://${ip}:${PORT}`);
+  const lanUrls = isCloudHost ? [] : getLocalLanIPs().map((ip) => `http://${ip}:${PORT}`);
 
   let activeBaseUrl = requestBase;
   let activeMode = 'local';
