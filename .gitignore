@@ -1,0 +1,5 @@
+node_modules/
+data/archery-db.json
+data/archery-db.json.tmp
+.DS_Store
+*.log

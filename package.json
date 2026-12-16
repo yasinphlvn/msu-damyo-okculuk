@@ -1,0 +1,22 @@
+{
+  "name": "msu-damyo-okculuk",
+  "version": "1.0.0",
+  "description": "MSÜ Deniz Astsubay Meslek Yüksekokulu Okçuluk Takımı — Canlı Müsabaka, Antrenman, Sıralama ve Google Drive Bulut Skor Sistemi (Y·G APEX™ — Dr. Yasin Gökşin)",
+  "main": "server.js",
+  "scripts": {
+    "start": "node server.js",
+    "dev": "node --watch server.js",
+    "test": "node scripts/load-test.js"
+  },
+  "engines": {
+    "node": ">=18.0.0"
+  },
+  "dependencies": {
+    "express": "^4.21.2",
+    "qrcode": "^1.5.4",
+    "socket.io": "^4.8.1"
+  },
+  "devDependencies": {
+    "socket.io-client": "^4.8.1"
+  }
+}

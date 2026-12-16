@@ -1,0 +1,1161 @@
+/* ==========================================================================
+   MSÜ Deniz Astsubay MYO Okçuluk Takımı — Athlete Client Application
+   Brand Architecture: Y·G APEX™ — Dr. Yasin Gökşin
+   ========================================================================== */
+
+(function () {
+  'use strict';
+
+  const STORAGE_KEY = 'msu_damyo_archery_session_v1';
+  const ADMIN_TOKEN_KEY = 'msu_damyo_admin_token';
+
+  const ARROW_SCORE_MAP = {
+    X: 10, '10': 10, '9': 9, '8': 8, '7': 7, '6': 6,
+    '5': 5, '4': 4, '3': 3, '2': 2, '1': 1, M: 0,
+  };
+
+  // Ring radii on 220x220 target SVG (center 110, 110)
+  const RING_RADII = {
+    X: [0, 4],
+    '10': [5, 10],
+    '9': [12, 18.5],
+    '8': [21, 28.5],
+    '7': [31, 38.5],
+    '6': [41, 48.5],
+    '5': [51, 58.5],
+    '4': [61, 68.5],
+    '3': [71, 78.5],
+    '2': [81, 88.5],
+    '1': [91, 98.5],
+    M: [103, 107],
+  };
+
+  // Application State
+  const App = {
+    socket: null,
+    config: null,
+    leaderboards: null,
+    selectedMode: 'competition',
+    selectedDiscipline: 'recurve_indoor',
+    trainingTargetEnds: 0,
+
+    // Active athlete state
+    athlete: null,
+    rankInfo: null,
+    currentArrows: [],
+    editingEndNumber: null,
+    activeTab: 'scoring',
+    lbMode: 'competition',
+    lbDiscipline: 'recurve_indoor',
+
+    // Intro timer handle
+    introTimer: null,
+  };
+
+  // ==========================================================================
+  // DOM REFERENCES
+  // ==========================================================================
+  const $ = (id) => document.getElementById(id);
+
+  const els = {
+    intro: $('brand-intro'),
+    introSoundBtn: $('intro-sound-btn'),
+    introSkipBtn: $('intro-skip-btn'),
+    fxCanvas: $('fx-canvas'),
+    fxBanner: $('fx-banner'),
+    fxBannerTitle: $('fx-banner-title'),
+    fxBannerSub: $('fx-banner-sub'),
+    toastContainer: $('toast-container'),
+
+    brandBadgeBtn: $('brand-badge-btn'),
+    openBrandModalBtn: $('open-brand-modal-btn'),
+    brandModal: $('brand-modal'),
+    closeBrandModal: $('close-brand-modal'),
+    closeBrandModal2: $('close-brand-modal-2'),
+    replayIntroBtn: $('replay-intro-btn'),
+    soundToggleBtn: $('sound-toggle-btn'),
+
+    entryView: $('entry-view'),
+    entrySessionTitle: $('entry-session-title'),
+    entryLiveCount: $('entry-live-count'),
+    tabAthleteEntry: $('tab-athlete-entry'),
+    tabAdminEntry: $('tab-admin-entry'),
+    athleteJoinForm: $('athlete-join-form'),
+    adminLoginForm: $('admin-login-form'),
+    athleteNameInput: $('athlete-name-input'),
+    athleteRankInput: $('athlete-rank-input'),
+    trainingEndsBox: $('training-ends-box'),
+    trainingTargetChips: $('training-target-chips'),
+    disciplineCards: $('discipline-cards'),
+    selectedRuleNote: $('selected-rule-note'),
+    adminPinInput: $('admin-pin-input'),
+
+    athleteView: $('athlete-view'),
+    athleteBottomNav: $('athlete-bottom-nav'),
+    athNameDisplay: $('ath-name-display'),
+    athModeBadge: $('ath-mode-badge'),
+    athDiscBadge: $('ath-disc-badge'),
+    athRankPill: $('ath-rank-pill'),
+    switchSessionBtn: $('switch-session-btn'),
+
+    kpiTotal: $('kpi-total'),
+    kpiEnds: $('kpi-ends'),
+    kpiTens: $('kpi-tens'),
+    kpiXs: $('kpi-xs'),
+    kpiAvg: $('kpi-avg'),
+
+    paneScoring: $('pane-scoring'),
+    paneLeaderboard: $('pane-leaderboard'),
+    paneScorecard: $('pane-scorecard'),
+
+    currentEndTitle: $('current-end-title'),
+    currentEndSub: $('current-end-sub'),
+    currentEndSum: $('current-end-sum'),
+    lockWarningBanner: $('lock-warning-banner'),
+    compoundIndoorHint: $('compound-indoor-hint'),
+    arrowSlots: $('arrow-slots'),
+    scoreKeypad: $('score-keypad'),
+    undoArrowBtn: $('undo-arrow-btn'),
+    submitEndBtn: $('submit-end-btn'),
+    editModeBar: $('edit-mode-bar'),
+    editModeText: $('edit-mode-text'),
+    cancelEditBtn: $('cancel-edit-btn'),
+
+    waTargetSvg: $('wa-target-svg'),
+    targetImpactMarkers: $('target-impact-markers'),
+    targetCaption: $('target-caption'),
+    miniTop3List: $('mini-top3-list'),
+
+    lbDisciplineTabs: $('lb-discipline-tabs'),
+    lbPodium: $('lb-podium'),
+    lbTableBody: $('lb-table-body'),
+
+    scorecardHalvesInfo: $('scorecard-halves-info'),
+    scorecardTableBody: $('scorecard-table-body'),
+    deleteLastEndBtn: $('delete-last-end-btn'),
+    scorecardDistribution: $('scorecard-distribution'),
+    statBestEnd: $('stat-best-end'),
+    statAvgEnd: $('stat-avg-end'),
+    statNines: $('stat-nines'),
+    statMisses: $('stat-misses'),
+  };
+
+  // ==========================================================================
+  // UTILITIES & TOASTS
+  // ==========================================================================
+  function escapeHtml(str) {
+    return String(str ?? '')
+      .replace(/&/g, '&amp;')
+      .replace(/</g, '&lt;')
+      .replace(/>/g, '&gt;')
+      .replace(/"/g, '&quot;')
+      .replace(/'/g, '&#39;');
+  }
+
+  function showToast(msg, type = 'info') {
+    const div = document.createElement('div');
+    div.className = `toast ${type}`;
+    div.textContent = msg;
+    els.toastContainer.appendChild(div);
+    setTimeout(() => {
+      div.style.opacity = '0';
+      div.style.transform = 'translateX(20px)';
+      div.style.transition = 'all 0.25s ease';
+      setTimeout(() => div.remove(), 260);
+    }, 3200);
+  }
+
+  function arrowColorClass(val) {
+    const v = String(val).toUpperCase();
+    if (v === 'X') return 'ring-x';
+    if (v === '10' || v === '9') return 'ring-gold';
+    if (v === '8' || v === '7') return 'ring-red';
+    if (v === '6' || v === '5') return 'ring-blue';
+    if (v === '4' || v === '3') return 'ring-black';
+    if (v === '2' || v === '1') return 'ring-white';
+    return 'ring-miss';
+  }
+
+  function updateSoundIcon() {
+    els.soundToggleBtn.textContent = window.ArcherySound.muted ? '🔇' : '🔊';
+  }
+
+  // ==========================================================================
+  // EA-GAMES-STYLE BRAND INTRO CONTROLLER
+  // ==========================================================================
+  function playCinematicIntro(withSound = false) {
+    if (App.introTimer) clearTimeout(App.introTimer);
+    // Restart CSS animations cleanly by cloning stage node
+    const stage = els.intro.querySelector('.intro-stage');
+    if (stage) {
+      const fresh = stage.cloneNode(true);
+      stage.replaceWith(fresh);
+    }
+    els.intro.classList.remove('fade-out');
+    els.intro.style.display = 'flex';
+
+    if (withSound) {
+      window.ArcherySound.setMuted(false);
+      updateSoundIcon();
+      window.ArcherySound.unlock();
+      window.ArcherySound.playBrandIntro();
+    } else {
+      // Attempt Web Audio if already unlocked
+      try {
+        window.ArcherySound.playBrandIntro();
+      } catch {
+        // Ignored until user interacts
+      }
+    }
+
+    App.introTimer = setTimeout(() => {
+      dismissIntro();
+    }, 3650);
+  }
+
+  function dismissIntro() {
+    if (App.introTimer) {
+      clearTimeout(App.introTimer);
+      App.introTimer = null;
+    }
+    els.intro.classList.add('fade-out');
+    setTimeout(() => {
+      els.intro.style.display = 'none';
+    }, 660);
+  }
+
+  // ==========================================================================
+  // PARTICLE & CONFETTI CELEBRATION ENGINE (10 / X / PERFECT END)
+  // ==========================================================================
+  const FX = {
+    particles: [],
+    animId: null,
+    bannerTimer: null,
+
+    resize() {
+      const dpr = Math.min(window.devicePixelRatio || 1, 2);
+      els.fxCanvas.width = window.innerWidth * dpr;
+      els.fxCanvas.height = window.innerHeight * dpr;
+      const ctx = els.fxCanvas.getContext('2d');
+      ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
+    },
+
+    burst(type) {
+      const cx = window.innerWidth / 2;
+      const cy = window.innerHeight * 0.34;
+      let count = 34;
+      let palette = ['#FACC15', '#FDE047', '#F59E0B', '#FFFFFF'];
+
+      if (type === 'X') {
+        count = 72;
+        palette = ['#FACC15', '#FDE047', '#C8102E', '#FFFFFF', '#F59E0B'];
+      } else if (type === 'PERFECT') {
+        count = 115;
+        palette = ['#FACC15', '#E8C75E', '#C8102E', '#38BDF8', '#FFFFFF'];
+      }
+
+      for (let i = 0; i < count; i++) {
+        const angle = (Math.PI * 2 * i) / count + (Math.random() - 0.5) * 0.4;
+        const speed = (type === 'PERFECT' ? 5.5 : 4.2) + Math.random() * 7.5;
+        this.particles.push({
+          x: cx + (Math.random() - 0.5) * 32,
+          y: cy + (Math.random() - 0.5) * 24,
+          vx: Math.cos(angle) * speed,
+          vy: Math.sin(angle) * speed - (type === 'PERFECT' ? 3.5 : 2.2),
+          size: 3.5 + Math.random() * 5.5,
+          color: palette[Math.floor(Math.random() * palette.length)],
+          alpha: 1,
+          decay: 0.013 + Math.random() * 0.012,
+          rot: Math.random() * Math.PI * 2,
+          vrot: (Math.random() - 0.5) * 0.25,
+          shape: Math.random() > 0.45 ? 'rect' : 'circle',
+        });
+      }
+
+      if (!this.animId) this.loop();
+    },
+
+    showBanner(kind, title, sub) {
+      if (this.bannerTimer) clearTimeout(this.bannerTimer);
+      els.fxBanner.className = 'fx-banner';
+      void els.fxBanner.offsetWidth; // trigger reflow
+      els.fxBannerTitle.textContent = title;
+      els.fxBannerSub.textContent = sub;
+      els.fxBanner.classList.add(kind, 'show');
+      this.bannerTimer = setTimeout(() => {
+        els.fxBanner.classList.remove('show');
+      }, 1500);
+    },
+
+    loop() {
+      const ctx = els.fxCanvas.getContext('2d');
+      ctx.clearRect(0, 0, window.innerWidth, window.innerHeight);
+
+      for (let i = this.particles.length - 1; i >= 0; i--) {
+        const p = this.particles[i];
+        p.x += p.vx;
+        p.y += p.vy;
+        p.vy += 0.22; // gravity
+        p.vx *= 0.985;
+        p.rot += p.vrot;
+        p.alpha -= p.decay;
+
+        if (p.alpha <= 0) {
+          this.particles.splice(i, 1);
+          continue;
+        }
+
+        ctx.save();
+        ctx.globalAlpha = p.alpha;
+        ctx.translate(p.x, p.y);
+        ctx.rotate(p.rot);
+        ctx.fillStyle = p.color;
+        if (p.shape === 'rect') {
+          ctx.fillRect(-p.size / 2, -p.size / 3, p.size, p.size * 0.65);
+        } else {
+          ctx.beginPath();
+          ctx.arc(0, 0, p.size / 2, 0, Math.PI * 2);
+          ctx.fill();
+        }
+        ctx.restore();
+      }
+
+      if (this.particles.length > 0) {
+        this.animId = requestAnimationFrame(() => this.loop());
+      } else {
+        this.animId = null;
+        ctx.clearRect(0, 0, window.innerWidth, window.innerHeight);
+      }
+    },
+  };
+
+  window.addEventListener('resize', () => FX.resize());
+
+  // ==========================================================================
+  // ENTRY SCREEN RENDERING
+  // ==========================================================================
+  function renderDisciplineCards() {
+    if (!App.config) return;
+    const { disciplines, disciplineOrder } = App.config;
+    const counts = App.leaderboards?.counts?.[App.selectedMode] || {};
+
+    els.disciplineCards.innerHTML = disciplineOrder
+      .map((id) => {
+        const d = disciplines[id];
+        const activeCount = counts[id] || 0;
+        const selected = App.selectedDiscipline === id ? 'selected' : '';
+        return `
+          <button type="button" class="disc-card ${selected}" data-disc="${id}">
+            <div class="disc-top">
+              <span class="disc-bow">${escapeHtml(d.name)}</span>
+              <span class="disc-dist">${escapeHtml(d.distance)}</span>
+            </div>
+            <div class="disc-specs">
+              <span>🏹 ${d.arrowsPerEnd} Ok/Seri</span>
+              <span>📋 ${d.officialEnds} Seri (${d.maxScore} Puan)</span>
+            </div>
+            <div class="disc-count-chip">
+              ● Şu an ${activeCount} sporcu (${App.selectedMode === 'competition' ? 'Müsabaka' : 'Antrenman'})
+            </div>
+          </button>
+        `;
+      })
+      .join('');
+
+    const selectedDisc = disciplines[App.selectedDiscipline];
+    if (selectedDisc) {
+      els.selectedRuleNote.textContent = `ℹ️ ${selectedDisc.ruleSummary}`;
+    }
+
+    els.disciplineCards.querySelectorAll('.disc-card').forEach((btn) => {
+      btn.addEventListener('click', () => {
+        window.ArcherySound.unlock();
+        window.ArcherySound.playClick();
+        App.selectedDiscipline = btn.dataset.disc;
+        renderDisciplineCards();
+      });
+    });
+  }
+
+  function updateEntryLiveHeader() {
+    if (!App.leaderboards) return;
+    els.entrySessionTitle.textContent = App.leaderboards.sessionTitle || 'MSÜ DAMYO Okçuluk — Canlı Skor';
+    const total = App.leaderboards.counts?.totalAthletes || 0;
+    const online = App.leaderboards.counts?.onlineCount || 0;
+    els.entryLiveCount.textContent =
+      total > 0 ? `${online} Çevrimiçi • ${total} Sporcu Kayıtlı` : 'Canlı Sistem Hazır';
+    renderDisciplineCards();
+  }
+
+  // ==========================================================================
+  // ACTIVE ATHLETE UI RENDERING
+  // ==========================================================================
+  function getCurrentDiscipline() {
+    if (!App.config || !App.athlete) return null;
+    return App.config.disciplines[App.athlete.disciplineId];
+  }
+
+  function renderAthleteWorkspace() {
+    const ath = App.athlete;
+    const disc = getCurrentDiscipline();
+    if (!ath || !disc) return;
+
+    els.athNameDisplay.textContent = ath.rankTitle ? `${ath.name} (${ath.rankTitle})` : ath.name;
+    els.athModeBadge.textContent = ath.mode === 'competition' ? '🏆 MÜSABAKA' : '🎯 ANTRENMAN';
+    els.athModeBadge.className = `badge ${ath.mode === 'competition' ? 'badge-comp' : 'badge-train'}`;
+    els.athDiscBadge.textContent = `${disc.shortName.toLocaleUpperCase('tr-TR')} • ${disc.distance}`;
+
+    // Rank pill in own discipline
+    const rank = App.rankInfo?.rank;
+    const totalInDisc = App.rankInfo?.totalInDiscipline || 1;
+    els.athRankPill.textContent = rank ? `🏆 #${rank} / ${totalInDisc}` : '🏆 —';
+
+    // KPI tiles
+    els.kpiTotal.textContent = `${ath.totalScore}`;
+    const targetEndCount =
+      ath.mode === 'competition'
+        ? disc.officialEnds
+        : ath.trainingTargetEnds > 0
+          ? ath.trainingTargetEnds
+          : '∞';
+    els.kpiEnds.textContent = `${ath.endsCompleted}/${targetEndCount}`;
+    els.kpiTens.textContent = `${ath.tensAndXs}`;
+    els.kpiXs.textContent = `${ath.xs}`;
+    els.kpiAvg.textContent = Number(ath.averagePerArrow || 0).toFixed(2);
+
+    // Lock & compound indoor hints
+    const isLocked = ath.mode === 'competition' && Boolean(App.leaderboards?.competitionLocked);
+    els.lockWarningBanner.classList.toggle('hidden', !isLocked);
+    els.compoundIndoorHint.classList.toggle('hidden', !disc.compoundInnerTen);
+
+    renderCurrentEndSlots();
+    renderMiniTop3();
+    renderScorecard();
+    renderLeaderboard();
+  }
+
+  function renderCurrentEndSlots() {
+    const ath = App.athlete;
+    const disc = getCurrentDiscipline();
+    if (!ath || !disc) return;
+
+    const isEditing = App.editingEndNumber !== null;
+    const endNum = isEditing ? App.editingEndNumber : ath.endsCompleted + 1;
+    const isRoundDone = !isEditing && ath.isComplete;
+    const isLocked = ath.mode === 'competition' && Boolean(App.leaderboards?.competitionLocked);
+
+    if (isRoundDone) {
+      els.currentEndTitle.textContent = `✅ Tur Tamamlandı (${ath.endsCompleted} Seri)`;
+      els.currentEndSub.textContent = 'Tebrikler! Skor kartından önceki serileri inceleyebilir veya canlı sıralamaya bakabilirsiniz.';
+    } else if (isEditing) {
+      els.currentEndTitle.textContent = `✏️ Seri #${endNum} Düzenleniyor`;
+      els.currentEndSub.textContent = 'Yeni ok değerlerini girip kaydedin.';
+    } else {
+      els.currentEndTitle.textContent = `Seri #${endNum} — ${disc.arrowsPerEnd} Ok`;
+      els.currentEndSub.textContent = 'Her ok puanına dokunun (X/10 girişinde alkış & efekt!).';
+    }
+
+    els.editModeBar.classList.toggle('hidden', !isEditing);
+    if (isEditing) {
+      els.editModeText.textContent = `Seri #${endNum} düzenleniyor`;
+    }
+
+    // Sum of currently entered arrows
+    const currentSum = App.currentArrows.reduce((acc, a) => acc + (ARROW_SCORE_MAP[a] ?? 0), 0);
+    els.currentEndSum.textContent = `Seri: ${currentSum}`;
+
+    els.arrowSlots.className = `arrow-slots cols-${disc.arrowsPerEnd}`;
+    let slotsHtml = '';
+    for (let i = 0; i < disc.arrowsPerEnd; i++) {
+      const val = App.currentArrows[i];
+      const isNext = !val && i === App.currentArrows.length && !isRoundDone && !isLocked;
+      if (val) {
+        slotsHtml += `
+          <button type="button" class="arrow-slot filled ${arrowColorClass(val)}" data-slot-idx="${i}" title="Değiştirmek için tıkla">
+            <span>${val}</span>
+            <span class="arrow-slot-num">${i + 1}. OK</span>
+          </button>
+        `;
+      } else {
+        slotsHtml += `
+          <div class="arrow-slot ${isNext ? 'active-next' : ''}">
+            <span>•</span>
+            <span class="arrow-slot-num">${i + 1}. OK</span>
+          </div>
+        `;
+      }
+    }
+    els.arrowSlots.innerHTML = slotsHtml;
+
+    // Allow tapping a filled slot to remove it for quick edit
+    els.arrowSlots.querySelectorAll('button.arrow-slot').forEach((btn) => {
+      btn.addEventListener('click', () => {
+        const idx = Number(btn.dataset.slotIdx);
+        if (!Number.isNaN(idx)) {
+          App.currentArrows.splice(idx, 1);
+          window.ArcherySound.playClick();
+          renderCurrentEndSlots();
+          renderTargetMarkers();
+        }
+      });
+    });
+
+    // Enable/disable keypad & submit button
+    const canInput = !isLocked && !isRoundDone;
+    els.scoreKeypad.querySelectorAll('button').forEach((btn) => {
+      btn.disabled = !canInput || App.currentArrows.length >= disc.arrowsPerEnd;
+    });
+    els.undoArrowBtn.disabled = !canInput || App.currentArrows.length === 0;
+    els.submitEndBtn.disabled = !canInput || App.currentArrows.length !== disc.arrowsPerEnd;
+    els.submitEndBtn.textContent = isEditing ? `✓ SERİ #${endNum} GÜNCELLE` : `✓ SERİ #${endNum} KAYDET`;
+  }
+
+  function renderTargetMarkers(flashVal = null) {
+    const markersGroup = els.targetImpactMarkers;
+    markersGroup.innerHTML = '';
+
+    App.currentArrows.forEach((val, idx) => {
+      const [rMin, rMax] = RING_RADII[val] || [90, 96];
+      // Deterministic spread angle per arrow index so dots don't stack
+      const angle = ((idx * 137.5 + (ARROW_SCORE_MAP[val] || 0) * 29) * Math.PI) / 180;
+      const radius = rMin + (rMax - rMin) * 0.55;
+      const cx = 110 + Math.cos(angle) * radius;
+      const cy = 110 + Math.sin(angle) * radius;
+
+      const dot = document.createElementNS('http://www.w3.org/2000/svg', 'circle');
+      dot.setAttribute('cx', cx.toFixed(1));
+      dot.setAttribute('cy', cy.toFixed(1));
+      dot.setAttribute('r', '4.3');
+      dot.setAttribute('fill', val === 'X' || val === '10' ? '#C8102E' : '#06101F');
+      dot.setAttribute('stroke', '#FFFFFF');
+      dot.setAttribute('stroke-width', '1.6');
+      markersGroup.appendChild(dot);
+    });
+
+    if (flashVal) {
+      const ringEl = els.waTargetSvg.querySelector(`[data-ring="${flashVal}"]`);
+      if (ringEl) {
+        ringEl.classList.remove('target-hit-flash');
+        void ringEl.getBoundingClientRect();
+        ringEl.classList.add('target-hit-flash');
+      }
+      const labels = {
+        X: '★ TAM MERKEZ (X — 10 PUAN)!',
+        '10': '🎯 10 PUAN — ALTIN MERKEZ!',
+        '9': 'Altın halka — 9 puan',
+        M: 'Iska (0 puan) — bir sonraki okta odaklan!',
+      };
+      els.targetCaption.textContent = labels[flashVal] || `Hedef isabeti: ${flashVal} puan`;
+    } else if (App.currentArrows.length === 0) {
+      els.targetCaption.textContent = 'Ok puanı girdiğinizde hedef halkası canlı tepki verir.';
+    }
+  }
+
+  function renderMiniTop3() {
+    if (!App.athlete || !App.leaderboards) return;
+    const list = App.leaderboards.boards?.[App.athlete.mode]?.[App.athlete.disciplineId] || [];
+    const top3 = list.slice(0, 3);
+    if (top3.length === 0) {
+      els.miniTop3List.innerHTML = '<div style="color:var(--text-muted);">Henüz puan girilmedi.</div>';
+      return;
+    }
+    const medals = ['🥇', '🥈', '🥉'];
+    els.miniTop3List.innerHTML = top3
+      .map((item, idx) => {
+        const isMe = item.id === App.athlete.id;
+        return `
+          <div style="display:flex; justify-content:space-between; align-items:center; padding:6px 9px; border-radius:8px; background:${isMe ? 'rgba(212,175,55,0.18)' : 'rgba(4,11,22,0.55)'}; border:1px solid ${isMe ? 'rgba(212,175,55,0.5)' : 'rgba(148,163,184,0.12)'};">
+            <span>${medals[idx] || `#${item.rank}`} <strong>${escapeHtml(item.name)}</strong></span>
+            <span class="mono" style="color:var(--gold-300); font-weight:700;">${item.totalScore}</span>
+          </div>
+        `;
+      })
+      .join('');
+  }
+
+  function renderLeaderboard() {
+    if (!App.config || !App.leaderboards) return;
+    const { disciplines, disciplineOrder } = App.config;
+
+    // Mode toggle highlight
+    document.querySelectorAll('.lb-mode-btn').forEach((btn) => {
+      btn.classList.toggle('active', btn.dataset.lbMode === App.lbMode);
+    });
+
+    // Discipline filter tabs with live counts
+    const modeCounts = App.leaderboards.counts?.[App.lbMode] || {};
+    els.lbDisciplineTabs.innerHTML = disciplineOrder
+      .map((id) => {
+        const d = disciplines[id];
+        const cnt = modeCounts[id] || 0;
+        const isActive = App.lbDiscipline === id;
+        const isMyOwn = App.athlete && App.athlete.disciplineId === id && App.athlete.mode === App.lbMode;
+        return `
+          <button type="button" class="filter-tab ${isActive ? 'active' : ''}" data-lb-disc="${id}">
+            <span>${escapeHtml(d.shortName)} (${d.distance})</span>
+            ${isMyOwn ? '<span style="color:#5eead4;">★</span>' : ''}
+            <span class="filter-count">${cnt}</span>
+          </button>
+        `;
+      })
+      .join('');
+
+    els.lbDisciplineTabs.querySelectorAll('.filter-tab').forEach((btn) => {
+      btn.addEventListener('click', () => {
+        window.ArcherySound.playClick();
+        App.lbDiscipline = btn.dataset.lbDisc;
+        renderLeaderboard();
+      });
+    });
+
+    const list = App.leaderboards.boards?.[App.lbMode]?.[App.lbDiscipline] || [];
+    const medals = ['🥇', '🥈', '🥉'];
+
+    if (list.length === 0) {
+      els.lbPodium.innerHTML = '';
+      els.lbTableBody.innerHTML = `
+        <tr><td colspan="8" class="empty-state">
+          Bu kategori ve modda henüz aktif sporcu bulunmuyor.
+        </td></tr>
+      `;
+      return;
+    }
+
+    // Top 3 Podium Cards
+    els.lbPodium.innerHTML = list
+      .slice(0, 3)
+      .map((r, i) => `
+        <div class="podium-card rank-${i + 1}">
+          <div style="display:flex; align-items:center; gap:9px; min-width:0;">
+            <span class="podium-medal">${medals[i]}</span>
+            <div style="min-width:0;">
+              <div style="font-weight:700; white-space:nowrap; overflow:hidden; text-overflow:ellipsis;">${escapeHtml(r.name)}</div>
+              <div style="font-size:0.73rem; color:var(--text-secondary);">10+X: ${r.tensAndXs} • X: ${r.xs} • Ort: ${r.averagePerArrow.toFixed(2)}</div>
+            </div>
+          </div>
+          <div class="podium-score">${r.totalScore}</div>
+        </div>
+      `)
+      .join('');
+
+    // Full Table
+    els.lbTableBody.innerHTML = list
+      .map((r) => {
+        const isMe = App.athlete && r.id === App.athlete.id;
+        const lastArrowsHtml = r.lastEnd
+          ? r.lastEnd.arrows.map((a) => `<span class="arrow-pill ${arrowColorClass(a)}">${a}</span>`).join('')
+          : '<span style="color:var(--text-muted);">—</span>';
+        const endCap = r.mode === 'competition' ? `/${r.officialEnds}` : r.trainingTargetEnds > 0 ? `/${r.trainingTargetEnds}` : '';
+        return `
+          <tr class="${isMe ? 'is-me' : ''}">
+            <td class="mono" style="font-weight:800; color:var(--gold-300);">#${r.rank}</td>
+            <td>
+              <span class="online-dot ${r.online ? 'on' : ''}" title="${r.online ? 'Çevrimiçi' : 'Bağlantı beklemede'}"></span>
+              <strong>${escapeHtml(r.name)}</strong>
+              ${r.rankTitle ? `<div style="font-size:0.72rem; color:var(--text-muted); margin-left:14px;">${escapeHtml(r.rankTitle)}</div>` : ''}
+            </td>
+            <td class="mono">${r.endsCompleted}${endCap}</td>
+            <td>${lastArrowsHtml}</td>
+            <td class="mono">${r.tensAndXs}</td>
+            <td class="mono">${r.xs}</td>
+            <td class="mono">${r.averagePerArrow.toFixed(2)}</td>
+            <td class="mono" style="font-size:1rem; font-weight:800; color:var(--gold-300);">${r.totalScore}</td>
+          </tr>
+        `;
+      })
+      .join('');
+  }
+
+  function renderScorecard() {
+    const ath = App.athlete;
+    const disc = getCurrentDiscipline();
+    if (!ath || !disc) return;
+
+    els.scorecardHalvesInfo.textContent = `1. Yarı (${disc.halfEnds} Seri): ${ath.firstHalfScore} • 2. Yarı: ${ath.secondHalfScore} • Genel Toplam: ${ath.totalScore}`;
+    const isLocked = ath.mode === 'competition' && Boolean(App.leaderboards?.competitionLocked);
+    els.deleteLastEndBtn.disabled = isLocked || ath.ends.length === 0;
+
+    if (ath.ends.length === 0) {
+      els.scorecardTableBody.innerHTML = '<tr><td colspan="5" class="empty-state">Henüz seri girilmedi. "Puan Girişi" sekmesinden ilk serinizi kaydedin.</td></tr>';
+    } else {
+      els.scorecardTableBody.innerHTML = ath.ends
+        .map((e) => {
+          const pills = e.arrows.map((a) => `<span class="arrow-pill ${arrowColorClass(a)}">${a}</span>`).join('');
+          const editBtn = isLocked
+            ? '<span style="font-size:0.74rem; color:var(--text-muted);">Kilitli</span>'
+            : `<button type="button" class="btn-secondary edit-end-btn" data-end="${e.endNumber}" style="padding:4px 9px; font-size:0.74rem;">Düzenle</button>`;
+          return `
+            <tr>
+              <td class="mono" style="font-weight:700; color:var(--gold-300);">S${e.endNumber}</td>
+              <td>${pills}</td>
+              <td class="mono" style="font-weight:700;">${e.endTotal}</td>
+              <td class="mono" style="font-weight:800; color:var(--gold-300);">${e.runningTotal}</td>
+              <td>${editBtn}</td>
+            </tr>
+          `;
+        })
+        .join('');
+
+      els.scorecardTableBody.querySelectorAll('.edit-end-btn').forEach((btn) => {
+        btn.addEventListener('click', () => {
+          const endNo = Number(btn.dataset.end);
+          const targetEnd = ath.ends.find((e) => e.endNumber === endNo);
+          if (!targetEnd) return;
+          App.editingEndNumber = endNo;
+          App.currentArrows = [...targetEnd.arrows];
+          switchAthleteTab('scoring');
+          renderCurrentEndSlots();
+          renderTargetMarkers();
+          showToast(`Seri #${endNo} düzenleme modunda açıldı.`);
+        });
+      });
+    }
+
+    // Hit distribution bars
+    const buckets = [
+      { label: 'X', count: 0, color: '#fde047' },
+      { label: '10', count: 0, color: '#facc15' },
+      { label: '9', count: 0, color: '#eab308' },
+      { label: '8 - 7', count: 0, color: '#dc2626' },
+      { label: '6 - 5', count: 0, color: '#2563eb' },
+      { label: '4 - 1', count: 0, color: '#64748b' },
+      { label: 'M (0)', count: 0, color: '#475569' },
+    ];
+    for (const end of ath.ends) {
+      for (const a of end.arrows) {
+        if (a === 'X') buckets[0].count++;
+        else if (a === '10') buckets[1].count++;
+        else if (a === '9') buckets[2].count++;
+        else if (a === '8' || a === '7') buckets[3].count++;
+        else if (a === '6' || a === '5') buckets[4].count++;
+        else if (a === 'M') buckets[6].count++;
+        else buckets[5].count++;
+      }
+    }
+    const totalArrows = Math.max(1, ath.arrowsShot);
+    els.scorecardDistribution.innerHTML = buckets
+      .map((b) => {
+        const pct = Math.round((b.count / totalArrows) * 100);
+        return `
+          <div class="dist-bar-row">
+            <span class="mono" style="font-weight:700;">${b.label}</span>
+            <div class="dist-bar-track">
+              <div class="dist-bar-fill" style="width:${pct}%; background:${b.color};"></div>
+            </div>
+            <span class="mono" style="text-align:right; color:var(--text-secondary);">${b.count}</span>
+          </div>
+        `;
+      })
+      .join('');
+
+    els.statBestEnd.textContent = ath.bestEndScore;
+    els.statAvgEnd.textContent = Number(ath.averagePerEnd || 0).toFixed(2);
+    els.statNines.textContent = ath.nines;
+    els.statMisses.textContent = ath.misses;
+  }
+
+  function switchAthleteTab(tab) {
+    App.activeTab = tab;
+    els.paneScoring.classList.toggle('hidden', tab !== 'scoring');
+    els.paneLeaderboard.classList.toggle('hidden', tab !== 'leaderboard');
+    els.paneScorecard.classList.toggle('hidden', tab !== 'scorecard');
+
+    els.athleteBottomNav.querySelectorAll('.nav-tab-btn').forEach((btn) => {
+      btn.classList.toggle('active', btn.dataset.tab === tab);
+    });
+
+    if (tab === 'leaderboard') renderLeaderboard();
+    if (tab === 'scorecard') renderScorecard();
+  }
+
+  // ==========================================================================
+  // JOIN / SUBMIT / SOCKET LOGIC
+  // ==========================================================================
+  function saveLocalSession(ath) {
+    localStorage.setItem(
+      STORAGE_KEY,
+      JSON.stringify({
+        athleteId: ath.id,
+        name: ath.name,
+        rankTitle: ath.rankTitle || '',
+        mode: ath.mode,
+        disciplineId: ath.disciplineId,
+        trainingTargetEnds: ath.trainingTargetEnds || 0,
+      })
+    );
+  }
+
+  function joinAsAthlete(payload, silent = false) {
+    App.socket.emit('athlete:join', payload, (res) => {
+      if (!res || !res.ok) {
+        if (!silent) showToast(res?.error || 'Katılım başarısız.', 'error');
+        return;
+      }
+      App.athlete = res.athlete;
+      App.rankInfo = res.rankInfo;
+      App.currentArrows = [];
+      App.editingEndNumber = null;
+      App.lbMode = res.athlete.mode;
+      App.lbDiscipline = res.athlete.disciplineId;
+      saveLocalSession(res.athlete);
+
+      els.entryView.classList.add('hidden');
+      els.athleteView.classList.remove('hidden');
+      els.athleteBottomNav.classList.remove('hidden');
+
+      switchAthleteTab('scoring');
+      renderAthleteWorkspace();
+      renderTargetMarkers();
+
+      if (!silent) {
+        window.ArcherySound.playEndSaved(false);
+        showToast(`Hoş geldin ${res.athlete.name}! ${res.discipline.shortName} skor kartın hazır.`, 'success');
+      }
+    });
+  }
+
+  function handleArrowTap(scoreVal) {
+    const disc = getCurrentDiscipline();
+    if (!disc || App.currentArrows.length >= disc.arrowsPerEnd) return;
+
+    window.ArcherySound.unlock();
+    window.ArcherySound.playArrowShot(scoreVal);
+
+    App.currentArrows.push(scoreVal);
+    renderCurrentEndSlots();
+    renderTargetMarkers(scoreVal);
+
+    // Visual celebration on 10 or X!
+    if (scoreVal === 'X') {
+      FX.burst('X');
+      FX.showBanner('fx-x', '★ TAM İSABET — X! ★', 'İÇ 10 • OLİMPİK MERKEZ');
+    } else if (scoreVal === '10') {
+      FX.burst('10');
+      FX.showBanner('fx-ten', '+10 MERKEZ!', 'ALTIN HALKA İSABETİ');
+    }
+  }
+
+  function handleSubmitEnd() {
+    const ath = App.athlete;
+    const disc = getCurrentDiscipline();
+    if (!ath || !disc || App.currentArrows.length !== disc.arrowsPerEnd) return;
+
+    els.submitEndBtn.disabled = true;
+
+    if (App.editingEndNumber !== null) {
+      const endNum = App.editingEndNumber;
+      App.socket.emit(
+        'score:updateEnd',
+        { athleteId: ath.id, endNumber: endNum, arrows: App.currentArrows },
+        (res) => {
+          if (!res || !res.ok) {
+            showToast(res?.error || 'Seri güncellenemedi.', 'error');
+            renderCurrentEndSlots();
+            return;
+          }
+          App.athlete = res.athlete;
+          App.rankInfo = res.rankInfo;
+          App.editingEndNumber = null;
+          App.currentArrows = [];
+          window.ArcherySound.playEndSaved(false);
+          showToast(`Seri #${endNum} güncellendi.`, 'success');
+          renderAthleteWorkspace();
+          renderTargetMarkers();
+        }
+      );
+      return;
+    }
+
+    App.socket.emit(
+      'score:submitEnd',
+      { athleteId: ath.id, arrows: App.currentArrows },
+      (res) => {
+        if (!res || !res.ok) {
+          showToast(res?.error || 'Seri kaydedilemedi.', 'error');
+          renderCurrentEndSlots();
+          return;
+        }
+
+        App.athlete = res.athlete;
+        App.rankInfo = res.rankInfo;
+        App.currentArrows = [];
+
+        if (res.isPerfectEnd) {
+          window.ArcherySound.playEndSaved(true);
+          FX.burst('PERFECT');
+          FX.showBanner('fx-perfect', '🏆 MÜKEMMEL SERİ!', `${res.lastEnd.endTotal} / ${res.lastEnd.endTotal} TAM PUAN`);
+        } else {
+          window.ArcherySound.playEndSaved(false);
+          if (res.rankImproved) {
+            setTimeout(() => window.ArcherySound.playRankUp(), 380);
+            showToast(`📈 Sıralamada yükseldin! Yeni sıran: #${res.rankInfo.rank}`, 'success');
+          } else {
+            showToast(`Seri #${res.lastEnd.endNumber} kaydedildi (${res.lastEnd.endTotal} puan).`, 'success');
+          }
+        }
+
+        renderAthleteWorkspace();
+        renderTargetMarkers();
+      }
+    );
+  }
+
+  // ==========================================================================
+  // EVENT BINDINGS & INIT
+  // ==========================================================================
+  function bindEvents() {
+    // Intro controls
+    els.introSkipBtn.addEventListener('click', () => {
+      window.ArcherySound.unlock();
+      dismissIntro();
+    });
+    els.introSoundBtn.addEventListener('click', () => {
+      playCinematicIntro(true);
+      els.introSoundBtn.textContent = '🔊 Ses Aktif';
+    });
+
+    // Sound toggle
+    els.soundToggleBtn.addEventListener('click', () => {
+      const muted = window.ArcherySound.toggleMute();
+      updateSoundIcon();
+      showToast(muted ? '🔇 Ses efektleri kapatıldı.' : '🔊 Okçuluk ses efektleri aktif.');
+    });
+
+    // Brand showcase modal
+    const openBrandModal = () => {
+      window.ArcherySound.unlock();
+      window.ArcherySound.playClick();
+      els.brandModal.classList.remove('hidden');
+    };
+    const closeBrandModal = () => els.brandModal.classList.add('hidden');
+
+    els.brandBadgeBtn.addEventListener('click', openBrandModal);
+    els.openBrandModalBtn.addEventListener('click', openBrandModal);
+    els.closeBrandModal.addEventListener('click', closeBrandModal);
+    els.closeBrandModal2.addEventListener('click', closeBrandModal);
+    els.brandModal.addEventListener('click', (e) => {
+      if (e.target === els.brandModal) closeBrandModal();
+    });
+    els.replayIntroBtn.addEventListener('click', () => {
+      closeBrandModal();
+      playCinematicIntro(true);
+    });
+
+    // Entry tabs (Athlete vs Admin)
+    els.tabAthleteEntry.addEventListener('click', () => {
+      els.tabAthleteEntry.classList.add('active');
+      els.tabAdminEntry.classList.remove('active');
+      els.athleteJoinForm.classList.remove('hidden');
+      els.adminLoginForm.classList.add('hidden');
+    });
+    els.tabAdminEntry.addEventListener('click', () => {
+      els.tabAdminEntry.classList.add('active');
+      els.tabAthleteEntry.classList.remove('active');
+      els.adminLoginForm.classList.remove('hidden');
+      els.athleteJoinForm.classList.add('hidden');
+      els.adminPinInput.focus();
+    });
+
+    // Play Mode Selection (Competition vs Training)
+    document.querySelectorAll('.play-mode-grid .select-card').forEach((card) => {
+      card.addEventListener('click', () => {
+        window.ArcherySound.unlock();
+        window.ArcherySound.playClick();
+        App.selectedMode = card.dataset.mode;
+        document.querySelectorAll('.play-mode-grid .select-card').forEach((c) => {
+          c.classList.toggle('selected', c.dataset.mode === App.selectedMode);
+        });
+        els.trainingEndsBox.classList.toggle('hidden', App.selectedMode !== 'training');
+        renderDisciplineCards();
+      });
+    });
+
+    // Training ends target chips
+    els.trainingTargetChips.querySelectorAll('.chip-btn').forEach((chip) => {
+      chip.addEventListener('click', () => {
+        window.ArcherySound.playClick();
+        App.trainingTargetEnds = Number(chip.dataset.ends) || 0;
+        els.trainingTargetChips.querySelectorAll('.chip-btn').forEach((c) => c.classList.remove('active'));
+        chip.classList.add('active');
+      });
+    });
+
+    // Athlete join form submit
+    els.athleteJoinForm.addEventListener('submit', (e) => {
+      e.preventDefault();
+      window.ArcherySound.unlock();
+      const name = els.athleteNameInput.value.trim();
+      const rankTitle = els.athleteRankInput.value.trim();
+      if (name.length < 2) {
+        showToast('Lütfen Ad Soyad bilginizi girin.', 'error');
+        return;
+      }
+      joinAsAthlete({
+        name,
+        rankTitle,
+        mode: App.selectedMode,
+        disciplineId: App.selectedDiscipline,
+        trainingTargetEnds: App.trainingTargetEnds,
+      });
+    });
+
+    // Admin login form submit
+    els.adminLoginForm.addEventListener('submit', async (e) => {
+      e.preventDefault();
+      const pin = els.adminPinInput.value.trim();
+      if (!pin) return;
+      try {
+        const resp = await fetch('/api/admin/login', {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({ pin }),
+        });
+        const data = await resp.json();
+        if (!resp.ok || !data.ok) {
+          showToast(data.error || 'Hatalı PIN kodu.', 'error');
+          return;
+        }
+        sessionStorage.setItem(ADMIN_TOKEN_KEY, data.token);
+        window.location.href = '/admin';
+      } catch {
+        showToast('Sunucuya bağlanılamadı.', 'error');
+      }
+    });
+
+    // Score keypad buttons
+    els.scoreKeypad.querySelectorAll('.key-btn').forEach((btn) => {
+      btn.addEventListener('click', () => handleArrowTap(btn.dataset.score));
+    });
+
+    els.undoArrowBtn.addEventListener('click', () => {
+      if (App.currentArrows.length === 0) return;
+      window.ArcherySound.playClick();
+      App.currentArrows.pop();
+      renderCurrentEndSlots();
+      renderTargetMarkers();
+    });
+
+    els.submitEndBtn.addEventListener('click', handleSubmitEnd);
+
+    els.cancelEditBtn.addEventListener('click', () => {
+      App.editingEndNumber = null;
+      App.currentArrows = [];
+      renderCurrentEndSlots();
+      renderTargetMarkers();
+    });
+
+    // Bottom navigation tabs
+    els.athleteBottomNav.querySelectorAll('.nav-tab-btn').forEach((btn) => {
+      btn.addEventListener('click', () => {
+        window.ArcherySound.playClick();
+        switchAthleteTab(btn.dataset.tab);
+      });
+    });
+
+    // Leaderboard mode switcher
+    document.querySelectorAll('.lb-mode-btn').forEach((btn) => {
+      btn.addEventListener('click', () => {
+        window.ArcherySound.playClick();
+        App.lbMode = btn.dataset.lbMode;
+        renderLeaderboard();
+      });
+    });
+
+    // Delete last end
+    els.deleteLastEndBtn.addEventListener('click', () => {
+      if (!App.athlete || App.athlete.ends.length === 0) return;
+      if (!confirm(`Son seri (Seri #${App.athlete.ends.length}) silinsin mi?`)) return;
+      App.socket.emit('score:deleteLastEnd', { athleteId: App.athlete.id }, (res) => {
+        if (!res || !res.ok) {
+          showToast(res?.error || 'Seri silinemedi.', 'error');
+          return;
+        }
+        App.athlete = res.athlete;
+        App.rankInfo = res.rankInfo;
+        showToast('Son seri silindi.');
+        renderAthleteWorkspace();
+      });
+    });
+
+    // Switch session / Logout back to entry screen
+    els.switchSessionBtn.addEventListener('click', () => {
+      localStorage.removeItem(STORAGE_KEY);
+      App.athlete = null;
+      App.currentArrows = [];
+      App.editingEndNumber = null;
+      els.athleteView.classList.add('hidden');
+      els.athleteBottomNav.classList.add('hidden');
+      els.entryView.classList.remove('hidden');
+      renderDisciplineCards();
+    });
+  }
+
+  async function init() {
+    FX.resize();
+    updateSoundIcon();
+    bindEvents();
+
+    // Launch EA-Games-style cinematic intro on load
+    playCinematicIntro(false);
+
+    // Fetch World Archery config from server
+    try {
+      const resp = await fetch('/api/config');
+      const cfg = await resp.json();
+      if (cfg.ok) {
+        App.config = cfg;
+        renderDisciplineCards();
+      }
+    } catch {
+      showToast('Sunucu yapılandırması alınamadı.', 'error');
+    }
+
+    // Connect real-time Socket.IO
+    App.socket = io({ transports: ['websocket', 'polling'] });
+
+    App.socket.on('connect', () => {
+      // Auto-resume saved athlete session seamlessly on reload/reconnect
+      const savedRaw = localStorage.getItem(STORAGE_KEY);
+      if (savedRaw) {
+        try {
+          const saved = JSON.parse(savedRaw);
+          if (saved && saved.name && saved.disciplineId) {
+            els.athleteNameInput.value = saved.name;
+            els.athleteRankInput.value = saved.rankTitle || '';
+            joinAsAthlete(saved, true);
+          }
+        } catch {
+          localStorage.removeItem(STORAGE_KEY);
+        }
+      }
+    });
+
+    App.socket.on('leaderboards:update', (data) => {
+      App.leaderboards = data;
+      updateEntryLiveHeader();
+
+      if (App.athlete) {
+        // Refresh own live rank
+        const ownList = data.boards?.[App.athlete.mode]?.[App.athlete.disciplineId] || [];
+        const mine = ownList.find((x) => x.id === App.athlete.id);
+        if (mine) {
+          App.rankInfo = { rank: mine.rank, totalInDiscipline: ownList.length };
+        }
+        renderAthleteWorkspace();
+      }
+    });
+
+    App.socket.on('athlete:removed', ({ athleteId }) => {
+      if (App.athlete && App.athlete.id === athleteId) {
+        localStorage.removeItem(STORAGE_KEY);
+        App.athlete = null;
+        els.athleteView.classList.add('hidden');
+        els.athleteBottomNav.classList.add('hidden');
+        els.entryView.classList.remove('hidden');
+        showToast('Oturum yönetici tarafından sıfırlandı veya arşivlendi.');
+      }
+    });
+  }
+
+  document.addEventListener('DOMContentLoaded', init);
+})();

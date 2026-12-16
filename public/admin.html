@@ -1,0 +1,336 @@
+<!DOCTYPE html>
+<html lang="tr">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Yönetici Komuta Paneli — MSÜ DAMYO Okçuluk | Y·G APEX™</title>
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link href="https://fonts.googleapis.com/css2?family=Chakra+Petch:wght@500;600;700&family=Cinzel:wght@600;700&family=Inter:wght@400;500;600;700;800&family=JetBrains+Mono:wght@600;700;800&display=swap" rel="stylesheet" />
+  <link rel="icon" type="image/svg+xml" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 64 64'%3E%3Ccircle cx='32' cy='32' r='30' fill='%23071224' stroke='%23D4AF37' stroke-width='4'/%3E%3Ccircle cx='32' cy='32' r='16' fill='%23C8102E'/%3E%3Ccircle cx='32' cy='32' r='8' fill='%23FACC15'/%3E%3C/svg%3E" />
+  <link rel="stylesheet" href="/css/style.css" />
+</head>
+<body>
+  <div id="toast-container" class="toast-container"></div>
+
+  <!-- ======================================================================
+       ADMIN LOGIN GATE
+       ====================================================================== -->
+  <div id="admin-auth-gate" class="app-shell" style="max-width:480px; padding-top:46px;">
+    <section class="hero-banner" style="text-align:center;">
+      <div class="turkish-flag-tag" style="justify-content:center; margin-bottom:8px;">🇹🇷 MSÜ DENİZ ASTSUBAY MYO</div>
+      <h1>Yönetici Komuta Paneli</h1>
+      <p>Dr. Yasin Gökşin — Y·G APEX™ Okçuluk Yönetim &amp; Bulut Sistemi</p>
+    </section>
+
+    <section class="entry-card">
+      <form id="gate-login-form" autocomplete="off">
+        <label for="gate-pin-input" class="form-section-label">Yönetici PIN Kodu</label>
+        <input id="gate-pin-input" class="input-field" type="password" inputmode="numeric" placeholder="PIN kodunu girin (Varsayılan: 2026)" required style="margin-bottom:14px;" />
+        <button type="submit" class="btn-primary btn-crimson">🔐 KOMUTA PANELİNİ AÇ</button>
+      </form>
+      <div style="text-align:center; margin-top:14px;">
+        <a href="/" style="color:var(--gold-300); font-size:0.84rem; text-decoration:none;">← Sporcu Giriş Ekranına Dön</a>
+      </div>
+    </section>
+  </div>
+
+  <!-- ======================================================================
+       ADMIN COMMAND CENTER
+       ====================================================================== -->
+  <div id="admin-dashboard" class="app-shell wide hidden">
+    <!-- Top Header -->
+    <header class="top-ribbon">
+      <div class="crest-block">
+        <svg class="crest-svg" viewBox="0 0 64 64" fill="none" xmlns="http://www.w3.org/2000/svg" aria-hidden="true">
+          <circle cx="32" cy="32" r="30" fill="#071224" stroke="#D4AF37" stroke-width="2.2"/>
+          <circle cx="32" cy="32" r="24" stroke="#C8102E" stroke-width="1.4" stroke-dasharray="3 2"/>
+          <line x1="32" y1="20" x2="32" y2="49" stroke="#F5DE8A" stroke-width="2.6" stroke-linecap="round"/>
+          <line x1="25" y1="25.5" x2="39" y2="25.5" stroke="#D4AF37" stroke-width="2.2" stroke-linecap="round"/>
+          <path d="M19.5 40.5c2 6.8 7 9.8 12.5 9.8s10.5-3 12.5-9.8" stroke="#F5DE8A" stroke-width="2.5" stroke-linecap="round" fill="none"/>
+          <line x1="18" y1="46" x2="46" y2="18" stroke="#C8102E" stroke-width="1.8" stroke-linecap="round"/>
+          <circle cx="32" cy="34" r="3.4" fill="#FACC15" stroke="#071224" stroke-width="1.2"/>
+        </svg>
+        <div class="crest-text">
+          <div class="crest-org">MSÜ DENİZ ASTSUBAY MYO • YÖNETİCİ KOMUTA PANELİ</div>
+          <div id="admin-session-heading" class="crest-title">MSÜ DAMYO Okçuluk</div>
+        </div>
+      </div>
+
+      <div class="ribbon-actions" style="flex-wrap:wrap;">
+        <span class="brand-pill" style="cursor:default;">
+          <span class="dot-mark"></span>
+          <span>Y·G APEX™ • DR. YASİN GÖKŞİN</span>
+        </span>
+        <button type="button" id="open-projector-btn" class="btn-secondary">🖥️ Projeksiyon Ekranı</button>
+        <button type="button" id="quick-drive-sync-btn" class="btn-secondary" style="border-color:rgba(52,211,153,0.45); color:#6ee7b7;">☁️ Drive'a Kaydet</button>
+        <a href="/" class="btn-secondary" style="text-decoration:none;">🎯 Sporcu Ekranı</a>
+        <button type="button" id="admin-logout-btn" class="btn-secondary" style="border-color:rgba(225,38,69,0.45); color:#fda4af;">Çıkış</button>
+      </div>
+    </header>
+
+    <!-- 4 Top Command KPIs -->
+    <section class="admin-grid-4">
+      <div class="kpi-tile primary">
+        <div class="kpi-label">Toplam / Çevrimiçi Sporcu</div>
+        <div id="adm-kpi-total" class="kpi-value">0 / 0</div>
+      </div>
+      <div class="kpi-tile">
+        <div class="kpi-label">🏆 Müsabaka Sporcuları</div>
+        <div id="adm-kpi-comp" class="kpi-value">0</div>
+      </div>
+      <div class="kpi-tile">
+        <div class="kpi-label">🎯 Antrenman Sporcuları</div>
+        <div id="adm-kpi-train" class="kpi-value">0</div>
+      </div>
+      <div class="kpi-tile">
+        <div class="kpi-label">☁️ Google Drive Durumu</div>
+        <div id="adm-kpi-drive" class="kpi-value" style="font-size:0.95rem;">Yapılandırılmadı</div>
+      </div>
+    </section>
+
+    <!-- Admin Section Tabs -->
+    <div class="admin-tabs">
+      <button type="button" class="filter-tab active" data-adm-tab="live">📊 Canlı Sıralama &amp; İzleme</button>
+      <button type="button" class="filter-tab" data-adm-tab="drive">☁️ Google Drive Bulut Hafıza &amp; Excel</button>
+      <button type="button" class="filter-tab" data-adm-tab="sessions">🗂️ Oturum, Kilit &amp; Arşivler</button>
+    </div>
+
+    <!-- ====================================================================
+         ADMIN TAB 1: LIVE RANKINGS, INSPECTOR & QR
+         ==================================================================== -->
+    <section id="adm-pane-live" class="admin-split">
+      <div class="panel-card">
+        <div style="display:flex; align-items:center; justify-content:space-between; flex-wrap:wrap; gap:10px; margin-bottom:12px;">
+          <div class="mode-switch-bar" style="margin:0; min-width:250px;">
+            <button type="button" class="mode-switch-btn adm-mode-btn active" data-mode="competition">🏆 Müsabaka</button>
+            <button type="button" class="mode-switch-btn adm-mode-btn" data-mode="training">🎯 Antrenman</button>
+          </div>
+
+          <input id="adm-search-input" class="input-field" type="search" placeholder="Sporcu adı ara..." style="max-width:240px; padding:9px 12px; font-size:0.86rem;" />
+        </div>
+
+        <div id="adm-disc-filter-bar" class="filter-bar"></div>
+
+        <div class="table-scroll">
+          <table class="data-table">
+            <thead>
+              <tr>
+                <th>Sıra</th>
+                <th>Sporcu</th>
+                <th>Kategori</th>
+                <th>Seri</th>
+                <th>Son Seri</th>
+                <th>10+X / X</th>
+                <th>Ort.</th>
+                <th>Toplam</th>
+                <th>İşlem</th>
+              </tr>
+            </thead>
+            <tbody id="adm-athletes-tbody"></tbody>
+          </table>
+        </div>
+      </div>
+
+      <!-- Right Side: QR Join Card + Live Score Pulse Feed -->
+      <div style="display:flex; flex-direction:column; gap:14px;">
+        <div class="panel-card" style="text-align:center;">
+          <div class="form-section-label">📱 Anlık Telefon Katılım QR Kodu</div>
+          <img id="adm-qr-img" src="" alt="Katılım QR Kodu" style="width:190px; height:190px; border-radius:12px; background:#fff; padding:6px; margin:4px auto 8px; display:block;" />
+          <div id="adm-join-url" class="mono" style="font-size:0.75rem; color:var(--gold-300); word-break:break-all; margin-bottom:8px;">—</div>
+          <button type="button" id="copy-join-url-btn" class="btn-secondary" style="width:100%;">🔗 Katılım Bağlantısını Kopyala</button>
+        </div>
+
+        <div class="panel-card">
+          <div class="form-section-label">⚡ Canlı Atış Akışı</div>
+          <div id="adm-pulse-feed" class="pulse-feed">
+            <div class="empty-state" style="padding:18px 8px;">Sporcular seri girdikçe burada anlık görünür.</div>
+          </div>
+        </div>
+      </div>
+    </section>
+
+    <!-- ====================================================================
+         ADMIN TAB 2: GOOGLE DRIVE CLOUD SYNC & EXPORTS
+         ==================================================================== -->
+    <section id="adm-pane-drive" class="hidden">
+      <div class="admin-split">
+        <div class="panel-card">
+          <h2 style="margin:0 0 6px; font-family:var(--font-display); font-size:1.15rem; color:var(--gold-300);">☁️ Google Drive Otomatik Bulut Hafıza</h2>
+          <p style="margin:0 0 14px; font-size:0.85rem; color:var(--text-secondary);">
+            Tüm müsabaka ve antrenman puanlarını doğrudan kişisel Google Drive'ınızdaki <strong>MSU_DAMYO_Okculuk_Kayitlari</strong> klasörüne canlı Google E-Tablo (Sheets) + geri yüklenebilir JSON yedeği olarak kaydedin.
+          </p>
+
+          <form id="drive-config-form">
+            <label for="drive-webhook-input" class="form-section-label">Google Apps Script Web Uygulaması URL'si</label>
+            <input id="drive-webhook-input" class="input-field" type="url" placeholder="https://script.google.com/macros/s/.../exec" style="margin-bottom:10px;" />
+
+            <label style="display:flex; align-items:center; gap:9px; font-size:0.86rem; margin-bottom:14px; cursor:pointer;">
+              <input id="drive-autosync-chk" type="checkbox" checked style="width:18px; height:18px; accent-color:var(--gold-400);" />
+              <span>Her yeni seri girildiğinde Google Drive'a otomatik yedekle</span>
+            </label>
+
+            <div style="display:flex; flex-wrap:wrap; gap:9px; margin-bottom:16px;">
+              <button type="submit" class="btn-primary" style="width:auto; padding:11px 18px;">💾 Drive Ayarını Kaydet</button>
+              <button type="button" id="drive-sync-now-btn" class="btn-secondary" style="border-color:var(--emerald-400); color:#6ee7b7;">☁️ Şimdi Drive'a Yedekle</button>
+              <button type="button" id="drive-restore-btn" class="btn-secondary" style="border-color:var(--sky-400); color:#7dd3fc;">📥 Drive'dan Geri Yükle</button>
+            </div>
+          </form>
+
+          <div id="drive-links-box" class="wa-rule-note hidden" style="display:flex; flex-wrap:wrap; gap:10px; align-items:center; justify-content:space-between;">
+            <span>✅ Drive klasörü ve Google E-Tablo bağlı!</span>
+            <div style="display:flex; gap:8px;">
+              <a id="drive-folder-link" href="#" target="_blank" rel="noopener" class="btn-secondary" style="text-decoration:none; padding:6px 11px; font-size:0.78rem;">📁 Drive Klasörü</a>
+              <a id="drive-sheet-link" href="#" target="_blank" rel="noopener" class="btn-secondary" style="text-decoration:none; padding:6px 11px; font-size:0.78rem;">📊 Google E-Tablo</a>
+            </div>
+          </div>
+
+          <hr style="border:none; border-top:1px solid var(--border-slate); margin:18px 0;" />
+
+          <h3 style="margin:0 0 8px; font-family:var(--font-display); font-size:1rem;">📊 Anlık Excel / CSV ve Yerel Yedek</h3>
+          <div style="display:flex; flex-wrap:wrap; gap:9px; margin-bottom:16px;">
+            <button type="button" id="export-csv-all-btn" class="btn-secondary">📥 Excel (.CSV) — Tümü</button>
+            <button type="button" id="export-csv-comp-btn" class="btn-secondary">🏆 Excel (.CSV) — Müsabaka</button>
+            <button type="button" id="export-csv-train-btn" class="btn-secondary">🎯 Excel (.CSV) — Antrenman</button>
+            <button type="button" id="export-json-btn" class="btn-secondary">💾 Tam JSON Yedek İndir</button>
+            <label class="btn-secondary" style="cursor:pointer; display:inline-flex; align-items:center;">
+              📤 JSON Yedek Yükle
+              <input id="import-json-input" type="file" accept=".json" class="hidden" />
+            </label>
+          </div>
+
+          <h3 style="margin:0 0 8px; font-family:var(--font-display); font-size:0.95rem; color:var(--gold-300);">Senkronizasyon Günlüğü</h3>
+          <div id="drive-sync-logs" class="pulse-feed" style="max-height:220px;"></div>
+        </div>
+
+        <!-- 1-Minute Setup Guide + Copyable Apps Script -->
+        <div class="panel-card">
+          <h3 style="margin:0 0 8px; font-family:var(--font-display); font-size:1rem; color:var(--gold-300);">🛠️ 60 Saniyelik Google Drive Kurulumu</h3>
+          <ol style="margin:0 0 12px; padding-left:18px; font-size:0.82rem; color:var(--text-secondary); display:grid; gap:6px;">
+            <li>Aşağıdaki <strong>"Kodu Kopyala"</strong> butonuna basın.</li>
+            <li>Drive hesabınızla <a href="https://script.google.com" target="_blank" rel="noopener" style="color:var(--gold-300);">script.google.com</a> adresinde <strong>Yeni Proje</strong> açıp yapıştırın.</li>
+            <li>Sağ üstten <strong>Dağıt → Yeni Dağıtım → Web Uygulaması</strong> seçin.</li>
+            <li><em>Yürütülecek kişi:</em> <strong>Ben</strong>, <em>Erişim:</em> <strong>Herkes</strong> seçip dağıtın.</li>
+            <li>Çıkan <code>https://script.google.com/macros/s/.../exec</code> linkini sol tarafa yapıştırıp kaydedin!</li>
+          </ol>
+
+          <button type="button" id="copy-apps-script-btn" class="btn-primary" style="margin-bottom:10px; padding:10px; text-transform:none;">📋 Google Apps Script Kodunu Kopyala</button>
+          <textarea id="apps-script-preview" class="code-box" readonly>Yükleniyor...</textarea>
+        </div>
+      </div>
+    </section>
+
+    <!-- ====================================================================
+         ADMIN TAB 3: SESSION CONTROLS & ARCHIVES
+         ==================================================================== -->
+    <section id="adm-pane-sessions" class="hidden">
+      <div class="admin-split">
+        <div class="panel-card">
+          <h2 style="margin:0 0 12px; font-family:var(--font-display); font-size:1.1rem; color:var(--gold-300);">⚙️ Aktif Oturum &amp; Güvenlik Ayarları</h2>
+          <form id="session-settings-form" style="display:grid; gap:12px;">
+            <div>
+              <label for="setting-session-title" class="form-section-label">Oturum Başlığı</label>
+              <input id="setting-session-title" class="input-field" type="text" maxlength="120" required />
+            </div>
+
+            <div>
+              <label for="setting-new-pin" class="form-section-label">Yeni Yönetici PIN (Değiştirmek için girin)</label>
+              <input id="setting-new-pin" class="input-field" type="password" placeholder="Boş bırakırsanız mevcut PIN korunur (4-16 hane)" />
+            </div>
+
+            <label style="display:flex; align-items:center; gap:9px; font-size:0.88rem; cursor:pointer; padding:10px 12px; border-radius:10px; background:rgba(200,16,46,0.12); border:1px solid rgba(200,16,46,0.35);">
+              <input id="setting-comp-locked" type="checkbox" style="width:18px; height:18px; accent-color:var(--crimson-400);" />
+              <span>🔒 <strong>Müsabaka Puan Girişini Kilitle</strong> (Resmi tur bitince öğrencilerin değişiklik yapmasını engeller)</span>
+            </label>
+
+            <button type="submit" class="btn-primary" style="width:auto; justify-self:start; padding:11px 22px;">✓ Ayarları Kaydet</button>
+          </form>
+
+          <hr style="border:none; border-top:1px solid var(--border-slate); margin:20px 0;" />
+
+          <h3 style="margin:0 0 6px; font-family:var(--font-display); font-size:1rem; color:#fda4af;">📦 Arşivle ve Yeni Oturum Başlat</h3>
+          <p style="margin:0 0 12px; font-size:0.82rem; color:var(--text-secondary);">
+            Mevcut puanları silmeden kalıcı arşive (ve bağlıysa Google Drive'a) kaydeder, ardından yeni müsabaka veya antrenman için listeyi temizler.
+          </p>
+          <div style="display:flex; flex-wrap:wrap; gap:9px;">
+            <button type="button" class="btn-secondary archive-reset-btn" data-reset-mode="competition">🏆 Müsabakayı Arşivle &amp; Sıfırla</button>
+            <button type="button" class="btn-secondary archive-reset-btn" data-reset-mode="training">🎯 Antrenmanı Arşivle &amp; Sıfırla</button>
+            <button type="button" class="btn-secondary archive-reset-btn" data-reset-mode="all" style="border-color:rgba(225,38,69,0.5); color:#fda4af;">📦 Tüm Oturumu Arşivle &amp; Sıfırla</button>
+          </div>
+        </div>
+
+        <div class="panel-card">
+          <h2 style="margin:0 0 12px; font-family:var(--font-display); font-size:1.1rem; color:var(--gold-300);">🗄️ Arşivlenmiş Oturumlar</h2>
+          <div id="adm-archives-list" style="display:flex; flex-direction:column; gap:10px;">
+            <div class="empty-state">Henüz arşivlenmiş oturum yok.</div>
+          </div>
+        </div>
+      </div>
+    </section>
+  </div>
+
+  <!-- ======================================================================
+       ATHLETE FULL SCORECARD INSPECTOR MODAL
+       ====================================================================== -->
+  <div id="inspector-modal" class="modal-backdrop hidden" role="dialog" aria-modal="true">
+    <div class="modal-card" style="width:min(720px, 100%);">
+      <div class="modal-header">
+        <div>
+          <div id="insp-title" style="font-family:var(--font-display); font-size:1.2rem; font-weight:700;">—</div>
+          <div id="insp-subtitle" style="font-size:0.8rem; color:var(--gold-300);">—</div>
+        </div>
+        <button type="button" id="close-inspector-btn" class="icon-btn">✕</button>
+      </div>
+      <div id="insp-summary-kpis" class="kpi-strip" style="margin-bottom:12px;"></div>
+      <div class="table-scroll" style="max-height:48vh; overflow-y:auto;">
+        <table class="data-table">
+          <thead>
+            <tr>
+              <th>Seri</th>
+              <th>Oklar (WA)</th>
+              <th>Seri Puanı</th>
+              <th>Kümülatif</th>
+              <th>Saat</th>
+            </tr>
+          </thead>
+          <tbody id="insp-ends-tbody"></tbody>
+        </table>
+      </div>
+      <div style="display:flex; justify-content:space-between; gap:10px; margin-top:14px;">
+        <button type="button" id="insp-delete-athlete-btn" class="btn-secondary" style="border-color:var(--crimson-400); color:#fda4af;">🗑️ Sporcuyu Sil</button>
+        <button type="button" id="close-inspector-btn-2" class="btn-secondary">Kapat</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- ======================================================================
+       PROJECTOR / LIVE RANGE BROADCAST OVERLAY (ALL 4 DISCIPLINES)
+       ====================================================================== -->
+  <div id="projector-overlay" class="projector-overlay hidden">
+    <div style="display:flex; align-items:center; justify-content:space-between; gap:12px; flex-wrap:wrap;">
+      <div>
+        <div class="crest-org">🇹🇷 MSÜ DENİZ ASTSUBAY MESLEK YÜKSEKOKULU OKÇULUK TAKIMI</div>
+        <div id="proj-session-title" style="font-family:var(--font-display); font-size:1.55rem; font-weight:700; color:#fff;">CANLI SKOR TABLOSU</div>
+      </div>
+      <div style="display:flex; align-items:center; gap:10px;">
+        <div class="mode-switch-bar" style="margin:0; min-width:240px;">
+          <button type="button" class="mode-switch-btn proj-mode-btn active" data-proj-mode="competition">🏆 Müsabaka</button>
+          <button type="button" class="mode-switch-btn proj-mode-btn" data-proj-mode="training">🎯 Antrenman</button>
+        </div>
+        <button type="button" id="proj-fullscreen-btn" class="btn-secondary">⛶ Tam Ekran</button>
+        <button type="button" id="close-projector-btn" class="btn-secondary" style="border-color:var(--crimson-400); color:#fda4af;">✕ Kapat</button>
+      </div>
+    </div>
+
+    <div id="projector-grid" class="projector-grid"></div>
+
+    <div class="projector-brand-ticker">
+      <span>★ OFFICIAL SCORING &amp; TELEMETRY BY Y·G APEX™</span>
+      <span>ARCHITECTED BY DR. YASİN GÖKŞİN • SPORTS SCIENCE &amp; PRECISION SYSTEMS</span>
+    </div>
+  </div>
+
+  <script src="/socket.io/socket.io.js"></script>
+  <script src="/js/admin.js"></script>
+</body>
+</html>
