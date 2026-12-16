@@ -3,6 +3,7 @@ const http = require('http');
 const { Server } = require('socket.io');
 const path = require('path');
 const fs = require('fs');
+const os = require('os');
 const crypto = require('crypto');
 const QRCode = require('qrcode');
 
@@ -12,6 +13,62 @@ const DB_FILE = path.join(DATA_DIR, 'archery-db.json');
 
 if (!fs.existsSync(DATA_DIR)) {
   fs.mkdirSync(DATA_DIR, { recursive: true });
+}
+
+// Runtime tunnel / public URL reported by launcher or env
+let runtimePublicUrl = normalizePublicUrl(process.env.PUBLIC_URL || process.env.RENDER_EXTERNAL_URL || '');
+
+function normalizePublicUrl(raw) {
+  const s = String(raw || '').trim();
+  if (!s) return '';
+  try {
+    const u = new URL(s);
+    if (u.protocol !== 'http:' && u.protocol !== 'https:') return '';
+    return `${u.protocol}//${u.host}`;
+  } catch {
+    return '';
+  }
+}
+
+function getLocalLanIPs() {
+  const interfaces = os.networkInterfaces();
+  const preferred = [];
+  const fallback = [];
+  for (const [name, addrs] of Object.entries(interfaces)) {
+    if (!Array.isArray(addrs)) continue;
+    const isVirtual = /^(docker|veth|br-|virbr|vmnet|vbox|lo|utun|tun|tap|tailscale)/i.test(name);
+    for (const addr of addrs) {
+      const family = typeof addr.family === 'string' ? addr.family : String(addr.family);
+      if (family !== 'IPv4' && family !== '4') continue;
+      if (addr.internal) continue;
+      if (addr.address.startsWith('169.254.')) continue; // link-local APPA
+      if (!isVirtual) {
+        preferred.push(addr.address);
+      } else {
+        fallback.push(addr.address);
+      }
+    }
+  }
+  // Prefer private RFC1918 LAN addresses (192.168.x.x first, then 10.x.x.x, then 172.x.x.x)
+  const rankIp = (ip) => {
+    if (ip.startsWith('192.168.')) return 1;
+    if (ip.startsWith('10.')) return 2;
+    if (/^172\.(1[6-9]|2\d|3[0-1])\./.test(ip)) return 3;
+    return 4;
+  };
+  preferred.sort((a, b) => rankIp(a) - rankIp(b));
+  fallback.sort((a, b) => rankIp(a) - rankIp(b));
+  return [...new Set([...preferred, ...fallback])];
+}
+
+function isLocalHostname(hostHeader) {
+  const h = String(hostHeader || '').toLowerCase().replace(/:\d+$/, '').replace(/^\[|\]$/g, '');
+  return !h || h === 'localhost' || h === '127.0.0.1' || h === '::1' || h === '0.0.0.0';
+}
+
+function isLoopbackRequest(req) {
+  const ip = String(req.socket?.remoteAddress || req.ip || '').toLowerCase();
+  return ip === '127.0.0.1' || ip === '::1' || ip === '::ffff:127.0.0.1';
 }
 
 // ============================================================================
@@ -134,11 +191,16 @@ function createDefaultState() {
     month: '2-digit',
     year: 'numeric',
   });
+  const envJoinCode = String(process.env.JOIN_CODE || '').trim().toUpperCase().slice(0, 24);
   return {
     version: 1,
     settings: {
       sessionTitle: `MSÜ DAMYO Okçuluk — ${today}`,
       adminPin: process.env.ADMIN_PIN || '2026',
+      joinCode: envJoinCode,
+      requireJoinCode: Boolean(envJoinCode),
+      publicUrl: normalizePublicUrl(process.env.PUBLIC_URL || ''),
+      tokenSecret: crypto.randomBytes(24).toString('hex'),
       competitionLocked: false,
       driveWebhookUrl: process.env.GDRIVE_WEBHOOK_URL || '',
       driveAutoSync: true,
@@ -172,12 +234,19 @@ function loadDatabase() {
         archives: Array.isArray(parsed.archives) ? parsed.archives : [],
         syncLogs: Array.isArray(parsed.syncLogs) ? parsed.syncLogs : [],
       };
+      // Ensure persistent token secret exists
+      if (!state.settings.tokenSecret) {
+        state.settings.tokenSecret = crypto.randomBytes(24).toString('hex');
+      }
       // Respect env vars if explicitly configured and state value empty
       if (process.env.ADMIN_PIN && !parsed.settings?.adminPin) {
         state.settings.adminPin = process.env.ADMIN_PIN;
       }
       if (process.env.GDRIVE_WEBHOOK_URL && !state.settings.driveWebhookUrl) {
         state.settings.driveWebhookUrl = process.env.GDRIVE_WEBHOOK_URL;
+      }
+      if (process.env.PUBLIC_URL && !state.settings.publicUrl) {
+        state.settings.publicUrl = normalizePublicUrl(process.env.PUBLIC_URL);
       }
       // Recompute all athlete stats cleanly on boot
       for (const athlete of Object.values(state.athletes)) {
@@ -659,18 +728,126 @@ function scheduleDriveAutoSync(reason = 'score_update') {
 // EXPRESS + SOCKET.IO SERVER
 // ============================================================================
 const app = express();
+app.set('trust proxy', true);
 const server = http.createServer(app);
 const io = new Server(server, {
-  cors: { origin: '*' },
+  cors: { origin: '*', methods: ['GET', 'POST'] },
+  transports: ['polling', 'websocket'],
   pingInterval: 20000,
-  pingTimeout: 25000,
+  pingTimeout: 30000,
+  connectTimeout: 20000,
+});
+
+// Cross-device CORS & fresh API responses (prevents stale Safari/WebView caches)
+app.use((req, res, next) => {
+  res.setHeader('Access-Control-Allow-Origin', '*');
+  res.setHeader('Access-Control-Allow-Methods', 'GET, POST, PUT, DELETE, OPTIONS');
+  res.setHeader('Access-Control-Allow-Headers', 'Content-Type, Authorization, x-admin-token');
+  if (req.method === 'OPTIONS') return res.sendStatus(204);
+  if (req.path.startsWith('/api/')) {
+    res.setHeader('Cache-Control', 'no-store, no-cache, must-revalidate, proxy-revalidate');
+  }
+  return next();
 });
 
 app.use(express.json({ limit: '5mb' }));
 app.use(express.static(path.join(__dirname, 'public')));
 
-// Admin Auth Tokens (in-memory session tokens)
-const adminTokens = new Set();
+// Persistent HMAC-signed Admin Auth Tokens (survive restarts & mobile reconnects; auto-invalidate on PIN change)
+const revokedAdminTokens = new Set();
+const ADMIN_TOKEN_TTL_MS = 7 * 24 * 60 * 60 * 1000;
+
+function getAdminSigningKey() {
+  return `${state.settings.tokenSecret || 'msu-damyo'}:${String(state.settings.adminPin)}`;
+}
+
+function createAdminToken() {
+  const payload = Buffer.from(
+    JSON.stringify({
+      iat: Date.now(),
+      exp: Date.now() + ADMIN_TOKEN_TTL_MS,
+      nonce: crypto.randomBytes(8).toString('hex'),
+    })
+  ).toString('base64url');
+  const sig = crypto.createHmac('sha256', getAdminSigningKey()).update(payload).digest('base64url');
+  return `${payload}.${sig}`;
+}
+
+function isValidAdminToken(token) {
+  if (!token || typeof token !== 'string' || revokedAdminTokens.has(token)) return false;
+  const parts = token.split('.');
+  if (parts.length !== 2) return false;
+  const [payload, sig] = parts;
+  const expected = crypto.createHmac('sha256', getAdminSigningKey()).update(payload).digest('base64url');
+  const sigBuf = Buffer.from(sig);
+  const expBuf = Buffer.from(expected);
+  if (sigBuf.length !== expBuf.length || !crypto.timingSafeEqual(sigBuf, expBuf)) return false;
+  try {
+    const parsed = JSON.parse(Buffer.from(payload, 'base64url').toString('utf8'));
+    if (!parsed.exp || Date.now() > parsed.exp) return false;
+    return true;
+  } catch {
+    return false;
+  }
+}
+
+function isJoinCodeRequired() {
+  return Boolean(state.settings.requireJoinCode && String(state.settings.joinCode || '').trim());
+}
+
+function normalizeJoinCode(code) {
+  return String(code || '').trim().toUpperCase().replace(/\s+/g, '');
+}
+
+function matchesJoinCode(candidate) {
+  if (!isJoinCodeRequired()) return true;
+  return normalizeJoinCode(candidate) === normalizeJoinCode(state.settings.joinCode);
+}
+
+function resolveShareEndpoints(req, targetMode = 'auto') {
+  const forwardedProto = String(req.headers['x-forwarded-proto'] || '').split(',')[0].trim();
+  const proto = forwardedProto || req.protocol || 'http';
+  const host = String(req.headers['x-forwarded-host'] || req.get('host') || `localhost:${PORT}`).split(',')[0].trim();
+  const requestBase = `${proto}://${host}`;
+  const reqIsLocal = isLocalHostname(host);
+  const reqIsPrivateIp = /^(192\.168\.|10\.|172\.(1[6-9]|2\d|3[0-1])\.)/.test(host.replace(/:\d+$/, ''));
+
+  const configuredPublic = normalizePublicUrl(runtimePublicUrl || state.settings.publicUrl || '');
+  const requestOnline = !reqIsLocal && !reqIsPrivateIp ? requestBase : '';
+  const onlineUrl = configuredPublic || requestOnline;
+  const lanUrls = getLocalLanIPs().map((ip) => `http://${ip}:${PORT}`);
+
+  let activeBaseUrl = requestBase;
+  let activeMode = 'local';
+
+  if (targetMode === 'lan' && lanUrls.length > 0) {
+    activeBaseUrl = lanUrls[0];
+    activeMode = 'lan';
+  } else if (targetMode === 'online' && onlineUrl) {
+    activeBaseUrl = onlineUrl;
+    activeMode = 'online';
+  } else if (onlineUrl) {
+    activeBaseUrl = onlineUrl;
+    activeMode = 'online';
+  } else if (!reqIsLocal) {
+    activeBaseUrl = requestBase;
+    activeMode = reqIsPrivateIp ? 'lan' : 'online';
+  } else if (lanUrls.length > 0) {
+    activeBaseUrl = lanUrls[0];
+    activeMode = 'lan';
+  } else {
+    activeBaseUrl = requestBase;
+    activeMode = 'localhost';
+  }
+
+  return {
+    activeBaseUrl,
+    activeMode,
+    onlineUrl,
+    lanUrls,
+    isLocalhostOnly: activeMode === 'localhost',
+  };
+}
 
 function extractAdminToken(req) {
   const header = req.headers['x-admin-token'] || req.headers.authorization || '';
@@ -680,7 +857,7 @@ function extractAdminToken(req) {
 
 function requireAdmin(req, res, next) {
   const token = extractAdminToken(req);
-  if (!token || !adminTokens.has(token)) {
+  if (!isValidAdminToken(token)) {
     return res.status(401).json({ ok: false, error: 'Yönetici oturumu geçersiz veya süresi doldu.' });
   }
   return next();
@@ -700,6 +877,11 @@ function getAdminMetaPayload() {
     settings: {
       sessionTitle: state.settings.sessionTitle,
       competitionLocked: state.settings.competitionLocked,
+      joinCode: state.settings.joinCode || '',
+      requireJoinCode: isJoinCodeRequired(),
+      publicUrl: state.settings.publicUrl || '',
+      runtimePublicUrl: runtimePublicUrl || '',
+      lanUrls: getLocalLanIPs().map((ip) => `http://${ip}:${PORT}`),
       driveWebhookUrl: state.settings.driveWebhookUrl,
       driveAutoSync: state.settings.driveAutoSync,
       driveFolderUrl: state.settings.driveFolderUrl,
@@ -733,6 +915,9 @@ app.get('/api/health', (req, res) => {
     service: 'msu-damyo-okculuk',
     brand: 'Y·G APEX — Dr. Yasin Gökşin',
     athletes: Object.keys(state.athletes).length,
+    requireJoinCode: isJoinCodeRequired(),
+    publicUrl: runtimePublicUrl || state.settings.publicUrl || '',
+    lanUrls: getLocalLanIPs().map((ip) => `http://${ip}:${PORT}`),
     uptime: Math.floor(process.uptime()),
   });
 });
@@ -745,7 +930,35 @@ app.get('/api/config', (req, res) => {
     modes: MODES,
     sessionTitle: state.settings.sessionTitle,
     competitionLocked: state.settings.competitionLocked,
+    requireJoinCode: isJoinCodeRequired(),
   });
+});
+
+app.post('/api/verify-join-code', (req, res) => {
+  if (!isJoinCodeRequired()) {
+    return res.json({ ok: true, required: false });
+  }
+  const code = String(req.body?.code || '').trim();
+  if (!matchesJoinCode(code)) {
+    return res.status(401).json({ ok: false, required: true, error: 'Katılım şifresi hatalı. Lütfen yöneticiden güncel şifreyi veya QR kodu alın.' });
+  }
+  return res.json({ ok: true, required: true });
+});
+
+// Allows local launcher script (or admin) to register live Cloudflare Tunnel HTTPS URL dynamically
+app.post('/api/system/public-url', (req, res) => {
+  const token = extractAdminToken(req);
+  if (!isLoopbackRequest(req) && !isValidAdminToken(token)) {
+    return res.status(403).json({ ok: false, error: 'Yetkisiz istek.' });
+  }
+  const cleaned = normalizePublicUrl(req.body?.url || '');
+  if (!cleaned) {
+    return res.status(400).json({ ok: false, error: 'Geçerli bir http/https URL girin.' });
+  }
+  runtimePublicUrl = cleaned;
+  console.log(`[NET] Active Public HTTPS URL registered for QR sharing: ${runtimePublicUrl}`);
+  broadcastAdminMeta();
+  return res.json({ ok: true, publicUrl: runtimePublicUrl });
 });
 
 app.get('/api/leaderboards', (req, res) => {
@@ -769,15 +982,37 @@ app.get('/api/athletes/:id', (req, res) => {
 
 app.get('/api/qr', async (req, res) => {
   try {
-    const proto = req.headers['x-forwarded-proto'] || req.protocol || 'http';
-    const host = req.headers['x-forwarded-host'] || req.get('host');
-    const targetUrl = req.query.url || `${proto}://${host}/`;
-    const dataUrl = await QRCode.toDataURL(targetUrl, {
-      width: 340,
+    const targetMode = String(req.query.target || 'auto').toLowerCase();
+    const includeCode = req.query.includeCode !== 'false';
+    const endpoints = resolveShareEndpoints(req, targetMode);
+    const explicitUrl = normalizePublicUrl(req.query.url || '');
+    const baseUrl = explicitUrl || endpoints.activeBaseUrl;
+
+    let joinUrl = `${baseUrl}/`;
+    if (includeCode && isJoinCodeRequired()) {
+      joinUrl = `${baseUrl}/?code=${encodeURIComponent(state.settings.joinCode)}`;
+    }
+    const adminUrl = `${baseUrl}/admin`;
+
+    const dataUrl = await QRCode.toDataURL(joinUrl, {
+      width: 360,
       margin: 2,
+      errorCorrectionLevel: 'M',
       color: { dark: '#06101F', light: '#FFFFFF' },
     });
-    res.json({ ok: true, url: targetUrl, qrDataUrl: dataUrl });
+
+    res.json({
+      ok: true,
+      url: joinUrl,
+      baseUrl,
+      adminUrl,
+      activeMode: explicitUrl ? 'custom' : endpoints.activeMode,
+      onlineUrl: endpoints.onlineUrl,
+      lanUrls: endpoints.lanUrls,
+      isLocalhostOnly: !explicitUrl && endpoints.isLocalhostOnly,
+      requireJoinCode: isJoinCodeRequired(),
+      qrDataUrl: dataUrl,
+    });
   } catch (err) {
     res.status(500).json({ ok: false, error: err.message });
   }
@@ -801,8 +1036,7 @@ app.post('/api/admin/login', (req, res) => {
   if (!pin || pin !== String(state.settings.adminPin)) {
     return res.status(401).json({ ok: false, error: 'Hatalı yönetici PIN kodu.' });
   }
-  const token = crypto.randomBytes(24).toString('hex');
-  adminTokens.add(token);
+  const token = createAdminToken();
   res.json({
     ok: true,
     token,
@@ -812,7 +1046,7 @@ app.post('/api/admin/login', (req, res) => {
 
 app.post('/api/admin/logout', requireAdmin, (req, res) => {
   const token = extractAdminToken(req);
-  adminTokens.delete(token);
+  revokedAdminTokens.add(token);
   res.json({ ok: true });
 });
 
@@ -830,9 +1064,14 @@ app.put('/api/admin/settings', requireAdmin, (req, res) => {
     sessionTitle,
     competitionLocked,
     newPin,
+    joinCode,
+    requireJoinCode,
+    publicUrl,
     driveWebhookUrl,
     driveAutoSync,
   } = req.body || {};
+
+  let pinChanged = false;
 
   if (typeof sessionTitle === 'string' && sessionTitle.trim().length > 0) {
     state.settings.sessionTitle = sessionTitle.trim().slice(0, 120);
@@ -841,7 +1080,19 @@ app.put('/api/admin/settings', requireAdmin, (req, res) => {
     state.settings.competitionLocked = competitionLocked;
   }
   if (typeof newPin === 'string' && newPin.trim().length >= 4 && newPin.trim().length <= 16) {
-    state.settings.adminPin = newPin.trim();
+    if (newPin.trim() !== String(state.settings.adminPin)) {
+      state.settings.adminPin = newPin.trim();
+      pinChanged = true;
+    }
+  }
+  if (typeof joinCode === 'string') {
+    state.settings.joinCode = normalizeJoinCode(joinCode).slice(0, 24);
+  }
+  if (typeof requireJoinCode === 'boolean') {
+    state.settings.requireJoinCode = requireJoinCode && Boolean(state.settings.joinCode);
+  }
+  if (typeof publicUrl === 'string') {
+    state.settings.publicUrl = publicUrl.trim() ? normalizePublicUrl(publicUrl) : '';
   }
   if (typeof driveWebhookUrl === 'string') {
     state.settings.driveWebhookUrl = driveWebhookUrl.trim();
@@ -853,7 +1104,18 @@ app.put('/api/admin/settings', requireAdmin, (req, res) => {
   saveDatabaseNow();
   broadcastLeaderboards();
   broadcastAdminMeta();
-  res.json({ ok: true, meta: getAdminMetaPayload() });
+  io.emit('config:update', {
+    sessionTitle: state.settings.sessionTitle,
+    competitionLocked: state.settings.competitionLocked,
+    requireJoinCode: isJoinCodeRequired(),
+  });
+
+  const response = { ok: true, meta: getAdminMetaPayload() };
+  if (pinChanged) {
+    // Issue fresh token so the admin who changed the PIN stays logged in seamlessly
+    response.token = createAdminToken();
+  }
+  res.json(response);
 });
 
 app.delete('/api/admin/athletes/:id', requireAdmin, (req, res) => {
@@ -1063,7 +1325,7 @@ io.on('connection', (socket) => {
   socket.emit('leaderboards:update', buildAllLeaderboards());
 
   socket.on('admin:subscribe', ({ token } = {}, ack) => {
-    if (!token || !adminTokens.has(token)) {
+    if (!isValidAdminToken(token)) {
       if (typeof ack === 'function') ack({ ok: false, error: 'Yetkisiz yönetici bağlantısı.' });
       return;
     }
@@ -1081,6 +1343,7 @@ io.on('connection', (socket) => {
       const mode = payload.mode === 'training' ? 'training' : 'competition';
       const disciplineId = DISCIPLINES[payload.disciplineId] ? payload.disciplineId : null;
       const requestedId = typeof payload.athleteId === 'string' ? payload.athleteId.trim() : '';
+      const providedJoinCode = String(payload.joinCode || '').trim();
       const trainingTargetEnds =
         mode === 'training'
           ? Math.max(0, Math.min(40, Number(payload.trainingTargetEnds) || 0))
@@ -1095,6 +1358,24 @@ io.on('connection', (socket) => {
       if (!disciplineId) {
         if (typeof ack === 'function') {
           ack({ ok: false, error: 'Lütfen bir okçuluk kategorisi seçin.' });
+        }
+        return;
+      }
+
+      // Enforce session join code on new joins (allow existing athleteId resume seamlessly)
+      const isResumingExistingId = Boolean(
+        requestedId &&
+          state.athletes[requestedId] &&
+          state.athletes[requestedId].mode === mode &&
+          state.athletes[requestedId].disciplineId === disciplineId
+      );
+      if (isJoinCodeRequired() && !isResumingExistingId && !matchesJoinCode(providedJoinCode)) {
+        if (typeof ack === 'function') {
+          ack({
+            ok: false,
+            codeRequired: true,
+            error: 'Geçerli katılım şifresi gereklidir. Yöneticinin paylaştığı QR kodu okutun veya şifreyi girin.',
+          });
         }
         return;
       }
@@ -1291,7 +1572,7 @@ io.on('connection', (socket) => {
         if (typeof ack === 'function') ack({ ok: false, error: 'Sporcu bulunamadı.' });
         return;
       }
-      if (athlete.mode === 'competition' && state.settings.competitionLocked && !adminTokens.has(payload.adminToken)) {
+      if (athlete.mode === 'competition' && state.settings.competitionLocked && !isValidAdminToken(payload.adminToken)) {
         if (typeof ack === 'function') ack({ ok: false, error: 'Müsabaka kilitli olduğu için düzenleme yapılamaz.' });
         return;
       }
@@ -1387,11 +1668,21 @@ io.on('connection', (socket) => {
 // Boot
 loadDatabase();
 
-server.listen(PORT, () => {
+server.listen(PORT, '0.0.0.0', () => {
+  const lanIps = getLocalLanIPs();
   console.log(`====================================================================`);
   console.log(` MSÜ Deniz Astsubay MYO Okçuluk Skor Sistemi — Y·G APEX™`);
   console.log(` Designed by Dr. Yasin Gökşin`);
-  console.log(` Server listening on http://localhost:${PORT}`);
-  console.log(` Admin Panel:        http://localhost:${PORT}/admin (PIN: ${state.settings.adminPin})`);
+  console.log(` Yerel Bilgisayar:   http://localhost:${PORT}`);
+  if (lanIps.length > 0) {
+    console.log(` Wi-Fi / Yerel Ağ:   http://${lanIps[0]}:${PORT}`);
+  }
+  if (runtimePublicUrl || state.settings.publicUrl) {
+    console.log(` Online HTTPS Link:  ${runtimePublicUrl || state.settings.publicUrl}`);
+  }
+  console.log(` Yönetici Paneli:    http://localhost:${PORT}/admin (PIN: ${state.settings.adminPin})`);
+  if (isJoinCodeRequired()) {
+    console.log(` Katılım Şifresi:    ${state.settings.joinCode} (Zorunlu)`);
+  }
   console.log(`====================================================================`);
 });

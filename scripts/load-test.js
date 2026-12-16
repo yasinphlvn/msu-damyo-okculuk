@@ -198,7 +198,7 @@ async function runTests() {
   });
   console.log('✅ 5. Competition lock (without blocking training) verified.');
 
-  // 6. Test CSV export & QR endpoint
+  // 6. Test CSV export, smart QR endpoint, public tunnel URL & Join-Code password sharing
   const csvResp = await fetch(`${BASE_URL}/api/admin/export/csv?mode=all`, {
     headers: { 'x-admin-token': adminToken },
   });
@@ -206,10 +206,83 @@ async function runTests() {
   const csvText = await csvResp.text();
   assert.ok(csvText.includes('Deniz Demir'), 'CSV must include athlete names');
   assert.ok(csvText.includes('Klasik Yay — Kapalı Salon'), 'CSV must include Turkish discipline names');
+
   const qrResp = await (await fetch(`${BASE_URL}/api/qr`)).json();
   assert.strictEqual(qrResp.ok, true);
   assert.ok(qrResp.qrDataUrl.startsWith('data:image/png;base64,'));
-  console.log('✅ 6. Excel CSV export & QR code generator verified.');
+
+  // Register a dynamic public HTTPS URL (as launch-online.js does) & enable join code
+  const regUrlResp = await (
+    await fetch(`${BASE_URL}/api/system/public-url`, {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ url: 'https://demo-damyo.trycloudflare.com' }),
+    })
+  ).json();
+  assert.strictEqual(regUrlResp.ok, true, 'Loopback public-url registration must succeed');
+
+  const setCodeResp = await (
+    await fetch(`${BASE_URL}/api/admin/settings`, {
+      method: 'PUT',
+      headers: { 'Content-Type': 'application/json', 'x-admin-token': adminToken },
+      body: JSON.stringify({ joinCode: 'DAMYO26', requireJoinCode: true }),
+    })
+  ).json();
+  assert.strictEqual(setCodeResp.ok, true);
+  assert.strictEqual(setCodeResp.meta.settings.requireJoinCode, true);
+
+  const qrWithCode = await (await fetch(`${BASE_URL}/api/qr`)).json();
+  assert.strictEqual(qrWithCode.activeMode, 'online', 'QR must prioritize registered public HTTPS URL');
+  assert.strictEqual(
+    qrWithCode.url,
+    'https://demo-damyo.trycloudflare.com/?code=DAMYO26',
+    'QR URL must embed active join code for automatic scan verification'
+  );
+
+  const badCodeVerify = await fetch(`${BASE_URL}/api/verify-join-code`, {
+    method: 'POST',
+    headers: { 'Content-Type': 'application/json' },
+    body: JSON.stringify({ code: 'YANLIS' }),
+  });
+  assert.strictEqual(badCodeVerify.status, 401, 'Wrong join code must be rejected');
+
+  const goodCodeVerify = await (
+    await fetch(`${BASE_URL}/api/verify-join-code`, {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ code: 'damyo26' }),
+    })
+  ).json();
+  assert.strictEqual(goodCodeVerify.ok, true, 'Case-insensitive join code must pass');
+
+  // Verify socket join enforces password when enabled
+  const sCode = await connectClient();
+  const rejectedJoin = await emitAck(sCode, 'athlete:join', {
+    name: 'Şifresiz Deneme',
+    mode: 'competition',
+    disciplineId: 'recurve_indoor',
+  });
+  assert.strictEqual(rejectedJoin.ok, false, 'Athlete without join code must be rejected when required');
+  const acceptedJoin = await emitAck(sCode, 'athlete:join', {
+    name: 'Şifreli Katılım',
+    mode: 'competition',
+    disciplineId: 'recurve_indoor',
+    joinCode: 'DAMYO26',
+  });
+  assert.strictEqual(acceptedJoin.ok, true, 'Athlete with valid join code must succeed');
+  sCode.disconnect();
+
+  // Disable join code before concurrency load test (and clean up extra athlete)
+  await fetch(`${BASE_URL}/api/admin/athletes/${acceptedJoin.athlete.id}`, {
+    method: 'DELETE',
+    headers: { 'x-admin-token': adminToken },
+  });
+  await fetch(`${BASE_URL}/api/admin/settings`, {
+    method: 'PUT',
+    headers: { 'Content-Type': 'application/json', 'x-admin-token': adminToken },
+    body: JSON.stringify({ joinCode: '', requireJoinCode: false }),
+  });
+  console.log('✅ 6. Excel CSV export, Online HTTPS QR auto-detection & Join-Code password sharing verified.');
 
   // 7. Concurrency Load Test: 40 simultaneous athletes across all 4 disciplines
   const discs = ['recurve_indoor', 'recurve_outdoor', 'compound_indoor', 'compound_outdoor'];

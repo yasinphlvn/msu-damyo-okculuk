@@ -2,8 +2,12 @@
 <html lang="tr">
 <head>
   <meta charset="UTF-8" />
-  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover" />
   <title>Yönetici Komuta Paneli — MSÜ DAMYO Okçuluk | Y·G APEX™</title>
+  <meta name="theme-color" content="#071224" />
+  <meta name="apple-mobile-web-app-capable" content="yes" />
+  <meta name="mobile-web-app-capable" content="yes" />
+  <link rel="manifest" href="/manifest.json" />
   <link rel="preconnect" href="https://fonts.googleapis.com" />
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
   <link href="https://fonts.googleapis.com/css2?family=Chakra+Petch:wght@500;600;700&family=Cinzel:wght@600;700&family=Inter:wght@400;500;600;700;800&family=JetBrains+Mono:wght@600;700;800&display=swap" rel="stylesheet" />
@@ -135,10 +139,24 @@
       <!-- Right Side: QR Join Card + Live Score Pulse Feed -->
       <div style="display:flex; flex-direction:column; gap:14px;">
         <div class="panel-card" style="text-align:center;">
-          <div class="form-section-label">📱 Anlık Telefon Katılım QR Kodu</div>
-          <img id="adm-qr-img" src="" alt="Katılım QR Kodu" style="width:190px; height:190px; border-radius:12px; background:#fff; padding:6px; margin:4px auto 8px; display:block;" />
-          <div id="adm-join-url" class="mono" style="font-size:0.75rem; color:var(--gold-300); word-break:break-all; margin-bottom:8px;">—</div>
-          <button type="button" id="copy-join-url-btn" class="btn-secondary" style="width:100%;">🔗 Katılım Bağlantısını Kopyala</button>
+          <div class="form-section-label">📱 Çoklu Cihaz QR &amp; Şifre Paylaşımı</div>
+          <div id="adm-qr-mode-badge" style="font-size:0.74rem; padding:4px 10px; border-radius:999px; display:inline-block; margin-bottom:8px; background:rgba(56,189,248,0.14); color:#7dd3fc; border:1px solid rgba(56,189,248,0.35);">
+            Bağlantı algılanıyor...
+          </div>
+          <div id="adm-qr-target-bar" class="hidden" style="display:flex; justify-content:center; gap:6px; margin-bottom:8px;">
+            <button type="button" class="filter-tab adm-qr-target-btn active" data-qr-target="online" style="padding:4px 10px; font-size:0.72rem;">🌐 Online HTTPS</button>
+            <button type="button" class="filter-tab adm-qr-target-btn" data-qr-target="lan" style="padding:4px 10px; font-size:0.72rem;">📶 Yerel Wi-Fi</button>
+          </div>
+          <img id="adm-qr-img" src="" alt="Katılım QR Kodu" title="Büyütmek için tıklayın" style="width:196px; height:196px; border-radius:12px; background:#fff; padding:6px; margin:4px auto 8px; display:block; cursor:pointer;" />
+          <div id="adm-join-url" class="mono" style="font-size:0.75rem; color:var(--gold-300); word-break:break-all; margin-bottom:6px;">—</div>
+          <div id="adm-join-code-pill" style="font-size:0.76rem; color:var(--text-secondary); margin-bottom:10px; padding:5px 8px; border-radius:8px; background:rgba(255,255,255,0.04); border:1px solid var(--border-slate);">
+            🔓 Şifresiz Açık Katılım
+          </div>
+          <div style="display:grid; grid-template-columns:1fr 1fr; gap:7px; margin-bottom:7px;">
+            <button type="button" id="enlarge-qr-btn" class="btn-secondary" style="font-size:0.76rem; padding:8px 8px;">⛶ QR Büyüt</button>
+            <button type="button" id="copy-join-url-btn" class="btn-secondary" style="font-size:0.76rem; padding:8px 8px;">🔗 Link Kopyala</button>
+          </div>
+          <button type="button" id="share-invite-btn" class="btn-primary" style="width:100%; padding:9px 12px; font-size:0.8rem;">📤 Davet Linki &amp; Şifre Paylaş</button>
         </div>
 
         <div class="panel-card">
@@ -233,6 +251,25 @@
               <input id="setting-session-title" class="input-field" type="text" maxlength="120" required />
             </div>
 
+            <div style="padding:12px; border-radius:12px; background:rgba(212,175,55,0.07); border:1px solid rgba(212,175,55,0.28); display:grid; gap:10px;">
+              <div>
+                <label for="setting-join-code" class="form-section-label" style="color:var(--gold-300);">🔑 Sporcu Katılım Şifresi / Oturum Kodu</label>
+                <div style="display:flex; gap:8px;">
+                  <input id="setting-join-code" class="input-field mono" type="text" maxlength="24" placeholder="Örn: DAMYO26" style="text-transform:uppercase; letter-spacing:0.08em;" />
+                  <button type="button" id="gen-join-code-btn" class="btn-secondary" style="white-space:nowrap;">🎲 Kod Üret</button>
+                </div>
+              </div>
+              <label style="display:flex; align-items:center; gap:9px; font-size:0.84rem; cursor:pointer;">
+                <input id="setting-require-join-code" type="checkbox" style="width:18px; height:18px; accent-color:var(--gold-400);" />
+                <span><strong>Katılımda QR veya Şifre Zorunlu Olsun</strong> (QR okutan cihazlar otomatik doğrulanır; linkten girenler bu şifreyi yazar)</span>
+              </label>
+            </div>
+
+            <div>
+              <label for="setting-public-url" class="form-section-label">🌐 Özel Online Yayın Adresi (İsteğe Bağlı)</label>
+              <input id="setting-public-url" class="input-field mono" type="url" placeholder="Boş bırakın (Otomatik Cloudflare / Wi-Fi IP algılanır) veya https://..." />
+            </div>
+
             <div>
               <label for="setting-new-pin" class="form-section-label">Yeni Yönetici PIN (Değiştirmek için girin)</label>
               <input id="setting-new-pin" class="input-field" type="password" placeholder="Boş bırakırsanız mevcut PIN korunur (4-16 hane)" />
@@ -299,6 +336,31 @@
       <div style="display:flex; justify-content:space-between; gap:10px; margin-top:14px;">
         <button type="button" id="insp-delete-athlete-btn" class="btn-secondary" style="border-color:var(--crimson-400); color:#fda4af;">🗑️ Sporcuyu Sil</button>
         <button type="button" id="close-inspector-btn-2" class="btn-secondary">Kapat</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- ======================================================================
+       FULL-SCREEN QR & PASSWORD SHARE MODAL (FOR HALL / RANGE SCANNING)
+       ====================================================================== -->
+  <div id="qr-fullscreen-modal" class="modal-backdrop hidden" role="dialog" aria-modal="true">
+    <div class="modal-card" style="width:min(520px, 96%); text-align:center;">
+      <div class="modal-header">
+        <div style="text-align:left;">
+          <div style="font-family:var(--font-display); font-size:1.15rem; font-weight:700; color:var(--gold-300);">📱 Sporcu Katılım QR Kodu</div>
+          <div id="qr-modal-mode-sub" style="font-size:0.78rem; color:var(--text-secondary);">Telefon kameranızla okutun — otomatik katılın</div>
+        </div>
+        <button type="button" id="close-qr-modal-btn" class="icon-btn">✕</button>
+      </div>
+      <img id="qr-modal-img" src="" alt="Büyük Katılım QR Kodu" style="width:min(340px, 80vw); height:min(340px, 80vw); border-radius:16px; background:#fff; padding:12px; margin:8px auto 12px; display:block;" />
+      <div id="qr-modal-url" class="mono" style="font-size:0.86rem; color:var(--gold-300); word-break:break-all; margin-bottom:10px;">—</div>
+      <div id="qr-modal-code-box" class="hidden" style="margin-bottom:12px; padding:10px 14px; border-radius:12px; background:rgba(212,175,55,0.14); border:1px solid rgba(212,175,55,0.45);">
+        <div style="font-size:0.76rem; color:var(--text-secondary);">KATILIM ŞİFRESİ (MANUEL GİRİŞ İÇİN)</div>
+        <div id="qr-modal-code-val" class="mono" style="font-size:1.55rem; font-weight:800; letter-spacing:0.14em; color:#fde047;">—</div>
+      </div>
+      <div style="display:flex; justify-content:center; gap:8px; flex-wrap:wrap;">
+        <button type="button" id="qr-modal-share-btn" class="btn-primary" style="width:auto; padding:10px 18px;">📤 Davet Paylaş</button>
+        <button type="button" id="close-qr-modal-btn-2" class="btn-secondary">Kapat</button>
       </div>
     </div>
   </div>

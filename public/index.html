@@ -5,6 +5,11 @@
   <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover" />
   <title>MSÜ Deniz Astsubay MYO Okçuluk — Canlı Skor Sistemi | Y·G APEX™</title>
   <meta name="description" content="Milli Savunma Üniversitesi Deniz Astsubay Meslek Yüksekokulu Okçuluk Takımı canlı müsabaka, antrenman, World Archery kategori sıralama ve Google Drive bulut skor sistemi. Y·G APEX™ — Dr. Yasin Gökşin." />
+  <meta name="theme-color" content="#071224" />
+  <meta name="apple-mobile-web-app-capable" content="yes" />
+  <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent" />
+  <meta name="mobile-web-app-capable" content="yes" />
+  <link rel="manifest" href="/manifest.json" />
   <link rel="preconnect" href="https://fonts.googleapis.com" />
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
   <link href="https://fonts.googleapis.com/css2?family=Chakra+Petch:wght@500;600;700&family=Cinzel:wght@600;700&family=Inter:wght@400;500;600;700;800&family=JetBrains+Mono:wght@600;700;800&display=swap" rel="stylesheet" />
@@ -116,6 +121,14 @@
 
         <!-- Athlete Join Form -->
         <form id="athlete-join-form" autocomplete="off">
+          <div id="join-code-box" class="hidden" style="margin-bottom:14px; padding:11px 13px; border-radius:12px; background:rgba(212,175,55,0.08); border:1px solid rgba(212,175,55,0.35);">
+            <div style="display:flex; align-items:center; justify-content:space-between; gap:8px; flex-wrap:wrap; margin-bottom:6px;">
+              <label for="athlete-join-code-input" class="form-section-label" style="margin:0; color:var(--gold-300);">🔑 Oturum Katılım Şifresi *</label>
+              <span id="join-code-status-badge" style="font-size:0.74rem; color:#6ee7b7; font-weight:700;" class="hidden">✅ QR / Şifre Doğrulandı</span>
+            </div>
+            <input id="athlete-join-code-input" class="input-field mono" type="text" placeholder="Yöneticinin paylaştığı katılım şifresini girin" maxlength="24" style="text-transform:uppercase; letter-spacing:0.08em;" />
+          </div>
+
           <div class="form-grid-2">
             <div>
               <label for="athlete-name-input" class="form-section-label">Ad Soyad *</label>

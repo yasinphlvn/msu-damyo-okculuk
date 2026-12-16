@@ -21,21 +21,38 @@ Milli Savunma Üniversitesi Deniz Astsubay Meslek Yüksekokulu Okçuluk Takımı
   4. **Makaralı Yay — Açık Hava (50m):** 12 seri × 6 ok (72 ok, maks 720 puan)
   - Her stil **yalnızca kendi kategorisindeki ve kendi modundaki** sporcularla resmi WA eşitlik bozma kuralına (`Toplam Puan → 10+X → X`) göre otomatik sıralanır.
 - **🔐 Yönetici Komuta Paneli (`/admin`, Varsayılan PIN: `2026`):**
-  - Tüm sporcuların canlı puanları, detaylı seri/ok inceleme, anlık atış akışı, QR kod katılım, müsabaka kilidi, arşivleme ve 4 kategoriyi aynı anda gösteren **Projeksiyon / Salon Ekranı**.
+  - Tüm sporcuların canlı puanları, detaylı seri/ok inceleme, anlık atış akışı, **akıllı çoklu cihaz QR kodu (Online HTTPS + Yerel Wi-Fi otomatik algılama)**, **tam ekran QR büyütme**, **sporcu katılım şifresi / QR otomatik doğrulama**, WhatsApp/tek tık davet paylaşımı, müsabaka kilidi, arşivleme ve 4 kategoriyi aynı anda gösteren **Projeksiyon / Salon Ekranı**.
 - **☁️ Google Drive Otomatik Bulut Hafıza:**
   - `scripts/google-drive-sync.gs` Apps Script köprüsü ile kişisel Google Drive'ınızda otomatik **`MSU_DAMYO_Okculuk_Kayitlari`** klasörü, canlı **Google E-Tablo (Sheets)** ve tek tıkla geri yüklenebilir **JSON Bulut Yedeği** oluşturur.
 
 ---
 
+## 🖥️ Masaüstü Başlatma Kısayolu Kurulumu (Tek Tıkla)
+
+- **Windows:** `MASAUSTU-KISAYOL-OLUSTUR.bat` dosyasını çift tıklayın → Masaüstünüzde **`MSU DAMYO Okculuk Baslat`** kısayolu otomatik oluşur.
+- **macOS:** `MASAUSTU-KISAYOL-OLUSTUR.command` dosyasını çift tıklayın → Masaüstünüzde **`MSU-DAMYO-Okculuk-Baslat.command`** oluşur.
+- **Linux:** `./MASAUSTU-KISAYOL-OLUSTUR.sh` çalıştırın → Masaüstünüzde **`MSÜ DAMYO Okçuluk Başlat`** kısayolu oluşur.
+
+> Masaüstü kısayolunu açtığınızda sunucu başlar, ücretsiz **Cloudflare HTTPS** tüneli açılır, Yönetici Panelindeki **QR kodu bu HTTPS linkine otomatik güncellenir** ve tarayıcı otomatik açılır. İnternet yoksa aynı ağdaki **Wi-Fi / Hotspot IP** adresiyle çalışmaya devam eder.
+
+---
+
+## 📱 Tüm Cihazlarda QR & Şifre Paylaşımı
+
+1. Yönetici Panelinden (`/admin`) **Oturum, Kilit & Arşivler** sekmesine girerek isterseniz **Sporcu Katılım Şifresi** belirleyip *"Katılımda QR veya Şifre Zorunlu Olsun"* seçeneğini açabilirsiniz.
+2. **QR Kodunu Büyüt** ile ekrana yansıtılan QR kodu okutan tüm telefon/tabletler (`?code=...` üzerinden) şifreyi otomatik doğrulayarak hemen katılır.
+3. **Davet Linki & Şifre Paylaş** butonuyla link ve şifreyi WhatsApp/SMS üzerinden paylaşabilirsiniz; linki manuel açan cihazlar paylaşılan şifreyi girerek bağlanır.
+
+---
+
 ## 🚀 Ücretsiz Online Yayınlama
 
-### Seçenek 1: Render.com (Kalıcı HTTPS Link — Ücretsiz)
-1. Bu projeyi GitHub hesabınıza yükleyin.
-2. Render.com üzerinden `render.yaml` Blueprint ile dağıtın.
-3. Oluşan `https://msu-damyo-okculuk.onrender.com` linkini sporcularla paylaşın.
+### Seçenek 1: Render.com (7/24 Kalıcı HTTPS Link — Ücretsiz)
+1. Yukarıdaki **Deploy to Render** butonuna tıklayın veya Render.com üzerinden `render.yaml` Blueprint ile dağıtın.
+2. Oluşan `https://msu-damyo-okculuk.onrender.com` linkini tüm cihazlarda kullanın.
 
-### Seçenek 2: Bilgisayardan Tek Tıkla Online (`START-FREE-ONLINE.bat`)
-- Windows'ta `START-FREE-ONLINE.bat`, macOS/Linux'ta `START-FREE-ONLINE.command` dosyasını çalıştırın — Cloudflare Tunnel anında ücretsiz HTTPS linki üretir.
+### Seçenek 2: Bilgisayardan Tek Tıkla Online (`START-FREE-ONLINE.bat` / `.command`)
+- Masaüstündeki başlatma kısayoluna çift tıklayın — Cloudflare Tunnel anında ücretsiz HTTPS linki üretir ve QR kodunu günceller.
 
 ---
 
@@ -43,6 +60,8 @@ Milli Savunma Üniversitesi Deniz Astsubay Meslek Yüksekokulu Okçuluk Takımı
 
 ```bash
 npm install
+npm run online   # Sunucu + Otomatik HTTPS Tünel + Yönetici Paneli
+# veya yalnızca yerel sunucu:
 npm start
 ```
 

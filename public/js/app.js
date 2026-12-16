@@ -7,7 +7,41 @@
   'use strict';
 
   const STORAGE_KEY = 'msu_damyo_archery_session_v1';
+  const JOIN_CODE_KEY = 'msu_damyo_join_code_v1';
   const ADMIN_TOKEN_KEY = 'msu_damyo_admin_token';
+
+  // Safe storage wrapper for iOS/Android QR in-app browsers & Private Mode
+  const memStore = {};
+  const safeStore = {
+    get(key, useSession = false) {
+      try {
+        const s = useSession ? window.sessionStorage : window.localStorage;
+        const val = s.getItem(key);
+        if (val !== null) return val;
+      } catch {
+        // ignore restricted WebView storage errors
+      }
+      return Object.prototype.hasOwnProperty.call(memStore, key) ? memStore[key] : null;
+    },
+    set(key, val, useSession = false) {
+      memStore[key] = String(val);
+      try {
+        const s = useSession ? window.sessionStorage : window.localStorage;
+        s.setItem(key, String(val));
+      } catch {
+        // fallback stays in memStore
+      }
+    },
+    remove(key, useSession = false) {
+      delete memStore[key];
+      try {
+        const s = useSession ? window.sessionStorage : window.localStorage;
+        s.removeItem(key);
+      } catch {
+        // ignore
+      }
+    },
+  };
 
   const ARROW_SCORE_MAP = {
     X: 10, '10': 10, '9': 9, '8': 8, '7': 7, '6': 6,
@@ -38,6 +72,8 @@
     selectedMode: 'competition',
     selectedDiscipline: 'recurve_indoor',
     trainingTargetEnds: 0,
+    joinCode: safeStore.get(JOIN_CODE_KEY) || '',
+    joinCodeVerified: false,
 
     // Active athlete state
     athlete: null,
@@ -82,6 +118,9 @@
     tabAdminEntry: $('tab-admin-entry'),
     athleteJoinForm: $('athlete-join-form'),
     adminLoginForm: $('admin-login-form'),
+    joinCodeBox: $('join-code-box'),
+    joinCodeStatusBadge: $('join-code-status-badge'),
+    athleteJoinCodeInput: $('athlete-join-code-input'),
     athleteNameInput: $('athlete-name-input'),
     athleteRankInput: $('athlete-rank-input'),
     trainingEndsBox: $('training-ends-box'),
@@ -772,7 +811,7 @@
   // JOIN / SUBMIT / SOCKET LOGIC
   // ==========================================================================
   function saveLocalSession(ath) {
-    localStorage.setItem(
+    safeStore.set(
       STORAGE_KEY,
       JSON.stringify({
         athleteId: ath.id,
@@ -781,37 +820,112 @@
         mode: ath.mode,
         disciplineId: ath.disciplineId,
         trainingTargetEnds: ath.trainingTargetEnds || 0,
+        joinCode: App.joinCode || '',
       })
     );
   }
 
+  function updateJoinCodeUI() {
+    const required = Boolean(App.config?.requireJoinCode);
+    if (!els.joinCodeBox) return;
+    els.joinCodeBox.classList.toggle('hidden', !required);
+    if (els.athleteJoinCodeInput) {
+      els.athleteJoinCodeInput.required = required;
+      if (App.joinCode && !els.athleteJoinCodeInput.value) {
+        els.athleteJoinCodeInput.value = App.joinCode;
+      }
+    }
+    if (els.joinCodeStatusBadge) {
+      els.joinCodeStatusBadge.classList.toggle('hidden', !(required && App.joinCodeVerified));
+    }
+  }
+
+  async function verifyJoinCodeWithServer(code, fromQr = false) {
+    const cleaned = String(code || '').trim().toUpperCase();
+    if (!cleaned) return false;
+    try {
+      const resp = await fetch('/api/verify-join-code', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ code: cleaned }),
+      });
+      const data = await resp.json();
+      if (resp.ok && data.ok) {
+        App.joinCode = cleaned;
+        App.joinCodeVerified = true;
+        safeStore.set(JOIN_CODE_KEY, cleaned);
+        if (els.athleteJoinCodeInput) els.athleteJoinCodeInput.value = cleaned;
+        updateJoinCodeUI();
+        if (fromQr) {
+          showToast('✅ QR kod ile oturum şifresi doğrulandı!', 'success');
+        }
+        return true;
+      }
+      App.joinCodeVerified = false;
+      updateJoinCodeUI();
+      if (fromQr) {
+        showToast(data.error || 'QR kodundaki katılım şifresi güncel değil.', 'error');
+      }
+      return false;
+    } catch {
+      return false;
+    }
+  }
+
   function joinAsAthlete(payload, silent = false) {
-    App.socket.emit('athlete:join', payload, (res) => {
-      if (!res || !res.ok) {
-        if (!silent) showToast(res?.error || 'Katılım başarısız.', 'error');
-        return;
+    const sendJoin = () => {
+      const fullPayload = {
+        ...payload,
+        joinCode: payload.joinCode || App.joinCode || (els.athleteJoinCodeInput ? els.athleteJoinCodeInput.value.trim().toUpperCase() : ''),
+      };
+      App.socket.emit('athlete:join', fullPayload, (res) => {
+        if (!res || !res.ok) {
+          if (res?.codeRequired) {
+            App.joinCodeVerified = false;
+            if (App.config) App.config.requireJoinCode = true;
+            updateJoinCodeUI();
+            if (els.athleteJoinCodeInput) els.athleteJoinCodeInput.focus();
+          }
+          if (!silent) showToast(res?.error || 'Katılım başarısız.', 'error');
+          return;
+        }
+        if (fullPayload.joinCode) {
+          App.joinCode = fullPayload.joinCode;
+          App.joinCodeVerified = true;
+          safeStore.set(JOIN_CODE_KEY, fullPayload.joinCode);
+        }
+        App.athlete = res.athlete;
+        App.rankInfo = res.rankInfo;
+        App.currentArrows = [];
+        App.editingEndNumber = null;
+        App.lbMode = res.athlete.mode;
+        App.lbDiscipline = res.athlete.disciplineId;
+        saveLocalSession(res.athlete);
+
+        els.entryView.classList.add('hidden');
+        els.athleteView.classList.remove('hidden');
+        els.athleteBottomNav.classList.remove('hidden');
+
+        switchAthleteTab('scoring');
+        renderAthleteWorkspace();
+        renderTargetMarkers();
+
+        if (!silent) {
+          window.ArcherySound.playEndSaved(false);
+          showToast(`Hoş geldin ${res.athlete.name}! ${res.discipline.shortName} skor kartın hazır.`, 'success');
+        }
+      });
+    };
+
+    if (!App.socket || !App.socket.connected) {
+      if (!silent) showToast('Sunucuya bağlanılıyor, lütfen bekleyin...');
+      if (App.socket) {
+        App.socket.once('connect', sendJoin);
+        App.socket.connect();
       }
-      App.athlete = res.athlete;
-      App.rankInfo = res.rankInfo;
-      App.currentArrows = [];
-      App.editingEndNumber = null;
-      App.lbMode = res.athlete.mode;
-      App.lbDiscipline = res.athlete.disciplineId;
-      saveLocalSession(res.athlete);
-
-      els.entryView.classList.add('hidden');
-      els.athleteView.classList.remove('hidden');
-      els.athleteBottomNav.classList.remove('hidden');
-
-      switchAthleteTab('scoring');
-      renderAthleteWorkspace();
-      renderTargetMarkers();
-
-      if (!silent) {
-        window.ArcherySound.playEndSaved(false);
-        showToast(`Hoş geldin ${res.athlete.name}! ${res.discipline.shortName} skor kartın hazır.`, 'success');
-      }
-    });
+      return;
+    }
+    sendJoin();
   }
 
   function handleArrowTap(scoreVal) {
@@ -986,6 +1100,12 @@
       window.ArcherySound.unlock();
       const name = els.athleteNameInput.value.trim();
       const rankTitle = els.athleteRankInput.value.trim();
+      const joinCode = els.athleteJoinCodeInput ? els.athleteJoinCodeInput.value.trim().toUpperCase() : App.joinCode;
+      if (App.config?.requireJoinCode && !joinCode) {
+        showToast('Lütfen oturum katılım şifresini girin veya QR kodu okutun.', 'error');
+        els.athleteJoinCodeInput?.focus();
+        return;
+      }
       if (name.length < 2) {
         showToast('Lütfen Ad Soyad bilginizi girin.', 'error');
         return;
@@ -993,6 +1113,7 @@
       joinAsAthlete({
         name,
         rankTitle,
+        joinCode,
         mode: App.selectedMode,
         disciplineId: App.selectedDiscipline,
         trainingTargetEnds: App.trainingTargetEnds,
@@ -1015,7 +1136,8 @@
           showToast(data.error || 'Hatalı PIN kodu.', 'error');
           return;
         }
-        sessionStorage.setItem(ADMIN_TOKEN_KEY, data.token);
+        safeStore.set(ADMIN_TOKEN_KEY, data.token, false);
+        safeStore.set(ADMIN_TOKEN_KEY, data.token, true);
         window.location.href = '/admin';
       } catch {
         showToast('Sunucuya bağlanılamadı.', 'error');
@@ -1079,14 +1201,22 @@
 
     // Switch session / Logout back to entry screen
     els.switchSessionBtn.addEventListener('click', () => {
-      localStorage.removeItem(STORAGE_KEY);
+      safeStore.remove(STORAGE_KEY);
       App.athlete = null;
       App.currentArrows = [];
       App.editingEndNumber = null;
       els.athleteView.classList.add('hidden');
       els.athleteBottomNav.classList.add('hidden');
       els.entryView.classList.remove('hidden');
+      updateJoinCodeUI();
       renderDisciplineCards();
+    });
+
+    // Reconnect immediately when mobile screen wakes up or returns to tab
+    document.addEventListener('visibilitychange', () => {
+      if (document.visibilityState === 'visible' && App.socket && !App.socket.connected) {
+        App.socket.connect();
+      }
     });
   }
 
@@ -1094,6 +1224,24 @@
     FX.resize();
     updateSoundIcon();
     bindEvents();
+
+    // Parse URL parameters from QR code or shared invite link (?code=...&mode=...&disc=...&tab=admin)
+    const params = new URLSearchParams(window.location.search);
+    const urlCode = (params.get('code') || params.get('sifre') || params.get('pin') || '').trim().toUpperCase();
+    const urlMode = params.get('mode');
+    const urlDisc = params.get('disc');
+    const urlTab = params.get('tab');
+
+    if (urlMode === 'training' || urlMode === 'competition') {
+      App.selectedMode = urlMode;
+      document.querySelectorAll('.play-mode-grid .select-card').forEach((c) => {
+        c.classList.toggle('selected', c.dataset.mode === App.selectedMode);
+      });
+      els.trainingEndsBox.classList.toggle('hidden', App.selectedMode !== 'training');
+    }
+    if (urlTab === 'admin') {
+      els.tabAdminEntry.click();
+    }
 
     // Launch EA-Games-style cinematic intro on load
     playCinematicIntro(false);
@@ -1104,30 +1252,69 @@
       const cfg = await resp.json();
       if (cfg.ok) {
         App.config = cfg;
+        if (urlDisc && cfg.disciplines && cfg.disciplines[urlDisc]) {
+          App.selectedDiscipline = urlDisc;
+        }
         renderDisciplineCards();
+        updateJoinCodeUI();
       }
     } catch {
       showToast('Sunucu yapılandırması alınamadı.', 'error');
     }
 
-    // Connect real-time Socket.IO
-    App.socket = io({ transports: ['websocket', 'polling'] });
+    // Auto-verify join code passed via QR link or saved previously
+    if (urlCode) {
+      App.joinCode = urlCode;
+      if (els.athleteJoinCodeInput) els.athleteJoinCodeInput.value = urlCode;
+      if (App.config?.requireJoinCode) {
+        await verifyJoinCodeWithServer(urlCode, true);
+      } else {
+        safeStore.set(JOIN_CODE_KEY, urlCode);
+      }
+    } else if (App.joinCode && App.config?.requireJoinCode) {
+      await verifyJoinCodeWithServer(App.joinCode, false);
+    }
+
+    // Connect real-time Socket.IO (polling first -> seamless upgrade to websocket for all firewalls/tunnels/mobile networks)
+    App.socket = io({
+      transports: ['polling', 'websocket'],
+      reconnection: true,
+      reconnectionAttempts: Infinity,
+      reconnectionDelay: 1000,
+      reconnectionDelayMax: 5000,
+      timeout: 20000,
+    });
 
     App.socket.on('connect', () => {
       // Auto-resume saved athlete session seamlessly on reload/reconnect
-      const savedRaw = localStorage.getItem(STORAGE_KEY);
+      const savedRaw = safeStore.get(STORAGE_KEY);
       if (savedRaw) {
         try {
           const saved = JSON.parse(savedRaw);
           if (saved && saved.name && saved.disciplineId) {
             els.athleteNameInput.value = saved.name;
             els.athleteRankInput.value = saved.rankTitle || '';
+            if (saved.joinCode && !App.joinCode) {
+              App.joinCode = saved.joinCode;
+            }
             joinAsAthlete(saved, true);
           }
         } catch {
-          localStorage.removeItem(STORAGE_KEY);
+          safeStore.remove(STORAGE_KEY);
         }
       }
+    });
+
+    App.socket.on('disconnect', () => {
+      if (els.entryLiveCount) {
+        els.entryLiveCount.textContent = 'Yeniden bağlanılıyor...';
+      }
+    });
+
+    App.socket.on('config:update', (cfgPatch) => {
+      if (!App.config) App.config = {};
+      Object.assign(App.config, cfgPatch || {});
+      updateJoinCodeUI();
     });
 
     App.socket.on('leaderboards:update', (data) => {
@@ -1147,7 +1334,7 @@
 
     App.socket.on('athlete:removed', ({ athleteId }) => {
       if (App.athlete && App.athlete.id === athleteId) {
-        localStorage.removeItem(STORAGE_KEY);
+        safeStore.remove(STORAGE_KEY);
         App.athlete = null;
         els.athleteView.classList.add('hidden');
         els.athleteBottomNav.classList.add('hidden');

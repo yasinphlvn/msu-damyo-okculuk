@@ -1,0 +1,17 @@
+{
+  "name": "MSÜ DAMYO Okçuluk — Canlı Skor Sistemi",
+  "short_name": "DAMYO Okçuluk",
+  "description": "MSÜ Deniz Astsubay MYO Okçuluk Takımı canlı müsabaka, antrenman ve sıralama sistemi (Y·G APEX™)",
+  "start_url": "/",
+  "display": "standalone",
+  "background_color": "#071224",
+  "theme_color": "#071224",
+  "orientation": "portrait-primary",
+  "icons": [
+    {
+      "src": "/favicon.ico",
+      "sizes": "any",
+      "type": "image/svg+xml"
+    }
+  ]
+}

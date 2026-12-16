@@ -9,13 +9,49 @@
   const ADMIN_TOKEN_KEY = 'msu_damyo_admin_token';
   const $ = (id) => document.getElementById(id);
 
+  function getSavedToken() {
+    try {
+      return localStorage.getItem(ADMIN_TOKEN_KEY) || sessionStorage.getItem(ADMIN_TOKEN_KEY) || '';
+    } catch {
+      return '';
+    }
+  }
+
+  function saveToken(token) {
+    try {
+      localStorage.setItem(ADMIN_TOKEN_KEY, token);
+    } catch {
+      // ignore
+    }
+    try {
+      sessionStorage.setItem(ADMIN_TOKEN_KEY, token);
+    } catch {
+      // ignore
+    }
+  }
+
+  function clearSavedToken() {
+    try {
+      localStorage.removeItem(ADMIN_TOKEN_KEY);
+    } catch {
+      // ignore
+    }
+    try {
+      sessionStorage.removeItem(ADMIN_TOKEN_KEY);
+    } catch {
+      // ignore
+    }
+  }
+
   const Admin = {
-    token: sessionStorage.getItem(ADMIN_TOKEN_KEY) || '',
+    token: getSavedToken(),
     socket: null,
     config: null,
     leaderboards: null,
     athletesMap: {},
     meta: null,
+    qrInfo: null,
+    qrTarget: 'auto',
     mode: 'competition',
     disciplineFilter: 'all',
     searchQuery: '',
@@ -45,9 +81,14 @@
     searchInput: $('adm-search-input'),
     discFilterBar: $('adm-disc-filter-bar'),
     athletesTbody: $('adm-athletes-tbody'),
+    qrModeBadge: $('adm-qr-mode-badge'),
+    qrTargetBar: $('adm-qr-target-bar'),
     qrImg: $('adm-qr-img'),
     joinUrl: $('adm-join-url'),
+    joinCodePill: $('adm-join-code-pill'),
+    enlargeQrBtn: $('enlarge-qr-btn'),
     copyJoinUrlBtn: $('copy-join-url-btn'),
+    shareInviteBtn: $('share-invite-btn'),
     pulseFeed: $('adm-pulse-feed'),
 
     driveConfigForm: $('drive-config-form'),
@@ -71,6 +112,10 @@
 
     sessionSettingsForm: $('session-settings-form'),
     settingSessionTitle: $('setting-session-title'),
+    settingJoinCode: $('setting-join-code'),
+    genJoinCodeBtn: $('gen-join-code-btn'),
+    settingRequireJoinCode: $('setting-require-join-code'),
+    settingPublicUrl: $('setting-public-url'),
     settingNewPin: $('setting-new-pin'),
     settingCompLocked: $('setting-comp-locked'),
     archivesList: $('adm-archives-list'),
@@ -83,6 +128,16 @@
     inspDeleteBtn: $('insp-delete-athlete-btn'),
     closeInspectorBtn: $('close-inspector-btn'),
     closeInspectorBtn2: $('close-inspector-btn-2'),
+
+    qrModal: $('qr-fullscreen-modal'),
+    qrModalModeSub: $('qr-modal-mode-sub'),
+    qrModalImg: $('qr-modal-img'),
+    qrModalUrl: $('qr-modal-url'),
+    qrModalCodeBox: $('qr-modal-code-box'),
+    qrModalCodeVal: $('qr-modal-code-val'),
+    qrModalShareBtn: $('qr-modal-share-btn'),
+    closeQrModalBtn: $('close-qr-modal-btn'),
+    closeQrModalBtn2: $('close-qr-modal-btn-2'),
 
     openProjectorBtn: $('open-projector-btn'),
     projectorOverlay: $('projector-overlay'),
@@ -132,7 +187,7 @@
     };
     const resp = await fetch(url, { ...options, headers });
     if (resp.status === 401) {
-      sessionStorage.removeItem(ADMIN_TOKEN_KEY);
+      clearSavedToken();
       Admin.token = '';
       showAuthGate();
       throw new Error('Oturum süresi doldu, lütfen yeniden giriş yapın.');
@@ -294,6 +349,9 @@
     els.driveWebhookInput.value = s.driveWebhookUrl || '';
     els.driveAutoSyncChk.checked = Boolean(s.driveAutoSync);
     els.settingSessionTitle.value = s.sessionTitle || '';
+    if (els.settingJoinCode) els.settingJoinCode.value = s.joinCode || '';
+    if (els.settingRequireJoinCode) els.settingRequireJoinCode.checked = Boolean(s.requireJoinCode);
+    if (els.settingPublicUrl) els.settingPublicUrl.value = s.publicUrl || '';
     els.settingCompLocked.checked = Boolean(s.competitionLocked);
 
     const hasLinks = Boolean(s.driveFolderUrl || s.driveSheetUrl);
@@ -486,20 +544,133 @@
   }
 
   // ==========================================================================
+  // LIVE QR & CROSS-DEVICE INVITE SHARING
+  // ==========================================================================
+  async function refreshQrCode(target = Admin.qrTarget || 'auto') {
+    try {
+      Admin.qrTarget = target;
+      const resp = await fetch(`/api/qr?target=${encodeURIComponent(target)}`);
+      const qr = await resp.json();
+      if (!qr.ok) return;
+      Admin.qrInfo = qr;
+
+      els.qrImg.src = qr.qrDataUrl;
+      els.joinUrl.textContent = qr.url;
+
+      if (els.qrModalImg) els.qrModalImg.src = qr.qrDataUrl;
+      if (els.qrModalUrl) els.qrModalUrl.textContent = qr.url;
+
+      // Connection mode badge
+      if (els.qrModeBadge) {
+        if (qr.activeMode === 'online' || qr.activeMode === 'custom') {
+          els.qrModeBadge.textContent = '🌐 Online HTTPS (Tüm Cihazlar / Mobil Veri + Wi-Fi)';
+          els.qrModeBadge.style.background = 'rgba(16,185,129,0.16)';
+          els.qrModeBadge.style.color = '#6ee7b7';
+          els.qrModeBadge.style.borderColor = 'rgba(16,185,129,0.45)';
+        } else if (qr.activeMode === 'lan') {
+          els.qrModeBadge.textContent = '📶 Yerel Wi-Fi / Hotspot Ağı';
+          els.qrModeBadge.style.background = 'rgba(56,189,248,0.14)';
+          els.qrModeBadge.style.color = '#7dd3fc';
+          els.qrModeBadge.style.borderColor = 'rgba(56,189,248,0.38)';
+        } else {
+          els.qrModeBadge.textContent = '⚠️ Yalnızca Localhost (Diğer cihazlar için Online başlatın)';
+          els.qrModeBadge.style.background = 'rgba(245,158,11,0.16)';
+          els.qrModeBadge.style.color = '#fcd34d';
+          els.qrModeBadge.style.borderColor = 'rgba(245,158,11,0.45)';
+        }
+      }
+
+      // Show Online vs Wi-Fi toggle when both endpoints exist
+      const hasBoth = Boolean(qr.onlineUrl && Array.isArray(qr.lanUrls) && qr.lanUrls.length > 0);
+      if (els.qrTargetBar) {
+        els.qrTargetBar.classList.toggle('hidden', !hasBoth);
+        els.qrTargetBar.querySelectorAll('.adm-qr-target-btn').forEach((btn) => {
+          const isOnlineBtn = btn.dataset.qrTarget === 'online';
+          const active = isOnlineBtn ? qr.activeMode === 'online' : qr.activeMode === 'lan';
+          btn.classList.toggle('active', active);
+        });
+      }
+
+      // Join Code pill & QR Modal code display
+      const activeCode = Admin.meta?.settings?.requireJoinCode ? Admin.meta?.settings?.joinCode : '';
+      if (els.joinCodePill) {
+        if (activeCode) {
+          els.joinCodePill.innerHTML = `🔑 Aktif Katılım Şifresi: <strong class="mono" style="color:var(--gold-300); letter-spacing:0.08em;">${escapeHtml(activeCode)}</strong> <span style="opacity:0.75;">(QR içine gömülü)</span>`;
+          els.joinCodePill.style.borderColor = 'rgba(212,175,55,0.45)';
+        } else {
+          els.joinCodePill.textContent = '🔓 Şifresiz Açık Katılım (Ayarlardan şifre ekleyebilirsiniz)';
+          els.joinCodePill.style.borderColor = 'var(--border-slate)';
+        }
+      }
+      if (els.qrModalCodeBox && els.qrModalCodeVal) {
+        els.qrModalCodeBox.classList.toggle('hidden', !activeCode);
+        if (activeCode) els.qrModalCodeVal.textContent = activeCode;
+      }
+      if (els.qrModalModeSub) {
+        els.qrModalModeSub.textContent = activeCode
+          ? 'QR okutan cihazlar otomatik doğrulanır; manuel girişte aşağıdaki şifre kullanılır.'
+          : 'Telefon kameranızla QR kodu okutun ve hemen skor kartınızı açın.';
+      }
+    } catch {
+      // ignore transient errors
+    }
+  }
+
+  async function shareInviteMessage() {
+    const title = Admin.meta?.settings?.sessionTitle || 'MSÜ DAMYO Okçuluk — Canlı Skor Sistemi';
+    const url = Admin.qrInfo?.url || els.joinUrl.textContent || window.location.origin;
+    const baseUrl = Admin.qrInfo?.baseUrl || window.location.origin;
+    const activeCode = Admin.meta?.settings?.requireJoinCode ? Admin.meta?.settings?.joinCode : '';
+
+    const lines = [
+      `🏹 ${title}`,
+      `📱 Canlı Skor Katılım Linki: ${url}`,
+    ];
+    if (activeCode) {
+      lines.push(`🔑 Katılım Şifresi: ${activeCode}`);
+      lines.push(`(Linke tıkladığınızda şifre otomatik dolar; doğrudan ${baseUrl} adresinden girerseniz şifreyi yazın.)`);
+    } else {
+      lines.push('Linke tıklayıp Ad Soyad ve yay stilinizi seçerek hemen başlayabilirsiniz.');
+    }
+    const text = lines.join('\n');
+
+    if (navigator.share) {
+      try {
+        await navigator.share({ title, text, url });
+        showToast('Davet mesajı paylaşıldı!', 'success');
+        return;
+      } catch (err) {
+        if (err && err.name === 'AbortError') return;
+      }
+    }
+    try {
+      await navigator.clipboard.writeText(text);
+      showToast('Davet linki ve şifre bilgisi panoya kopyalandı! WhatsApp/Mesaj ile yapıştırabilirsiniz.', 'success');
+    } catch {
+      showToast('Bağlantıyı manuel kopyalayabilirsiniz.');
+    }
+  }
+
+  function generateRandomJoinCode() {
+    const prefixes = ['DAMYO', 'OKCU', 'APEX', 'MSU'];
+    const p = prefixes[Math.floor(Math.random() * prefixes.length)];
+    const n = String(Math.floor(100 + Math.random() * 900));
+    return `${p}${n}`;
+  }
+
+  // ==========================================================================
   // BOOTSTRAP AUTHENTICATED SESSION
   // ==========================================================================
   async function bootAuthenticatedAdmin() {
     try {
-      const [cfgResp, ovResp, qrResp, gsResp] = await Promise.all([
+      const [cfgResp, ovResp, gsResp] = await Promise.all([
         fetch('/api/config'),
         adminFetch('/api/admin/overview'),
-        fetch('/api/qr'),
         fetch('/api/drive-script'),
       ]);
 
       const cfg = await cfgResp.json();
       const ov = await ovResp.json();
-      const qr = await qrResp.json();
       const gs = await gsResp.json();
 
       if (!ov.ok) throw new Error('Yetkilendirme başarısız');
@@ -509,10 +680,6 @@
       Admin.athletesMap = ov.athletes || {};
       Admin.meta = ov.meta;
 
-      if (qr.ok) {
-        els.qrImg.src = qr.qrDataUrl;
-        els.joinUrl.textContent = qr.url;
-      }
       if (gs.ok) {
         els.appsScriptPreview.value = gs.content;
       }
@@ -520,10 +687,18 @@
       showDashboard();
       renderMeta();
       renderLiveTable();
+      await refreshQrCode('auto');
 
-      // Connect real-time Socket.IO as Admin
+      // Connect real-time Socket.IO as Admin (polling first -> seamless upgrade to websocket)
       if (Admin.socket) Admin.socket.disconnect();
-      Admin.socket = io({ transports: ['websocket', 'polling'] });
+      Admin.socket = io({
+        transports: ['polling', 'websocket'],
+        reconnection: true,
+        reconnectionAttempts: Infinity,
+        reconnectionDelay: 1000,
+        reconnectionDelayMax: 5000,
+        timeout: 20000,
+      });
       Admin.socket.on('connect', () => {
         Admin.socket.emit('admin:subscribe', { token: Admin.token });
       });
@@ -536,6 +711,7 @@
       Admin.socket.on('admin:meta', (meta) => {
         Admin.meta = meta;
         renderMeta();
+        refreshQrCode(Admin.qrTarget);
       });
       Admin.socket.on('admin:scorePulse', (pulse) => {
         Admin.pulseHistory.unshift(pulse);
@@ -568,7 +744,7 @@
           return;
         }
         Admin.token = data.token;
-        sessionStorage.setItem(ADMIN_TOKEN_KEY, data.token);
+        saveToken(data.token);
         els.gatePinInput.value = '';
         await bootAuthenticatedAdmin();
       } catch {
@@ -583,7 +759,7 @@
       } catch {
         // ignore
       }
-      sessionStorage.removeItem(ADMIN_TOKEN_KEY);
+      clearSavedToken();
       Admin.token = '';
       if (Admin.socket) Admin.socket.disconnect();
       showAuthGate();
@@ -614,6 +790,13 @@
       renderLiveTable();
     });
 
+    // QR Target Switch (Online HTTPS vs Local Wi-Fi)
+    document.querySelectorAll('.adm-qr-target-btn').forEach((btn) => {
+      btn.addEventListener('click', () => {
+        refreshQrCode(btn.dataset.qrTarget);
+      });
+    });
+
     // Copy Join URL
     els.copyJoinUrlBtn.addEventListener('click', async () => {
       try {
@@ -623,6 +806,39 @@
         showToast('Bağlantıyı manuel kopyalayabilirsiniz.');
       }
     });
+
+    // Share Full Invite (Link + Password)
+    if (els.shareInviteBtn) {
+      els.shareInviteBtn.addEventListener('click', shareInviteMessage);
+    }
+    if (els.qrModalShareBtn) {
+      els.qrModalShareBtn.addEventListener('click', shareInviteMessage);
+    }
+
+    // Full-screen QR Modal
+    const openQrModal = () => {
+      if (els.qrModal) els.qrModal.classList.remove('hidden');
+    };
+    const closeQrModal = () => {
+      if (els.qrModal) els.qrModal.classList.add('hidden');
+    };
+    if (els.enlargeQrBtn) els.enlargeQrBtn.addEventListener('click', openQrModal);
+    if (els.qrImg) els.qrImg.addEventListener('click', openQrModal);
+    if (els.closeQrModalBtn) els.closeQrModalBtn.addEventListener('click', closeQrModal);
+    if (els.closeQrModalBtn2) els.closeQrModalBtn2.addEventListener('click', closeQrModal);
+    if (els.qrModal) {
+      els.qrModal.addEventListener('click', (e) => {
+        if (e.target === els.qrModal) closeQrModal();
+      });
+    }
+
+    // Generate random join code
+    if (els.genJoinCodeBtn) {
+      els.genJoinCodeBtn.addEventListener('click', () => {
+        els.settingJoinCode.value = generateRandomJoinCode();
+        if (els.settingRequireJoinCode) els.settingRequireJoinCode.checked = true;
+      });
+    }
 
     // Google Drive Config Save
     els.driveConfigForm.addEventListener('submit', async (e) => {
@@ -715,8 +931,18 @@
     els.sessionSettingsForm.addEventListener('submit', async (e) => {
       e.preventDefault();
       try {
+        const joinCode = els.settingJoinCode ? els.settingJoinCode.value.trim().toUpperCase() : '';
+        const requireJoinCode = els.settingRequireJoinCode ? els.settingRequireJoinCode.checked : false;
+        if (requireJoinCode && !joinCode) {
+          showToast('Şifre zorunlu seçeneği için bir katılım şifresi girin veya Kod Üret butonuna basın.', 'error');
+          els.settingJoinCode?.focus();
+          return;
+        }
         const body = {
           sessionTitle: els.settingSessionTitle.value.trim(),
+          joinCode,
+          requireJoinCode,
+          publicUrl: els.settingPublicUrl ? els.settingPublicUrl.value.trim() : '',
           competitionLocked: els.settingCompLocked.checked,
         };
         if (els.settingNewPin.value.trim()) {
@@ -729,10 +955,18 @@
         });
         const data = await resp.json();
         if (!resp.ok || !data.ok) throw new Error(data.error || 'Kaydedilemedi.');
+        if (data.token) {
+          Admin.token = data.token;
+          saveToken(data.token);
+          if (Admin.socket && Admin.socket.connected) {
+            Admin.socket.emit('admin:subscribe', { token: Admin.token });
+          }
+        }
         Admin.meta = data.meta;
         els.settingNewPin.value = '';
         renderMeta();
-        showToast('Oturum ayarları güncellendi!', 'success');
+        await refreshQrCode(Admin.qrTarget);
+        showToast('Oturum, QR ve güvenlik ayarları güncellendi!', 'success');
       } catch (err) {
         showToast(err.message, 'error');
       }
@@ -809,6 +1043,13 @@
         Admin.projMode = btn.dataset.projMode;
         renderProjector();
       });
+    });
+
+    // Reconnect immediately when mobile/tablet wakes from sleep
+    document.addEventListener('visibilitychange', () => {
+      if (document.visibilityState === 'visible' && Admin.socket && !Admin.socket.connected) {
+        Admin.socket.connect();
+      }
     });
   }
 

@@ -5,6 +5,7 @@
   "main": "server.js",
   "scripts": {
     "start": "node server.js",
+    "online": "node scripts/launch-online.js",
     "dev": "node --watch server.js",
     "test": "node scripts/load-test.js"
   },
