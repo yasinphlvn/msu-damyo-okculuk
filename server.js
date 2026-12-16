@@ -507,6 +507,34 @@ function getAthleteRankInfo(athleteId) {
 }
 
 // ============================================================================
+// TURKEY DATE & TIME FORMATTERS (Europe/Istanbul)
+// ============================================================================
+function formatDateTR(iso) {
+  const d = iso ? new Date(iso) : new Date();
+  return d.toLocaleDateString('tr-TR', {
+    timeZone: 'Europe/Istanbul',
+    day: '2-digit',
+    month: '2-digit',
+    year: 'numeric',
+  });
+}
+
+function formatTimeTR(iso) {
+  const d = iso ? new Date(iso) : new Date();
+  return d.toLocaleTimeString('tr-TR', {
+    timeZone: 'Europe/Istanbul',
+    hour: '2-digit',
+    minute: '2-digit',
+    second: '2-digit',
+    hour12: false,
+  });
+}
+
+function formatDateTimeTR(iso) {
+  return `${formatDateTR(iso)} ${formatTimeTR(iso)}`;
+}
+
+// ============================================================================
 // GOOGLE DRIVE CLOUD SYNC (APPS SCRIPT WEBHOOK)
 // ============================================================================
 let driveSyncDebounce = null;
@@ -521,12 +549,17 @@ function buildCloudSnapshot(triggerReason = 'auto') {
       const ranked = snapshot.boards[mode][discId];
       for (const r of ranked) {
         const full = state.athletes[r.id];
+        const tsRef = r.updatedAt || r.createdAt;
         const endsSummary = (full?.ends || [])
-          .map((e) => `S${e.endNumber}:[${e.arrows.join(',')}]=(${e.endTotal})`)
+          .map((e) => `S${e.endNumber}:[${e.arrows.join(',')}]=(${e.endTotal}) [${formatDateTimeTR(e.recordedAt)}]`)
           .join(' | ');
         rows.push({
           sessionTitle: state.settings.sessionTitle,
-          date: new Date(r.updatedAt || r.createdAt).toLocaleString('tr-TR'),
+          dateOnly: formatDateTR(tsRef),
+          timeOnly: formatTimeTR(tsRef),
+          date: formatDateTimeTR(tsRef),
+          createdAtFormatted: formatDateTimeTR(r.createdAt),
+          updatedAtFormatted: formatDateTimeTR(tsRef),
           mode: mode === 'competition' ? 'Müsabaka' : 'Antrenman',
           discipline: disc.name,
           distance: disc.distance,
@@ -553,6 +586,7 @@ function buildCloudSnapshot(triggerReason = 'auto') {
     designer: 'Dr. Yasin Gökşin (Y·G APEX)',
     triggerReason,
     syncedAt: new Date().toISOString(),
+    syncedAtTR: formatDateTimeTR(new Date().toISOString()),
     sessionTitle: state.settings.sessionTitle,
     summaryCounts: snapshot.counts,
     rows,
@@ -1207,6 +1241,10 @@ app.get('/api/admin/export/csv', requireAdmin, (req, res) => {
 
   const headers = [
     'Oturum',
+    'Tarih',
+    'Saat',
+    'Kayıt Tarihi/Saati',
+    'Son Atış Tarihi/Saati',
     'Mod',
     'Kategori',
     'Mesafe',
@@ -1222,8 +1260,7 @@ app.get('/api/admin/export/csv', requireAdmin, (req, res) => {
     'Tamamlanan Seri',
     'Ok Ortalaması',
     'En İyi Seri',
-    'Seri Detayları',
-    'Son Güncelleme',
+    'Seri Detayları (Tarih/Saatli)',
   ];
 
   const escapeCsv = (val) => {
@@ -1244,11 +1281,16 @@ app.get('/api/admin/export/csv', requireAdmin, (req, res) => {
       const disc = DISCIPLINES[discId];
       for (const r of snapshot.boards[mode][discId]) {
         const full = state.athletes[r.id];
+        const tsRef = r.updatedAt || r.createdAt;
         const endsStr = (full?.ends || [])
-          .map((e) => `S${e.endNumber}(${e.arrows.join('-')}):${e.endTotal}`)
+          .map((e) => `S${e.endNumber}(${e.arrows.join('-')}):${e.endTotal} @${formatDateTimeTR(e.recordedAt)}`)
           .join(' | ');
         const row = [
           state.settings.sessionTitle,
+          formatDateTR(tsRef),
+          formatTimeTR(tsRef),
+          formatDateTimeTR(r.createdAt),
+          formatDateTimeTR(tsRef),
           mode === 'competition' ? 'Müsabaka' : 'Antrenman',
           disc.name,
           disc.distance,
@@ -1265,7 +1307,6 @@ app.get('/api/admin/export/csv', requireAdmin, (req, res) => {
           r.averagePerArrow,
           r.bestEndScore,
           endsStr,
-          new Date(r.updatedAt || r.createdAt).toLocaleString('tr-TR'),
         ];
         lines.push(row.map(escapeCsv).join(';'));
       }
@@ -1273,9 +1314,9 @@ app.get('/api/admin/export/csv', requireAdmin, (req, res) => {
   }
 
   const csvContent = '\uFEFF' + lines.join('\r\n');
-  const safeDate = new Date().toISOString().slice(0, 10);
+  const stamp = formatDateTimeTR().replace(/\./g, '-').replace(/\s+/g, '_').replace(/:/g, '-');
   res.setHeader('Content-Type', 'text/csv; charset=utf-8');
-  res.setHeader('Content-Disposition', `attachment; filename="MSU_DAMYO_Okculuk_${safeDate}.csv"`);
+  res.setHeader('Content-Disposition', `attachment; filename="MSU_DAMYO_Okculuk_${stamp}.csv"`);
   res.send(csvContent);
 });
 

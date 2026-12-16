@@ -647,13 +647,22 @@
       });
     });
 
+    const formatDateTR = (iso) => {
+      const d = iso ? new Date(iso) : new Date();
+      return d.toLocaleDateString('tr-TR', { day: '2-digit', month: '2-digit', year: 'numeric' });
+    };
+    const formatTimeTR = (iso) => {
+      const d = iso ? new Date(iso) : new Date();
+      return d.toLocaleTimeString('tr-TR', { hour: '2-digit', minute: '2-digit', second: '2-digit', hour12: false });
+    };
+
     const list = App.leaderboards.boards?.[App.lbMode]?.[App.lbDiscipline] || [];
     const medals = ['🥇', '🥈', '🥉'];
 
     if (list.length === 0) {
       els.lbPodium.innerHTML = '';
       els.lbTableBody.innerHTML = `
-        <tr><td colspan="8" class="empty-state">
+        <tr><td colspan="9" class="empty-state">
           Bu kategori ve modda henüz aktif sporcu bulunmuyor.
         </td></tr>
       `;
@@ -685,6 +694,7 @@
           ? r.lastEnd.arrows.map((a) => `<span class="arrow-pill ${arrowColorClass(a)}">${a}</span>`).join('')
           : '<span style="color:var(--text-muted);">—</span>';
         const endCap = r.mode === 'competition' ? `/${r.officialEnds}` : r.trainingTargetEnds > 0 ? `/${r.trainingTargetEnds}` : '';
+        const tsRef = r.updatedAt || r.createdAt;
         return `
           <tr class="${isMe ? 'is-me' : ''}">
             <td class="mono" style="font-weight:800; color:var(--gold-300);">#${r.rank}</td>
@@ -699,6 +709,10 @@
             <td class="mono">${r.xs}</td>
             <td class="mono">${r.averagePerArrow.toFixed(2)}</td>
             <td class="mono" style="font-size:1rem; font-weight:800; color:var(--gold-300);">${r.totalScore}</td>
+            <td class="mono" style="font-size:0.72rem; color:var(--text-secondary); white-space:nowrap;">
+              <div>${formatDateTR(tsRef)}</div>
+              <div style="color:var(--gold-300);">${formatTimeTR(tsRef)}</div>
+            </td>
           </tr>
         `;
       })
@@ -710,12 +724,17 @@
     const disc = getCurrentDiscipline();
     if (!ath || !disc) return;
 
-    els.scorecardHalvesInfo.textContent = `1. Yarı (${disc.halfEnds} Seri): ${ath.firstHalfScore} • 2. Yarı: ${ath.secondHalfScore} • Genel Toplam: ${ath.totalScore}`;
+    const fmtDateTime = (iso) => {
+      const d = iso ? new Date(iso) : new Date();
+      return `${d.toLocaleDateString('tr-TR', { day: '2-digit', month: '2-digit', year: 'numeric' })} ${d.toLocaleTimeString('tr-TR', { hour: '2-digit', minute: '2-digit', second: '2-digit', hour12: false })}`;
+    };
+
+    els.scorecardHalvesInfo.textContent = `1. Yarı (${disc.halfEnds} Seri): ${ath.firstHalfScore} • 2. Yarı: ${ath.secondHalfScore} • Toplam: ${ath.totalScore} • Kayıt: ${fmtDateTime(ath.createdAt)}`;
     const isLocked = ath.mode === 'competition' && Boolean(App.leaderboards?.competitionLocked);
     els.deleteLastEndBtn.disabled = isLocked || ath.ends.length === 0;
 
     if (ath.ends.length === 0) {
-      els.scorecardTableBody.innerHTML = '<tr><td colspan="5" class="empty-state">Henüz seri girilmedi. "Puan Girişi" sekmesinden ilk serinizi kaydedin.</td></tr>';
+      els.scorecardTableBody.innerHTML = '<tr><td colspan="6" class="empty-state">Henüz seri girilmedi. "Puan Girişi" sekmesinden ilk serinizi kaydedin.</td></tr>';
     } else {
       els.scorecardTableBody.innerHTML = ath.ends
         .map((e) => {
@@ -729,6 +748,7 @@
               <td>${pills}</td>
               <td class="mono" style="font-weight:700;">${e.endTotal}</td>
               <td class="mono" style="font-weight:800; color:var(--gold-300);">${e.runningTotal}</td>
+              <td class="mono" style="font-size:0.72rem; color:var(--text-secondary); white-space:nowrap;">${fmtDateTime(e.recordedAt)}${e.editedAt ? ' (Düz.)' : ''}</td>
               <td>${editBtn}</td>
             </tr>
           `;

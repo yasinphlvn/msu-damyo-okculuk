@@ -68,10 +68,12 @@
     gatePinInput: $('gate-pin-input'),
     dashboard: $('admin-dashboard'),
     sessionHeading: $('admin-session-heading'),
+    liveClock: $('adm-live-clock'),
 
     kpiTotal: $('adm-kpi-total'),
     kpiComp: $('adm-kpi-comp'),
     kpiTrain: $('adm-kpi-train'),
+    kpiDriveCard: $('adm-kpi-drive-card'),
     kpiDrive: $('adm-kpi-drive'),
 
     paneLive: $('adm-pane-live'),
@@ -201,9 +203,45 @@
     els.gatePinInput.focus();
   }
 
+  function formatDateTR(iso) {
+    const d = iso ? new Date(iso) : new Date();
+    return d.toLocaleDateString('tr-TR', { day: '2-digit', month: '2-digit', year: 'numeric' });
+  }
+
+  function formatTimeTR(iso) {
+    const d = iso ? new Date(iso) : new Date();
+    return d.toLocaleTimeString('tr-TR', { hour: '2-digit', minute: '2-digit', second: '2-digit', hour12: false });
+  }
+
+  function formatDateTimeTR(iso) {
+    return `${formatDateTR(iso)} ${formatTimeTR(iso)}`;
+  }
+
+  function switchAdminTab(tabName) {
+    Admin.activeTab = tabName;
+    document.querySelectorAll('[data-adm-tab]').forEach((b) => {
+      b.classList.toggle('active', b.dataset.admTab === tabName);
+    });
+    els.paneLive.classList.toggle('hidden', tabName !== 'live');
+    els.paneDrive.classList.toggle('hidden', tabName !== 'drive');
+    els.paneSessions.classList.toggle('hidden', tabName !== 'sessions');
+  }
+
+  let clockTimer = null;
+  function startLiveClock() {
+    if (!els.liveClock) return;
+    const tick = () => {
+      els.liveClock.textContent = `📅 ${formatDateTR()} • ${formatTimeTR()}`;
+    };
+    tick();
+    if (clockTimer) clearInterval(clockTimer);
+    clockTimer = setInterval(tick, 1000);
+  }
+
   function showDashboard() {
     els.authGate.classList.add('hidden');
     els.dashboard.classList.remove('hidden');
+    startLiveClock();
   }
 
   // ==========================================================================
@@ -221,14 +259,14 @@
     const s = Admin.meta?.settings;
     if (s) {
       if (!s.driveWebhookUrl) {
-        els.kpiDrive.textContent = 'Kurulum Bekliyor';
+        els.kpiDrive.textContent = '⚙️ Drive Bağla';
         els.kpiDrive.style.color = '#fbbf24';
       } else if (s.lastDriveSyncAt) {
-        const t = new Date(s.lastDriveSyncAt).toLocaleTimeString('tr-TR', { hour: '2-digit', minute: '2-digit' });
-        els.kpiDrive.textContent = s.lastDriveSyncStatus === 'Başarılı' ? `✓ ${t}` : 'Hata';
+        const dt = formatDateTimeTR(s.lastDriveSyncAt);
+        els.kpiDrive.textContent = s.lastDriveSyncStatus === 'Başarılı' ? `✓ ${dt.slice(0, 16)}` : 'Hata (Kontrol Et)';
         els.kpiDrive.style.color = s.lastDriveSyncStatus === 'Başarılı' ? '#34d399' : '#fb7185';
       } else {
-        els.kpiDrive.textContent = 'Bağlı (Hazır)';
+        els.kpiDrive.textContent = '✓ Bağlı (Hazır)';
         els.kpiDrive.style.color = '#38bdf8';
       }
     }
@@ -276,7 +314,7 @@
     }
 
     if (rows.length === 0) {
-      els.athletesTbody.innerHTML = '<tr><td colspan="9" class="empty-state">Seçilen mod ve kategoride henüz sporcu bulunmuyor.</td></tr>';
+      els.athletesTbody.innerHTML = '<tr><td colspan="10" class="empty-state">Seçilen mod ve kategoride henüz sporcu bulunmuyor.</td></tr>';
       return;
     }
 
@@ -286,6 +324,7 @@
           ? r.lastEnd.arrows.map((a) => `<span class="arrow-pill ${arrowColorClass(a)}">${a}</span>`).join('')
           : '<span style="color:var(--text-muted);">—</span>';
         const endCap = r.mode === 'competition' ? `/${r.officialEnds}` : r.trainingTargetEnds > 0 ? `/${r.trainingTargetEnds}` : '';
+        const tsRef = r.updatedAt || r.createdAt;
         return `
           <tr>
             <td class="mono" style="font-weight:800; color:var(--gold-300);">#${r.rank}</td>
@@ -300,6 +339,10 @@
             <td class="mono">${r.tensAndXs} / ${r.xs}</td>
             <td class="mono">${r.averagePerArrow.toFixed(2)}</td>
             <td class="mono" style="font-size:1rem; font-weight:800; color:var(--gold-300);">${r.totalScore}</td>
+            <td class="mono" style="font-size:0.73rem; color:var(--text-secondary); white-space:nowrap;">
+              <div>${formatDateTR(tsRef)}</div>
+              <div style="color:var(--gold-300);">${formatTimeTR(tsRef)}</div>
+            </td>
             <td>
               <button type="button" class="btn-secondary inspect-btn" data-id="${r.id}" style="padding:5px 10px; font-size:0.75rem;">İncele</button>
             </td>
@@ -320,13 +363,13 @@
     }
     els.pulseFeed.innerHTML = Admin.pulseHistory
       .map((p) => {
-        const t = new Date(p.at).toLocaleTimeString('tr-TR', { hour: '2-digit', minute: '2-digit', second: '2-digit' });
+        const dt = formatDateTimeTR(p.at);
         const pills = p.arrows.map((a) => `<span class="arrow-pill ${arrowColorClass(a)}">${a}</span>`).join('');
         return `
           <div class="pulse-item ${p.isPerfectEnd ? 'perfect' : ''}">
             <div style="display:flex; justify-content:space-between; gap:6px; margin-bottom:4px;">
               <strong>${escapeHtml(p.name)}</strong>
-              <span class="mono" style="color:var(--text-muted); font-size:0.72rem;">${t}</span>
+              <span class="mono" style="color:var(--text-muted); font-size:0.72rem;">${dt}</span>
             </div>
             <div style="display:flex; justify-content:space-between; align-items:center; flex-wrap:wrap; gap:6px;">
               <div>${pills}</div>
@@ -466,7 +509,7 @@
       Admin.inspectingId = ath.id;
 
       els.inspTitle.textContent = ath.rankTitle ? `${ath.name} (${ath.rankTitle})` : ath.name;
-      els.inspSubtitle.textContent = `${ath.mode === 'competition' ? '🏆 Müsabaka' : '🎯 Antrenman'} • ${disc?.name || ath.disciplineId} • Sıra: #${data.rankInfo?.rank || '-'}/${data.rankInfo?.totalInDiscipline || '-'}`;
+      els.inspSubtitle.textContent = `${ath.mode === 'competition' ? '🏆 Müsabaka' : '🎯 Antrenman'} • ${disc?.name || ath.disciplineId} • Sıra: #${data.rankInfo?.rank || '-'}/${data.rankInfo?.totalInDiscipline || '-'} • Kayıt: ${formatDateTimeTR(ath.createdAt)}`;
 
       els.inspSummaryKpis.innerHTML = `
         <div class="kpi-tile primary"><div class="kpi-label">Toplam</div><div class="kpi-value">${ath.totalScore}</div></div>
@@ -482,14 +525,14 @@
         els.inspEndsTbody.innerHTML = ath.ends
           .map((e) => {
             const pills = e.arrows.map((a) => `<span class="arrow-pill ${arrowColorClass(a)}">${a}</span>`).join('');
-            const tm = new Date(e.recordedAt).toLocaleTimeString('tr-TR', { hour: '2-digit', minute: '2-digit' });
+            const dt = formatDateTimeTR(e.recordedAt);
             return `
               <tr>
                 <td class="mono" style="font-weight:700; color:var(--gold-300);">S${e.endNumber}</td>
                 <td>${pills}</td>
                 <td class="mono" style="font-weight:700;">${e.endTotal}</td>
                 <td class="mono" style="font-weight:800; color:var(--gold-300);">${e.runningTotal}</td>
-                <td class="mono" style="font-size:0.76rem; color:var(--text-muted);">${tm}${e.editedAt ? ' (Düz.)' : ''}</td>
+                <td class="mono" style="font-size:0.74rem; color:var(--text-secondary); white-space:nowrap;">${dt}${e.editedAt ? ' (Düz.)' : ''}</td>
               </tr>
             `;
           })
@@ -525,6 +568,16 @@
   }
 
   async function triggerDriveSync(reason = 'manual') {
+    const savedUrl = (Admin.meta?.settings?.driveWebhookUrl || '').trim();
+    if (!savedUrl) {
+      switchAdminTab('drive');
+      if (els.driveWebhookInput) {
+        els.driveWebhookInput.focus();
+      }
+      showToast('Google Drive bulut bağlantısı için Apps Script Web URL’sini 1 kez yapıştırıp kaydedin — ya da hemen alttan Excel/JSON indirebilirsiniz.', 'info');
+      return;
+    }
+
     showToast('☁️ Google Drive bulut yedeklemesi başlatıldı...');
     try {
       const resp = await adminFetch('/api/admin/drive/sync', {
@@ -537,7 +590,7 @@
         showToast(data.error || 'Google Drive senkronizasyonu başarısız.', 'error');
         return;
       }
-      showToast(`✅ ${data.rowsCount} sporcu kaydı Google Drive'a kaydedildi!`, 'success');
+      showToast(`✅ ${data.rowsCount} sporcu kaydı tarih/saat damgasıyla Google Drive'a kaydedildi!`, 'success');
     } catch (err) {
       showToast(err.message, 'error');
     }
@@ -709,9 +762,17 @@
         renderProjector();
       });
       Admin.socket.on('admin:meta', (meta) => {
+        const prevOnline = Admin.meta?.settings?.runtimePublicUrl || '';
+        const nextOnline = meta?.settings?.runtimePublicUrl || '';
         Admin.meta = meta;
         renderMeta();
-        refreshQrCode(Admin.qrTarget);
+        if (nextOnline && nextOnline !== prevOnline) {
+          Admin.qrTarget = 'online';
+          refreshQrCode('online');
+          showToast('🌐 Online HTTPS bağlantısı hazır! QR kod otomatik güncellendi.', 'success');
+        } else {
+          refreshQrCode(Admin.qrTarget);
+        }
       });
       Admin.socket.on('admin:scorePulse', (pulse) => {
         Admin.pulseHistory.unshift(pulse);
@@ -766,14 +827,17 @@
       showToast('Yönetici oturumu güvenli şekilde kapatıldı.');
     });
 
+    // Clickable Drive KPI card opens Drive setup tab
+    if (els.kpiDriveCard) {
+      els.kpiDriveCard.addEventListener('click', () => {
+        switchAdminTab('drive');
+      });
+    }
+
     // Admin Main Tabs
     document.querySelectorAll('[data-adm-tab]').forEach((btn) => {
       btn.addEventListener('click', () => {
-        Admin.activeTab = btn.dataset.admTab;
-        document.querySelectorAll('[data-adm-tab]').forEach((b) => b.classList.toggle('active', b === btn));
-        els.paneLive.classList.toggle('hidden', Admin.activeTab !== 'live');
-        els.paneDrive.classList.toggle('hidden', Admin.activeTab !== 'drive');
-        els.paneSessions.classList.toggle('hidden', Admin.activeTab !== 'sessions');
+        switchAdminTab(btn.dataset.admTab);
       });
     });
 

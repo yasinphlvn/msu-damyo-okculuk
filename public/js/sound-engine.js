@@ -13,7 +13,13 @@
   class ArcherySoundEngine {
     constructor() {
       this.ctx = null;
-      this.muted = localStorage.getItem('yg_apex_muted') === 'true';
+      let savedMuted = false;
+      try {
+        savedMuted = localStorage.getItem('yg_apex_muted') === 'true';
+      } catch {
+        savedMuted = false;
+      }
+      this.muted = savedMuted;
       this.noiseBuffer = null;
     }
 
@@ -50,7 +56,11 @@
 
     setMuted(flag) {
       this.muted = Boolean(flag);
-      localStorage.setItem('yg_apex_muted', String(this.muted));
+      try {
+        localStorage.setItem('yg_apex_muted', String(this.muted));
+      } catch {
+        // ignore storage errors in restricted WebViews
+      }
       return this.muted;
     }
 
@@ -92,72 +102,80 @@
       osc.stop(now + 0.055);
     }
 
-    // EA-Games-style cinematic Y·G APEX™ opening stinger
+    // Prestige cinematic Y·G APEX™ opening stinger (Warm Naval Brass + Arrow Strike + Gold Chord)
     playBrandIntro() {
       const ctx = this.ensureContext();
       if (!ctx) return false;
       const now = ctx.currentTime + 0.02;
 
-      // 1. Deep naval sub-drop
-      const sub = ctx.createOscillator();
-      const subGain = ctx.createGain();
-      sub.type = 'sine';
-      sub.frequency.setValueAtTime(72, now);
-      sub.frequency.exponentialRampToValueAtTime(36, now + 0.85);
-      subGain.gain.setValueAtTime(0.001, now);
-      subGain.gain.linearRampToValueAtTime(0.32, now + 0.14);
-      subGain.gain.exponentialRampToValueAtTime(0.001, now + 1.15);
-      sub.connect(subGain);
-      subGain.connect(ctx.destination);
-      sub.start(now);
-      sub.stop(now + 1.2);
+      // 1. Deep cinematic naval brass fifth swell (D2 + A2)
+      const brassFilter = ctx.createBiquadFilter();
+      brassFilter.type = 'lowpass';
+      brassFilter.frequency.setValueAtTime(180, now);
+      brassFilter.frequency.exponentialRampToValueAtTime(920, now + 1.15);
+      brassFilter.frequency.exponentialRampToValueAtTime(260, now + 2.4);
+      brassFilter.connect(ctx.destination);
+
+      [73.42, 110.0, 146.83].forEach((freq, idx) => {
+        const osc = ctx.createOscillator();
+        const g = ctx.createGain();
+        osc.type = idx === 0 ? 'sawtooth' : 'triangle';
+        osc.frequency.setValueAtTime(freq, now);
+        g.gain.setValueAtTime(0.001, now);
+        g.gain.linearRampToValueAtTime(idx === 0 ? 0.14 : 0.09, now + 0.65);
+        g.gain.exponentialRampToValueAtTime(0.001, now + 2.45);
+        osc.connect(g);
+        g.connect(brassFilter);
+        osc.start(now);
+        osc.stop(now + 2.5);
+      });
 
       // 2. Carbon bowstring draw + supersonic arrow whoosh
       const noise = ctx.createBufferSource();
       noise.buffer = this.noiseBuffer;
       const bp = ctx.createBiquadFilter();
       bp.type = 'bandpass';
-      bp.Q.value = 3.5;
-      bp.frequency.setValueAtTime(420, now + 0.16);
-      bp.frequency.exponentialRampToValueAtTime(3200, now + 0.52);
-      bp.frequency.exponentialRampToValueAtTime(600, now + 0.74);
+      bp.Q.value = 3.8;
+      bp.frequency.setValueAtTime(380, now + 0.2);
+      bp.frequency.exponentialRampToValueAtTime(3600, now + 0.56);
+      bp.frequency.exponentialRampToValueAtTime(520, now + 0.78);
       const nGain = ctx.createGain();
-      nGain.gain.setValueAtTime(0.001, now + 0.16);
-      nGain.gain.linearRampToValueAtTime(0.24, now + 0.48);
-      nGain.gain.exponentialRampToValueAtTime(0.001, now + 0.78);
+      nGain.gain.setValueAtTime(0.001, now + 0.2);
+      nGain.gain.linearRampToValueAtTime(0.24, now + 0.52);
+      nGain.gain.exponentialRampToValueAtTime(0.001, now + 0.82);
       noise.connect(bp);
       bp.connect(nGain);
       nGain.connect(ctx.destination);
-      noise.start(now + 0.16);
-      noise.stop(now + 0.82);
+      noise.start(now + 0.2);
+      noise.stop(now + 0.86);
 
-      // 3. Bullseye metallic golden impact (t = 0.68s)
-      const hitT = now + 0.68;
+      // 3. Bullseye golden sub-impact (t = 0.70s)
+      const hitT = now + 0.7;
       const thud = ctx.createOscillator();
       const thudG = ctx.createGain();
-      thud.type = 'triangle';
-      thud.frequency.setValueAtTime(190, hitT);
-      thud.frequency.exponentialRampToValueAtTime(48, hitT + 0.18);
-      thudG.gain.setValueAtTime(0.35, hitT);
-      thudG.gain.exponentialRampToValueAtTime(0.001, hitT + 0.22);
+      thud.type = 'sine';
+      thud.frequency.setValueAtTime(160, hitT);
+      thud.frequency.exponentialRampToValueAtTime(42, hitT + 0.28);
+      thudG.gain.setValueAtTime(0.38, hitT);
+      thudG.gain.exponentialRampToValueAtTime(0.001, hitT + 0.34);
       thud.connect(thudG);
       thudG.connect(ctx.destination);
       thud.start(hitT);
-      thud.stop(hitT + 0.24);
+      thud.stop(hitT + 0.36);
 
-      // Crystal resonance chime
-      [1046.5, 1567.98, 2093.0].forEach((freq, i) => {
+      // 4. Shimmering prestige D-major crystal resonance (D5, F#5, A5, D6)
+      [587.33, 739.99, 880.0, 1174.66].forEach((freq, i) => {
         const osc = ctx.createOscillator();
         const g = ctx.createGain();
         osc.type = 'sine';
-        osc.frequency.setValueAtTime(freq, hitT + i * 0.03);
-        g.gain.setValueAtTime(0.001, hitT + i * 0.03);
-        g.gain.linearRampToValueAtTime(0.11 / (i + 1), hitT + i * 0.03 + 0.02);
-        g.gain.exponentialRampToValueAtTime(0.0008, hitT + 1.45);
+        osc.frequency.setValueAtTime(freq, hitT + i * 0.045);
+        g.gain.setValueAtTime(0.001, hitT + i * 0.045);
+        g.gain.linearRampToValueAtTime(0.11 / (1 + i * 0.35), hitT + i * 0.045 + 0.03);
+        g.gain.exponentialRampToValueAtTime(0.0008, hitT + 1.85);
         osc.connect(g);
         g.connect(ctx.destination);
-        osc.start(hitT + i * 0.03);
-        osc.stop(hitT + 1.5);
+        osc.start(hitT + i * 0.045);
+        osc.stop(hitT + 1.9);
       });
 
       // 4. Heroic naval brass major-9th swell (t = 0.92s)

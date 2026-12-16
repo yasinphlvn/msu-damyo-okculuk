@@ -58,10 +58,11 @@ function writeSheetTab_(ss, tabName, rows) {
   sheet.clear();
 
   var headers = [
-    'Oturum', 'Tarih/Saat', 'Mod', 'Kategori', 'Mesafe',
+    'Oturum', 'Tarih', 'Saat', 'Kayıt Tarihi/Saati', 'Son Güncelleme',
+    'Mod', 'Kategori', 'Mesafe',
     'Sıra', 'Ad Soyad', 'Sınıf/Rütbe', 'Toplam Puan',
     '1. Yarı', '2. Yarı', '10+X', 'X', 'Atılan Ok',
-    'Seri', 'Ok Ort.', 'En İyi Seri', 'Seri Detayları'
+    'Seri', 'Ok Ort.', 'En İyi Seri', 'Seri Detayları (Tarih/Saatli)'
   ];
 
   var values = [headers];
@@ -69,7 +70,10 @@ function writeSheetTab_(ss, tabName, rows) {
     var r = rows[i];
     values.push([
       r.sessionTitle || '',
-      r.date || '',
+      r.dateOnly || '',
+      r.timeOnly || '',
+      r.createdAtFormatted || r.date || '',
+      r.updatedAtFormatted || r.date || '',
       r.mode || '',
       r.discipline || '',
       r.distance || '',
