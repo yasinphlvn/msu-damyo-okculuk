@@ -1,12 +1,13 @@
 /* ==========================================================================
-   MSÜ DAMYO Okçuluk — Smart Cross-Platform Online HTTPS Launcher
+   MSÜ DAMYO Okçuluk — Verified Multi-Provider Online HTTPS Launcher
    1. Starts server.js (listening on 0.0.0.0:3000 for Wi-Fi / LAN access)
-   2. Uses native cloudflared binary with --protocol http2 (TCP/443 — bypasses
-      UDP/QUIC firewall blocks on campus/military/ISP networks!)
-   3. Automatically falls back to OpenSSH localhost.run if Cloudflare is blocked
-   4. Automatically registers the live HTTPS URL on the server so Admin QR
-      immediately encodes the global HTTPS link (works on 4G/5G + Wi-Fi)
-   5. Opens the Admin Panel automatically once HTTPS QR is ready
+   2. Tries verified HTTPS tunnels in Turkey-carrier-friendly order:
+      - Provider 1: localhost.run (*.lhr.life via built-in OpenSSH)
+      - Provider 2: cloudflared (*.trycloudflare.com over HTTP/2 TCP-443)
+      - Provider 3: pinggy.io (*.a.free.pinggy.link over SSH TCP-443)
+   3. Actively verifies HTTPS reachability (GET <url>/api/health -> 200 OK)
+      BEFORE registering the URL into the Admin QR code!
+   4. Opens the Admin Panel automatically once a verified HTTPS QR is live
    ========================================================================== */
 
 const { spawn, spawnSync } = require('child_process');
@@ -68,6 +69,56 @@ function httpRequestJson(method, urlPath, bodyObj = null) {
   });
 }
 
+function probeExternalHealthOnce(baseUrl) {
+  return new Promise((resolve) => {
+    try {
+      const target = `${baseUrl.replace(/\/+$/, '')}/api/health`;
+      const client = target.startsWith('https:') ? https : http;
+      const req = client.get(
+        target,
+        {
+          timeout: 5000,
+          headers: {
+            'User-Agent': 'msu-damyo-okculuk-healthcheck',
+            'Bypass-Tunnel-Reminder': 'true',
+          },
+        },
+        (res) => {
+          let raw = '';
+          res.on('data', (chunk) => {
+            raw += chunk.toString('utf8');
+          });
+          res.on('end', () => {
+            try {
+              const json = JSON.parse(raw);
+              resolve(res.statusCode === 200 && json && json.service === 'msu-damyo-okculuk');
+            } catch {
+              resolve(false);
+            }
+          });
+        }
+      );
+      req.on('error', () => resolve(false));
+      req.on('timeout', () => {
+        req.destroy();
+        resolve(false);
+      });
+    } catch {
+      resolve(false);
+    }
+  });
+}
+
+async function verifyExternalTunnel(baseUrl, maxWaitMs = 16000) {
+  const start = Date.now();
+  while (Date.now() - start < maxWaitMs) {
+    const ok = await probeExternalHealthOnce(baseUrl);
+    if (ok) return true;
+    await new Promise((r) => setTimeout(r, 1500));
+  }
+  return false;
+}
+
 function downloadFileWithRedirects(url, destPath, maxRedirects = 6) {
   return new Promise((resolve, reject) => {
     if (maxRedirects <= 0) return reject(new Error('Too many redirects'));
@@ -123,32 +174,27 @@ function getCloudflaredDownloadUrl() {
 }
 
 async function resolveCloudflaredBinary() {
-  // 1. Check cached native binary first
   const cachedBin = path.join(CACHE_DIR, IS_WIN ? 'cloudflared.exe' : 'cloudflared');
   if (fs.existsSync(cachedBin) && fs.statSync(cachedBin).size > 1000000) {
     return cachedBin;
   }
 
-  // 2. Check if cloudflared is already on system PATH
   const check = spawnSync(IS_WIN ? 'where' : 'which', ['cloudflared'], { stdio: 'ignore' });
   if (check.status === 0) {
     return 'cloudflared';
   }
 
-  // 3. Download standalone official binary directly (faster & more reliable than npx)
   const dlUrl = getCloudflaredDownloadUrl();
   if (dlUrl) {
     try {
       fs.mkdirSync(CACHE_DIR, { recursive: true });
-      console.log('[TUNEL] Cloudflare HTTPS istemcisi indiriliyor (yalnizca ilk sefer, ~35MB)...');
+      console.log('      -> Cloudflare HTTPS istemcisi indiriliyor (~35MB)...');
       await downloadFileWithRedirects(dlUrl, cachedBin);
-      console.log('[TUNEL] Cloudflare istemcisi hazir!');
       return cachedBin;
-    } catch (err) {
-      console.log(`[UYARI] Cloudflare ikili dosyasi indirilemedi (${err.message}), yedek yonteme geciliyor...`);
+    } catch {
+      return null;
     }
   }
-
   return null;
 }
 
@@ -164,7 +210,7 @@ function openBrowser(url) {
       spawn('xdg-open', [url], { detached: true, stdio: 'ignore' }).unref();
     }
   } catch {
-    // User can open URL manually from console
+    // ignore
   }
 }
 
@@ -203,22 +249,25 @@ function getSafeChildEnv() {
   return env;
 }
 
+function killProc(proc) {
+  if (proc && !proc.killed) {
+    try { proc.kill(); } catch { /* ignore */ }
+  }
+}
+
 function cleanup() {
-  if (tunnelProc && !tunnelProc.killed) {
-    try { tunnelProc.kill(); } catch { /* ignore */ }
-  }
-  if (serverProc && !serverProc.killed) {
-    try { serverProc.kill(); } catch { /* ignore */ }
-  }
+  killProc(tunnelProc);
+  killProc(serverProc);
 }
 
 process.on('SIGINT', () => { cleanup(); process.exit(0); });
 process.on('SIGTERM', () => { cleanup(); process.exit(0); });
 process.on('exit', cleanup);
 
-function startTunnelProcess(cmd, args, urlRegex, label, safeEnv, onUrlFound) {
+function tryVerifiedTunnel(cmd, args, urlRegex, label, safeEnv, onVerified) {
   return new Promise((resolve) => {
-    let resolved = false;
+    let settled = false;
+    let verifying = false;
     let errTail = '';
     const proc = spawn(cmd, args, {
       cwd: ROOT_DIR,
@@ -228,42 +277,55 @@ function startTunnelProcess(cmd, args, urlRegex, label, safeEnv, onUrlFound) {
     });
     tunnelProc = proc;
 
-    const finish = (ok, reason) => {
-      if (resolved) return;
-      resolved = true;
+    const fail = (reason) => {
+      if (settled) return;
+      settled = true;
       clearTimeout(timeoutHandle);
-      resolve({ ok, reason, proc });
+      killProc(proc);
+      if (tunnelProc === proc) tunnelProc = null;
+      resolve({ ok: false, reason });
+    };
+
+    const succeed = (url) => {
+      if (settled) return;
+      settled = true;
+      clearTimeout(timeoutHandle);
+      resolve({ ok: true, url, proc });
     };
 
     const timeoutHandle = setTimeout(() => {
-      if (!registeredTunnelUrl) {
-        try { proc.kill(); } catch { /* ignore */ }
-        finish(false, `${label} 22 saniyede yanit vermedi`);
+      if (!verifying && !registeredTunnelUrl) {
+        fail(`${label} zaman asimina ugradi`);
       }
-    }, 22000);
+    }, 18000);
 
     const onChunk = async (chunk) => {
       const text = chunk.toString('utf8');
       errTail = (errTail + text).slice(-600);
+      if (settled || verifying) return;
       const match = text.match(urlRegex);
-      if (match && match[0] && match[0] !== registeredTunnelUrl) {
-        const cleanUrl = match[0].replace(/[.,;)\]]+$/, '');
-        await onUrlFound(cleanUrl, label);
-        finish(true, 'ok');
+      if (match && match[0]) {
+        const candidateUrl = match[0].replace(/[.,;)\]]+$/, '');
+        verifying = true;
+        console.log(`      -> ${label} adresi alindi (${candidateUrl}), canli HTTPS erisimi test ediliyor...`);
+        const reachable = await verifyExternalTunnel(candidateUrl, 16000);
+        if (reachable) {
+          await onVerified(candidateUrl, label);
+          succeed(candidateUrl);
+        } else {
+          fail(`${candidateUrl} disaridan HTTPS yaniti vermedi (DNS/operator engeli olabilir)`);
+        }
       }
     };
 
     proc.stdout.on('data', onChunk);
     proc.stderr.on('data', onChunk);
 
-    proc.on('error', (err) => {
-      finish(false, err.message);
-    });
-
+    proc.on('error', (err) => fail(err.message));
     proc.on('exit', (code) => {
-      if (!registeredTunnelUrl) {
+      if (!settled) {
         const tailLine = errTail.trim().split(/\r?\n/).slice(-2).join(' | ');
-        finish(false, `kod ${code ?? '-'}${tailLine ? ` (${tailLine})` : ''}`);
+        fail(`kod ${code ?? '-'}${tailLine ? ` (${tailLine})` : ''}`);
       }
     });
   });
@@ -322,75 +384,108 @@ async function main() {
     console.log(`\n[Wi-Fi] Yerel Ag / Hotspot Adresi: ${health.lanUrls[0]}`);
   }
   console.log(`[PANEL] Yonetici Paneli          : ${LOCAL_BASE}/admin (PIN: 2026)`);
+  console.log('\n[2/2] Dogrulanmis Online HTTPS Tuneli kuruluyor (4G/5G + Wi-Fi)...');
 
-  console.log('\n[2/2] Ucretsiz Online HTTPS Tuneli aciliyor (4G/5G + tum Wi-Fi aglari icin)...');
-
-  const onTunnelReady = async (url, provider) => {
+  const onVerified = async (url, provider) => {
     registeredTunnelUrl = url;
     await registerPublicUrl(registeredTunnelUrl);
     console.log('\n=======================================================================');
-    console.log(` [OK] TUM CIHAZLAR ICIN ONLINE HTTPS BAGLANTISI HAZIR! (${provider})`);
+    console.log(` [OK] DOGRULANMIS ONLINE HTTPS BAGLANTISI HAZIR! (${provider})`);
     console.log('=======================================================================');
     console.log(` Sporcu Katilim Linki : ${registeredTunnelUrl}`);
     console.log(` Yonetici Paneli      : ${registeredTunnelUrl}/admin`);
-    console.log(' QR Kodu Yonetici Panelinde bu HTTPS linkine OTOMATIK guncellendi!');
+    console.log(' HTTPS erisimi test edilip onaylandi ve QR koduna otomatik islendi!');
     console.log(' Bu pencereyi musabaka/antrenman boyunca acik tutun.');
     console.log('=======================================================================\n');
     openBrowser(`${LOCAL_BASE}/admin`);
   };
 
-  // Provider 1: Native Cloudflare Tunnel over HTTP/2 (TCP/443 — bypasses UDP/QUIC blocks)
-  const cfBin = await resolveCloudflaredBinary();
-  let tunnelResult = { ok: false, reason: 'cloudflared bulunamadi' };
-  if (cfBin) {
-    console.log('      -> Cloudflare HTTPS (HTTP/2 TCP-443) baglaniyor...');
-    tunnelResult = await startTunnelProcess(
-      cfBin,
-      ['tunnel', '--url', LOOPBACK_URL, '--no-autoupdate', '--protocol', 'http2'],
-      /https:\/\/[a-zA-Z0-9-]+\.trycloudflare\.com/,
-      'Cloudflare HTTPS',
+  const sshCmd = IS_WIN ? 'ssh.exe' : 'ssh';
+  const hasSsh = spawnSync(IS_WIN ? 'where' : 'which', [sshCmd], { stdio: 'ignore' }).status === 0;
+  let result = { ok: false, reason: 'henuz denenmedi' };
+
+  // Provider 1: localhost.run (*.lhr.life) — works cleanly on Turkish mobile carriers (Turkcell/Vodafone/TT)
+  if (hasSsh && process.env.TUNNEL_PROVIDER !== 'cloudflare') {
+    console.log('      [Deneme 1/3] localhost.run HTTPS (*.lhr.life) baglaniyor...');
+    result = await tryVerifiedTunnel(
+      sshCmd,
+      [
+        '-T',
+        '-o', 'StrictHostKeyChecking=no',
+        '-o', 'UserKnownHostsFile=' + (IS_WIN ? 'NUL' : '/dev/null'),
+        '-o', 'ServerAliveInterval=30',
+        '-o', 'ConnectTimeout=10',
+        '-o', 'ExitOnForwardFailure=yes',
+        '-R', `80:127.0.0.1:${PORT}`,
+        'nokey@localhost.run',
+      ],
+      /https:\/\/[a-zA-Z0-9-]+\.lhr\.life/,
+      'localhost.run HTTPS',
       safeEnv,
-      onTunnelReady
+      onVerified
     );
+    if (!result.ok) {
+      console.log(`      [Bilgi] localhost.run gecildi: ${result.reason}`);
+    }
   }
 
-  // Provider 2: Fallback to built-in OpenSSH localhost.run (TCP/22 or 443, zero install on Win10/11 & macOS)
-  if (!tunnelResult.ok) {
-    console.log(`[BILGI] Cloudflare acilamadi (${tunnelResult.reason}). Yedek HTTPS tuneli (localhost.run) deneniyor...`);
-    const sshCmd = IS_WIN ? 'ssh.exe' : 'ssh';
-    const sshCheck = spawnSync(IS_WIN ? 'where' : 'which', [sshCmd], { stdio: 'ignore' });
-    if (sshCheck.status === 0) {
-      tunnelResult = await startTunnelProcess(
-        sshCmd,
-        [
-          '-o', 'StrictHostKeyChecking=no',
-          '-o', 'UserKnownHostsFile=' + (IS_WIN ? 'NUL' : '/dev/null'),
-          '-o', 'ServerAliveInterval=30',
-          '-o', 'ConnectTimeout=12',
-          '-R', `80:127.0.0.1:${PORT}`,
-          'nokey@localhost.run',
-        ],
-        /https:\/\/[a-zA-Z0-9.-]+\.(?:lhr\.life|localhost\.run)/,
-        'localhost.run HTTPS',
+  // Provider 2: Cloudflare Tunnel (--protocol http2 over TCP/443)
+  if (!result.ok) {
+    const cfBin = await resolveCloudflaredBinary();
+    if (cfBin) {
+      console.log('      [Deneme 2/3] Cloudflare HTTPS (HTTP/2 TCP-443) baglaniyor...');
+      result = await tryVerifiedTunnel(
+        cfBin,
+        ['tunnel', '--url', LOOPBACK_URL, '--no-autoupdate', '--protocol', 'http2'],
+        /https:\/\/[a-zA-Z0-9-]+\.trycloudflare\.com/,
+        'Cloudflare HTTPS',
         safeEnv,
-        onTunnelReady
+        onVerified
       );
+      if (!result.ok) {
+        console.log(`      [Bilgi] Cloudflare gecildi: ${result.reason}`);
+      }
     }
   }
 
-  if (!tunnelResult.ok) {
-    console.log('\n=======================================================================');
-    console.log(' [UYARI] Online HTTPS tuneli su an kurulamadi (guvenlik duvari veya internet yok).');
-    console.log('         Sistem yerel Wi-Fi / Hotspot uzerinden calismaya devam ediyor!');
-    if (Array.isArray(health.lanUrls) && health.lanUrls.length > 0) {
-      console.log(`         Yerel Wi-Fi Katilim Linki: ${health.lanUrls[0]}`);
+  // Provider 3: Pinggy.io over SSH port 443 (works even if port 22 & Cloudflare are both blocked)
+  if (!result.ok && hasSsh) {
+    console.log('      [Deneme 3/3] Pinggy HTTPS (Port 443) baglaniyor...');
+    result = await tryVerifiedTunnel(
+      sshCmd,
+      [
+        '-T',
+        '-p', '443',
+        '-o', 'StrictHostKeyChecking=no',
+        '-o', 'UserKnownHostsFile=' + (IS_WIN ? 'NUL' : '/dev/null'),
+        '-o', 'ServerAliveInterval=30',
+        '-o', 'ConnectTimeout=10',
+        '-R', `0:127.0.0.1:${PORT}`,
+        'a.pinggy.io',
+      ],
+      /https:\/\/[a-zA-Z0-9-]+\.a\.free\.pinggy\.link/,
+      'Pinggy HTTPS',
+      safeEnv,
+      onVerified
+    );
+    if (!result.ok) {
+      console.log(`      [Bilgi] Pinggy gecildi: ${result.reason}`);
     }
-    console.log('         7/24 kalici HTTPS icin GitHub sayfasindaki "Deploy to Render" kullanabilirsiniz.');
+  }
+
+  if (!result.ok) {
+    console.log('\n=======================================================================');
+    console.log(' [UYARI] Hicbir gecici HTTPS tuneline ulasilamadi (kurum agi engeli olabilir).');
+    console.log('         Yerel Wi-Fi / Hotspot modu aktif:');
+    if (Array.isArray(health.lanUrls) && health.lanUrls.length > 0) {
+      console.log(`         ${health.lanUrls[0]}`);
+    }
+    console.log('         %100 garantili 7/24 Online HTTPS icin Render.com uzerinden ucretsiz');
+    console.log('         yayinlayabilirsiniz: https://render.com/deploy?repo=https://github.com/yasinphlvn/msu-damyo-okculuk');
     console.log('=======================================================================\n');
     openBrowser(`${LOCAL_BASE}/admin`);
   }
 
-  // Keep launcher alive if server was already running externally
   if (!serverProc) {
     setInterval(() => {}, 60000);
   }
