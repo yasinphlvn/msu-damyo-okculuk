@@ -77,8 +77,23 @@
     kpiDrive: $('adm-kpi-drive'),
 
     paneLive: $('adm-pane-live'),
+    paneAnalytics: $('adm-pane-analytics'),
     paneDrive: $('adm-pane-drive'),
     paneSessions: $('adm-pane-sessions'),
+
+    anlDaysSelect: $('anl-days-select'),
+    anlModeSelect: $('anl-mode-select'),
+    anlDiscSelect: $('anl-disc-select'),
+    anlSearchInput: $('anl-search-input'),
+    anlRefreshBtn: $('anl-refresh-btn'),
+    anlExportHistoryBtn: $('anl-export-history-btn'),
+    anlKpiRecords: $('anl-kpi-records'),
+    anlKpiAthletes: $('anl-kpi-athletes'),
+    anlKpiArrows: $('anl-kpi-arrows'),
+    anlSubAthletes: $('anl-sub-athletes'),
+    anlSubHistory: $('anl-sub-history'),
+    anlAthletesTbody: $('anl-athletes-tbody'),
+    anlHistoryTbody: $('anl-history-tbody'),
 
     searchInput: $('adm-search-input'),
     discFilterBar: $('adm-disc-filter-bar'),
@@ -128,8 +143,23 @@
     inspSummaryKpis: $('insp-summary-kpis'),
     inspEndsTbody: $('insp-ends-tbody'),
     inspDeleteBtn: $('insp-delete-athlete-btn'),
+    inspOpenAnalyticsBtn: $('insp-open-analytics-btn'),
     closeInspectorBtn: $('close-inspector-btn'),
     closeInspectorBtn2: $('close-inspector-btn-2'),
+
+    anlModal: $('athlete-analytics-modal'),
+    anlModalName: $('anl-modal-name'),
+    anlModalSub: $('anl-modal-sub'),
+    anlModalCsvBtn: $('anl-modal-csv-btn'),
+    anlModalPrintBtn: $('anl-modal-print-btn'),
+    closeAnlModalBtn: $('close-anl-modal-btn'),
+    anlModalKpis: $('anl-modal-kpis'),
+    anlModalInsights: $('anl-modal-insights'),
+    anlChartTimeline: $('anl-chart-timeline'),
+    anlChartEnds: $('anl-chart-ends'),
+    anlModalDistribution: $('anl-modal-distribution'),
+    anlModalDisciplines: $('anl-modal-disciplines'),
+    anlModalSessions: $('anl-modal-sessions'),
 
     qrModal: $('qr-fullscreen-modal'),
     qrModalModeSub: $('qr-modal-mode-sub'),
@@ -223,8 +253,12 @@
       b.classList.toggle('active', b.dataset.admTab === tabName);
     });
     els.paneLive.classList.toggle('hidden', tabName !== 'live');
+    if (els.paneAnalytics) els.paneAnalytics.classList.toggle('hidden', tabName !== 'analytics');
     els.paneDrive.classList.toggle('hidden', tabName !== 'drive');
     els.paneSessions.classList.toggle('hidden', tabName !== 'sessions');
+    if (tabName === 'analytics') {
+      loadAnalyticsAndHistory();
+    }
   }
 
   let clockTimer = null;
@@ -261,10 +295,13 @@
       if (!s.driveWebhookUrl) {
         els.kpiDrive.textContent = '⚙️ Drive Bağla';
         els.kpiDrive.style.color = '#fbbf24';
+      } else if (s.driveSyncInFlight || s.driveSyncPending) {
+        els.kpiDrive.textContent = '🔄 Drive Kaydediyor...';
+        els.kpiDrive.style.color = '#38bdf8';
       } else if (s.lastDriveSyncAt) {
         const dt = formatDateTimeTR(s.lastDriveSyncAt);
-        els.kpiDrive.textContent = s.lastDriveSyncStatus === 'Başarılı' ? `✓ ${dt.slice(0, 16)}` : 'Hata (Kontrol Et)';
-        els.kpiDrive.style.color = s.lastDriveSyncStatus === 'Başarılı' ? '#34d399' : '#fb7185';
+        els.kpiDrive.textContent = s.lastDriveSyncStatus === 'Başarılı' ? `✓ ${dt.slice(0, 16)}` : '⚠️ Yeniden Deneniyor';
+        els.kpiDrive.style.color = s.lastDriveSyncStatus === 'Başarılı' ? '#34d399' : '#fbbf24';
       } else {
         els.kpiDrive.textContent = '✓ Bağlı (Hazır)';
         els.kpiDrive.style.color = '#38bdf8';
@@ -507,6 +544,7 @@
       const ath = data.athlete;
       const disc = Admin.config?.disciplines?.[ath.disciplineId];
       Admin.inspectingId = ath.id;
+      Admin.inspectingNameKey = String(ath.name || '').trim().replace(/\s+/g, ' ').toLocaleLowerCase('tr-TR');
 
       els.inspTitle.textContent = ath.rankTitle ? `${ath.name} (${ath.rankTitle})` : ath.name;
       els.inspSubtitle.textContent = `${ath.mode === 'competition' ? '🏆 Müsabaka' : '🎯 Antrenman'} • ${disc?.name || ath.disciplineId} • Sıra: #${data.rankInfo?.rank || '-'}/${data.rankInfo?.totalInDiscipline || '-'} • Kayıt: ${formatDateTimeTR(ath.createdAt)}`;
@@ -1063,15 +1101,23 @@
     const closeInspector = () => {
       els.inspectorModal.classList.add('hidden');
       Admin.inspectingId = null;
+      Admin.inspectingNameKey = null;
     };
     els.closeInspectorBtn.addEventListener('click', closeInspector);
     els.closeInspectorBtn2.addEventListener('click', closeInspector);
     els.inspectorModal.addEventListener('click', (e) => {
       if (e.target === els.inspectorModal) closeInspector();
     });
+    if (els.inspOpenAnalyticsBtn) {
+      els.inspOpenAnalyticsBtn.addEventListener('click', () => {
+        const key = Admin.inspectingNameKey;
+        closeInspector();
+        if (key) openAthleteAnalytics(key);
+      });
+    }
     els.inspDeleteBtn.addEventListener('click', async () => {
       if (!Admin.inspectingId) return;
-      if (!confirm('Bu sporcunun mevcut oturumdaki tüm skorları silinsin mi?')) return;
+      if (!confirm('Bu sporcu aktif tablodan kaldırılsın mı? (Puanlı atışları 30+ günlük kalıcı geçmiş kasasında korunur; tamamen silmek için Analiz & Geçmiş sekmesinden Kalıcı Sil kullanabilirsiniz.)')) return;
       try {
         const resp = await adminFetch(`/api/admin/athletes/${encodeURIComponent(Admin.inspectingId)}`, {
           method: 'DELETE',
@@ -1079,11 +1125,72 @@
         const data = await resp.json();
         if (!resp.ok || !data.ok) throw new Error(data.error || 'Silinemedi.');
         closeInspector();
-        showToast('Sporcu kaydı silindi.');
+        showToast('Sporcu aktif listeden kaldırıldı (puanlı atışlar geçmiş kasasında korundu).');
       } catch (err) {
         showToast(err.message, 'error');
       }
     });
+
+    // Analytics & 30+ Day Persistent History Vault controls
+    document.querySelectorAll('.anl-sub-btn').forEach((btn) => {
+      btn.addEventListener('click', () => {
+        const sub = btn.dataset.anlSub;
+        document.querySelectorAll('.anl-sub-btn').forEach((b) => b.classList.toggle('active', b === btn));
+        if (els.anlSubAthletes) els.anlSubAthletes.classList.toggle('hidden', sub !== 'athletes');
+        if (els.anlSubHistory) els.anlSubHistory.classList.toggle('hidden', sub !== 'history');
+      });
+    });
+
+    const reloadAnalyticsDebounced = (() => {
+      let t = null;
+      return () => {
+        if (t) clearTimeout(t);
+        t = setTimeout(() => loadAnalyticsAndHistory(), 220);
+      };
+    })();
+
+    if (els.anlDaysSelect) els.anlDaysSelect.addEventListener('change', () => loadAnalyticsAndHistory());
+    if (els.anlModeSelect) els.anlModeSelect.addEventListener('change', () => loadAnalyticsAndHistory());
+    if (els.anlDiscSelect) els.anlDiscSelect.addEventListener('change', () => loadAnalyticsAndHistory());
+    if (els.anlSearchInput) els.anlSearchInput.addEventListener('input', reloadAnalyticsDebounced);
+    if (els.anlRefreshBtn) els.anlRefreshBtn.addEventListener('click', () => loadAnalyticsAndHistory(true));
+    if (els.anlExportHistoryBtn) {
+      els.anlExportHistoryBtn.addEventListener('click', () => {
+        const qs = getAnalyticsQueryString();
+        const days = els.anlDaysSelect?.value || '30';
+        const stamp = new Date().toISOString().slice(0, 10);
+        downloadAdminFile(`/api/admin/export/history-csv?${qs}`, `MSU_DAMYO_Gecmis_${days}Gun_${stamp}.csv`);
+      });
+    }
+
+    // Individual Athlete Deep Analytics Modal controls
+    const closeAnlModal = () => {
+      if (els.anlModal) els.anlModal.classList.add('hidden');
+      Admin.activeReport = null;
+    };
+    if (els.closeAnlModalBtn) els.closeAnlModalBtn.addEventListener('click', closeAnlModal);
+    if (els.anlModal) {
+      els.anlModal.addEventListener('click', (e) => {
+        if (e.target === els.anlModal) closeAnlModal();
+      });
+    }
+    if (els.anlModalCsvBtn) {
+      els.anlModalCsvBtn.addEventListener('click', () => {
+        if (!Admin.activeReport) return;
+        const days = els.anlDaysSelect?.value || 'all';
+        const safeName = Admin.activeReport.name.replace(/[^a-zA-Z0-9_-]+/g, '_').slice(0, 28) || 'Sporcu';
+        const stamp = new Date().toISOString().slice(0, 10);
+        downloadAdminFile(
+          `/api/admin/export/athlete-csv/${encodeURIComponent(Admin.activeReport.nameKey)}?days=${encodeURIComponent(days)}`,
+          `Analiz_${safeName}_${stamp}.csv`
+        );
+      });
+    }
+    if (els.anlModalPrintBtn) {
+      els.anlModalPrintBtn.addEventListener('click', () => {
+        if (Admin.activeReport) printAthleteReport(Admin.activeReport);
+      });
+    }
 
     // Projector Broadcast Mode
     els.openProjectorBtn.addEventListener('click', () => {
@@ -1115,6 +1222,484 @@
         Admin.socket.connect();
       }
     });
+  }
+
+  // ==========================================================================
+  // ADMIN-ONLY 30+ DAY PERSISTENT VAULT & INDIVIDUAL ATHLETE ANALYTICS ENGINE
+  // ==========================================================================
+  function getAnalyticsQueryString() {
+    const params = new URLSearchParams({
+      days: els.anlDaysSelect?.value || '30',
+      mode: els.anlModeSelect?.value || 'all',
+      discipline: els.anlDiscSelect?.value || 'all',
+      q: els.anlSearchInput?.value?.trim() || '',
+    });
+    return params.toString();
+  }
+
+  async function loadAnalyticsAndHistory(showNotify = false) {
+    if (!Admin.token) return;
+    try {
+      const qs = getAnalyticsQueryString();
+      const [athResp, histResp] = await Promise.all([
+        adminFetch(`/api/admin/analytics/athletes?${qs}`),
+        adminFetch(`/api/admin/history?${qs}`),
+      ]);
+      const athData = await athResp.json();
+      const histData = await histResp.json();
+      if (!athData.ok || !histData.ok) throw new Error('Analiz verileri alınamadı.');
+
+      if (els.anlKpiRecords) els.anlKpiRecords.textContent = String(histData.summary?.totalRecords ?? 0);
+      if (els.anlKpiAthletes) els.anlKpiAthletes.textContent = String(histData.summary?.uniqueAthletes ?? 0);
+      if (els.anlKpiArrows) els.anlKpiArrows.textContent = String(histData.summary?.totalArrows ?? 0);
+
+      renderAnalyticsAthletesTable(athData.athletes || []);
+      renderPersistentHistoryTable(histData.records || []);
+
+      if (showNotify) showToast('30+ günlük geçmiş kasası ve sporcu analizleri güncellendi.', 'success');
+    } catch (err) {
+      showToast(err.message || 'Analiz yüklenemedi.', 'error');
+    }
+  }
+
+  function renderAnalyticsAthletesTable(athletes) {
+    if (!els.anlAthletesTbody) return;
+    if (!athletes.length) {
+      els.anlAthletesTbody.innerHTML = '<tr><td colspan="10" class="empty-state">Seçilen tarih aralığı ve filtrede sporcu kaydı bulunmuyor.</td></tr>';
+      return;
+    }
+
+    els.anlAthletesTbody.innerHTML = athletes
+      .map((a) => {
+        const trendHtml =
+          a.trendDelta > 0
+            ? `<span style="color:#34d399; font-weight:700;">📈 +${a.trendDelta}</span>`
+            : a.trendDelta < 0
+              ? `<span style="color:#fb7185; font-weight:700;">📉 ${a.trendDelta}</span>`
+              : '<span style="color:var(--text-muted);">—</span>';
+        const fatHtml =
+          a.fatigueDelta < -0.3
+            ? `<span style="color:#fbbf24;">Yorgunluk (${a.fatigueDelta})</span>`
+            : a.fatigueDelta > 0.25
+              ? `<span style="color:#34d399;">Güçlenme (+${a.fatigueDelta})</span>`
+              : `<span style="color:var(--text-secondary);">Dengeli (${a.fatigueDelta >= 0 ? '+' : ''}${a.fatigueDelta})</span>`;
+        const consColor = a.consistencyScore >= 80 ? '#34d399' : a.consistencyScore >= 60 ? '#fbbf24' : '#fb7185';
+        return `
+          <tr>
+            <td>
+              <strong>${escapeHtml(a.name)}</strong>
+              ${a.rankTitle ? `<div style="font-size:0.72rem; color:var(--text-muted);">${escapeHtml(a.rankTitle)}</div>` : ''}
+              <div style="font-size:0.7rem; color:var(--gold-300); margin-top:2px;">${escapeHtml((a.disciplinesUsed || []).join(' • '))}</div>
+            </td>
+            <td class="mono">${a.sessionCount} <span style="font-size:0.7rem; color:var(--text-muted);">(M:${a.competitionSessions}/A:${a.trainingSessions})</span></td>
+            <td class="mono">${a.totalArrows}</td>
+            <td class="mono" style="font-size:0.98rem; font-weight:800; color:var(--gold-300);">${a.averagePerArrow.toFixed(2)}</td>
+            <td class="mono" style="font-weight:700;">${a.bestSessionScore}</td>
+            <td class="mono">%${a.goldRate} <span style="font-size:0.7rem; color:var(--text-muted);">(10+X:%${a.tenRate})</span></td>
+            <td class="mono" style="color:${consColor}; font-weight:700;">%${a.consistencyScore} <span style="font-size:0.7rem; color:var(--text-muted);">σ=${a.endStdDev}</span></td>
+            <td style="font-size:0.74rem;">${fatHtml}<div style="margin-top:2px;">${trendHtml}</div></td>
+            <td class="mono" style="font-size:0.73rem; white-space:nowrap;">${escapeHtml(a.lastShotAtTR)}</td>
+            <td>
+              <button type="button" class="btn-primary open-ath-report-btn" data-name-key="${escapeHtml(a.nameKey)}" style="width:auto; padding:6px 11px; font-size:0.75rem;">📊 Analiz Aç</button>
+            </td>
+          </tr>
+        `;
+      })
+      .join('');
+
+    els.anlAthletesTbody.querySelectorAll('.open-ath-report-btn').forEach((btn) => {
+      btn.addEventListener('click', () => openAthleteAnalytics(btn.dataset.nameKey));
+    });
+  }
+
+  function renderPersistentHistoryTable(records) {
+    if (!els.anlHistoryTbody) return;
+    if (!records.length) {
+      els.anlHistoryTbody.innerHTML = '<tr><td colspan="9" class="empty-state">Seçilen aralıkta kalıcı kayıt bulunmuyor.</td></tr>';
+      return;
+    }
+
+    els.anlHistoryTbody.innerHTML = records
+      .map((r) => {
+        const statusBadge =
+          r.status === 'active'
+            ? '<span class="badge" style="background:rgba(16,185,129,0.18); color:#6ee7b7; border:1px solid rgba(16,185,129,0.4);">● Aktif</span>'
+            : '<span class="badge" style="background:rgba(148,163,184,0.14); color:#cbd5e1; border:1px solid rgba(148,163,184,0.3);">📦 Kalıcı Arşiv</span>';
+        return `
+          <tr>
+            <td class="mono" style="font-size:0.74rem; white-space:nowrap;">
+              <div>${escapeHtml(r.dateOnly)}</div>
+              <div style="color:var(--gold-300);">${escapeHtml(r.timeOnly)}</div>
+            </td>
+            <td>${statusBadge}</td>
+            <td>
+              <strong>${escapeHtml(r.name)}</strong>
+              ${r.rankTitle ? `<div style="font-size:0.72rem; color:var(--text-muted);">${escapeHtml(r.rankTitle)}</div>` : ''}
+            </td>
+            <td>
+              <span class="badge ${r.mode === 'competition' ? 'badge-comp' : 'badge-train'}">${r.mode === 'competition' ? 'Müsabaka' : 'Antrenman'}</span>
+              <div style="font-size:0.72rem; color:var(--text-secondary); margin-top:2px;">${escapeHtml(r.disciplineShort)} (${escapeHtml(r.distance)})</div>
+            </td>
+            <td class="mono">${r.endsCompleted} (${r.arrowsShot} ok)</td>
+            <td class="mono">${r.tensAndXs} / ${r.xs}</td>
+            <td class="mono">${Number(r.averagePerArrow || 0).toFixed(2)}</td>
+            <td class="mono" style="font-size:1rem; font-weight:800; color:var(--gold-300);">${r.totalScore}</td>
+            <td style="white-space:nowrap;">
+              <button type="button" class="btn-secondary hist-report-btn" data-name-key="${escapeHtml(r.nameKey)}" style="padding:5px 8px; font-size:0.73rem;">📊 Analiz</button>
+              <button type="button" class="btn-secondary hist-delete-btn" data-id="${escapeHtml(r.id)}" data-name="${escapeHtml(r.name)}" style="padding:5px 8px; font-size:0.73rem; border-color:rgba(225,38,69,0.45); color:#fda4af;">🗑️ Sil</button>
+            </td>
+          </tr>
+        `;
+      })
+      .join('');
+
+    els.anlHistoryTbody.querySelectorAll('.hist-report-btn').forEach((btn) => {
+      btn.addEventListener('click', () => openAthleteAnalytics(btn.dataset.nameKey));
+    });
+    els.anlHistoryTbody.querySelectorAll('.hist-delete-btn').forEach((btn) => {
+      btn.addEventListener('click', () => deleteHistoryRecord(btn.dataset.id, btn.dataset.name));
+    });
+  }
+
+  async function deleteHistoryRecord(recordId, athleteName = '') {
+    if (!confirm(`"${athleteName}" sporcusuna ait bu atış kaydı kalıcı geçmiş kasasından ve Google Drive yedeğinden KALICI OLARAK silinsin mi? Bu işlem geri alınamaz.`)) {
+      return;
+    }
+    try {
+      const resp = await adminFetch(`/api/admin/history/${encodeURIComponent(recordId)}`, {
+        method: 'DELETE',
+      });
+      const data = await resp.json();
+      if (!resp.ok || !data.ok) throw new Error(data.error || 'Kayıt silinemedi.');
+      showToast('Kayıt kalıcı olarak silindi ve Drive yedeği güncellendi.');
+      await loadAnalyticsAndHistory();
+      if (Admin.activeReport) {
+        // Refresh open modal if athlete still has other sessions, else close
+        const check = await adminFetch(
+          `/api/admin/analytics/athlete/${encodeURIComponent(Admin.activeReport.nameKey)}?days=${encodeURIComponent(els.anlDaysSelect?.value || 'all')}`
+        );
+        if (check.ok) {
+          const d = await check.json();
+          if (d.ok && d.report) renderAthleteAnalyticsModal(d.report);
+        } else if (els.anlModal) {
+          els.anlModal.classList.add('hidden');
+          Admin.activeReport = null;
+        }
+      }
+    } catch (err) {
+      showToast(err.message, 'error');
+    }
+  }
+
+  async function openAthleteAnalytics(nameKey) {
+    try {
+      const days = els.anlDaysSelect?.value || 'all';
+      const resp = await adminFetch(
+        `/api/admin/analytics/athlete/${encodeURIComponent(nameKey)}?days=${encodeURIComponent(days)}`
+      );
+      const data = await resp.json();
+      if (!resp.ok || !data.ok || !data.report) {
+        throw new Error(data.error || 'Sporcu analizi yüklenemedi.');
+      }
+      renderAthleteAnalyticsModal(data.report);
+    } catch (err) {
+      showToast(err.message, 'error');
+    }
+  }
+
+  function renderSvgLineChart(points, valueKey, labelKey, accent = '#facc15', emptyMsg = 'Grafik için en az 1 puanlı oturum gerekir.') {
+    if (!points || points.length === 0) {
+      return `<div class="empty-state" style="padding:36px 8px;">${emptyMsg}</div>`;
+    }
+    const w = 420;
+    const h = 165;
+    const padL = 34;
+    const padR = 16;
+    const padT = 18;
+    const padB = 30;
+    const plotW = w - padL - padR;
+    const plotH = h - padT - padB;
+
+    const vals = points.map((p) => Number(p[valueKey]) || 0);
+    const minVal = Math.max(0, Math.floor(Math.min(...vals) - 0.8));
+    const maxVal = Math.min(10, Math.max(minVal + 1, Math.ceil(Math.max(...vals) + 0.4)));
+    const span = Math.max(0.5, maxVal - minVal);
+
+    const coords = points.map((p, idx) => {
+      const x = points.length === 1 ? padL + plotW / 2 : padL + (idx / (points.length - 1)) * plotW;
+      const y = padT + plotH - (((Number(p[valueKey]) || 0) - minVal) / span) * plotH;
+      return { x, y, val: Number(p[valueKey]) || 0, label: p[labelKey] || '' };
+    });
+
+    const polyPoints = coords.map((c) => `${c.x.toFixed(1)},${c.y.toFixed(1)}`).join(' ');
+    const areaPoints = `${coords[0].x.toFixed(1)},${(padT + plotH).toFixed(1)} ${polyPoints} ${coords[coords.length - 1].x.toFixed(1)},${(padT + plotH).toFixed(1)}`;
+    const gradId = `grad_${Math.random().toString(36).slice(2, 8)}`;
+
+    const yTicks = [minVal, Number(((minVal + maxVal) / 2).toFixed(1)), maxVal];
+    const gridHtml = yTicks
+      .map((tv) => {
+        const yy = padT + plotH - ((tv - minVal) / span) * plotH;
+        return `
+          <line x1="${padL}" y1="${yy.toFixed(1)}" x2="${w - padR}" y2="${yy.toFixed(1)}" stroke="rgba(148,163,184,0.16)" stroke-dasharray="3 3" />
+          <text x="${padL - 6}" y="${(yy + 4).toFixed(1)}" text-anchor="end" fill="#94a3b8" font-size="10" font-family="monospace">${tv}</text>
+        `;
+      })
+      .join('');
+
+    const dotsHtml = coords
+      .map((c, idx) => {
+        const showLabel = coords.length <= 8 || idx === 0 || idx === coords.length - 1 || idx % Math.ceil(coords.length / 5) === 0;
+        return `
+          <circle cx="${c.x.toFixed(1)}" cy="${c.y.toFixed(1)}" r="4.2" fill="${accent}" stroke="#071224" stroke-width="1.6" />
+          <text x="${c.x.toFixed(1)}" y="${(c.y - 8).toFixed(1)}" text-anchor="middle" fill="#f8fafc" font-size="9.5" font-weight="700" font-family="monospace">${c.val.toFixed(2)}</text>
+          ${showLabel ? `<text x="${c.x.toFixed(1)}" y="${h - 8}" text-anchor="middle" fill="#94a3b8" font-size="9" font-family="monospace">${escapeHtml(c.label)}</text>` : ''}
+        `;
+      })
+      .join('');
+
+    return `
+      <svg viewBox="0 0 ${w} ${h}" style="width:100%; height:auto; display:block;">
+        <defs>
+          <linearGradient id="${gradId}" x1="0" y1="0" x2="0" y2="1">
+            <stop offset="0%" stop-color="${accent}" stop-opacity="0.34" />
+            <stop offset="100%" stop-color="${accent}" stop-opacity="0.02" />
+          </linearGradient>
+        </defs>
+        ${gridHtml}
+        ${coords.length > 1 ? `<polygon points="${areaPoints}" fill="url(#${gradId})" />` : ''}
+        ${coords.length > 1 ? `<polyline points="${polyPoints}" fill="none" stroke="${accent}" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round" />` : ''}
+        ${dotsHtml}
+      </svg>
+    `;
+  }
+
+  function renderAthleteAnalyticsModal(rep) {
+    Admin.activeReport = rep;
+    if (els.anlModalName) {
+      els.anlModalName.textContent = rep.rankTitle ? `${rep.name} (${rep.rankTitle})` : rep.name;
+    }
+    if (els.anlModalSub) {
+      els.anlModalSub.textContent = `İlk Kayıt: ${rep.firstShotAtTR} • Son Atış: ${rep.lastShotAtTR} • Toplam ${rep.sessionCount} Oturum (${rep.competitionSessions} Müsabaka / ${rep.trainingSessions} Antrenman)`;
+    }
+
+    const trendSign = rep.trendDelta > 0 ? `+${rep.trendDelta}` : `${rep.trendDelta}`;
+    const fatSign = rep.fatigueDelta > 0 ? `+${rep.fatigueDelta}` : `${rep.fatigueDelta}`;
+
+    if (els.anlModalKpis) {
+      els.anlModalKpis.innerHTML = `
+        <div class="kpi-tile primary">
+          <div class="kpi-label">Genel Ok Ort.</div>
+          <div class="kpi-value">${rep.averagePerArrow.toFixed(2)}</div>
+          <div style="font-size:0.72rem; color:${rep.trendDelta >= 0 ? '#6ee7b7' : '#fda4af'};">Trend: ${trendSign}</div>
+        </div>
+        <div class="kpi-tile">
+          <div class="kpi-label">Oturum / Ok</div>
+          <div class="kpi-value">${rep.sessionCount} / ${rep.totalArrows}</div>
+          <div style="font-size:0.72rem; color:var(--text-secondary);">${rep.totalEnds} seri toplam</div>
+        </div>
+        <div class="kpi-tile">
+          <div class="kpi-label">En İyi Skor / Seri</div>
+          <div class="kpi-value">${rep.bestSessionScore} / ${rep.bestEndScore}</div>
+          <div style="font-size:0.72rem; color:var(--text-secondary);">En iyi ort: ${rep.bestSessionAvg.toFixed(2)}</div>
+        </div>
+        <div class="kpi-tile">
+          <div class="kpi-label">İstikrar Skoru</div>
+          <div class="kpi-value" style="color:${rep.consistencyScore >= 80 ? '#34d399' : rep.consistencyScore >= 60 ? '#fbbf24' : '#fb7185'};">%${rep.consistencyScore}</div>
+          <div style="font-size:0.72rem; color:var(--text-secondary);">Standart Sapma σ=${rep.endStdDev}</div>
+        </div>
+        <div class="kpi-tile">
+          <div class="kpi-label">Altın (9-10-X)</div>
+          <div class="kpi-value" style="color:var(--gold-300);">%${rep.goldRate}</div>
+          <div style="font-size:0.72rem; color:var(--text-secondary);">10+X: %${rep.tenRate} • X: %${rep.xRate}</div>
+        </div>
+        <div class="kpi-tile">
+          <div class="kpi-label">1. → 2. Yarı</div>
+          <div class="kpi-value" style="font-size:1rem;">${rep.firstHalfAvg} → ${rep.secondHalfAvg}</div>
+          <div style="font-size:0.72rem; color:${rep.fatigueDelta < -0.3 ? '#fbbf24' : '#6ee7b7'};">Fark: ${fatSign}</div>
+        </div>
+      `;
+    }
+
+    if (els.anlModalInsights) {
+      els.anlModalInsights.innerHTML = (rep.insights || [])
+        .map((line) => `<li>${escapeHtml(line)}</li>`)
+        .join('');
+    }
+
+    // Charts
+    const scoredSessions = (rep.timeline || [])
+      .filter((t) => t.arrowsShot > 0)
+      .map((t) => ({ avg: t.averagePerArrow, lbl: t.dateOnly.slice(0, 5) }));
+    if (els.anlChartTimeline) {
+      els.anlChartTimeline.innerHTML = renderSvgLineChart(scoredSessions, 'avg', 'lbl', '#facc15', 'Henüz puanlı oturum grafiği yok.');
+    }
+
+    const endPoints = (rep.recentEndsCurve || []).map((e) => ({
+      avg: e.avgPerArrow,
+      lbl: `S${e.endNumber}`,
+    }));
+    if (els.anlChartEnds) {
+      els.anlChartEnds.innerHTML = renderSvgLineChart(endPoints, 'avg', 'lbl', '#38bdf8', 'Henüz seri ritmi verisi yok.');
+    }
+
+    // Hit Distribution
+    if (els.anlModalDistribution) {
+      els.anlModalDistribution.innerHTML = (rep.hitDistribution || [])
+        .map(
+          (b) => `
+          <div class="dist-bar-row">
+            <span class="mono" style="font-weight:700;">${escapeHtml(b.label)}</span>
+            <div class="dist-bar-track">
+              <div class="dist-bar-fill" style="width:${Math.round(b.pct)}%; background:${b.color};"></div>
+            </div>
+            <span class="mono" style="text-align:right; color:var(--text-secondary); white-space:nowrap;">${b.count} (%${b.pct})</span>
+          </div>
+        `
+        )
+        .join('');
+    }
+
+    // Per-discipline breakdown
+    if (els.anlModalDisciplines) {
+      els.anlModalDisciplines.innerHTML = (rep.disciplineBreakdown || []).length
+        ? rep.disciplineBreakdown
+            .map(
+              (d) => `
+            <div class="pulse-item" style="margin-bottom:7px;">
+              <div style="display:flex; justify-content:space-between; gap:8px;">
+                <strong style="color:var(--gold-300);">${escapeHtml(d.name)}</strong>
+                <span class="badge badge-disc">${escapeHtml(d.distance)}</span>
+              </div>
+              <div style="font-size:0.78rem; color:var(--text-secondary); margin-top:4px; display:flex; flex-wrap:wrap; gap:10px;">
+                <span>Oturum: <strong>${d.sessions}</strong></span>
+                <span>Ok: <strong>${d.arrows}</strong></span>
+                <span>Ok Ort.: <strong style="color:#fff;">${d.averagePerArrow.toFixed(2)}</strong></span>
+                <span>En İyi: <strong style="color:var(--gold-300);">${d.bestScore}</strong></span>
+                <span>10+X/X: <strong>${d.tensAndXs}/${d.xs}</strong></span>
+              </div>
+            </div>
+          `
+            )
+            .join('')
+        : '<div class="empty-state">Kategori kaydı yok.</div>';
+    }
+
+    // Chronological Sessions & Ends Log (newest first)
+    if (els.anlModalSessions) {
+      const reversed = [...(rep.timeline || [])].reverse();
+      els.anlModalSessions.innerHTML = reversed
+        .map((s) => {
+          const endsRows =
+            s.ends && s.ends.length > 0
+              ? s.ends
+                  .map((e) => {
+                    const pills = (e.arrows || []).map((a) => `<span class="arrow-pill ${arrowColorClass(a)}">${a}</span>`).join('');
+                    return `
+                      <tr>
+                        <td class="mono" style="color:var(--gold-300); font-weight:700;">S${e.endNumber}</td>
+                        <td>${pills}</td>
+                        <td class="mono" style="font-weight:700;">${e.endTotal}</td>
+                        <td class="mono" style="color:var(--gold-300); font-weight:800;">${e.runningTotal}</td>
+                        <td class="mono" style="font-size:0.72rem; color:var(--text-secondary);">${formatDateTimeTR(e.recordedAt)}</td>
+                      </tr>
+                    `;
+                  })
+                  .join('')
+              : '<tr><td colspan="5" class="empty-state" style="padding:10px;">Henüz seri kaydedilmemiş.</td></tr>';
+
+          return `
+            <div style="border:1px solid var(--border-slate); border-radius:12px; padding:11px 12px; background:rgba(4,11,22,0.55);">
+              <div style="display:flex; justify-content:space-between; align-items:center; flex-wrap:wrap; gap:8px; margin-bottom:8px;">
+                <div>
+                  <span class="badge ${s.mode === 'competition' ? 'badge-comp' : 'badge-train'}">${s.mode === 'competition' ? '🏆 Müsabaka' : '🎯 Antrenman'}</span>
+                  <strong style="margin-left:6px;">${escapeHtml(s.disciplineName)}</strong>
+                  <div class="mono" style="font-size:0.74rem; color:var(--text-secondary); margin-top:3px;">
+                    📅 ${escapeHtml(s.dateTimeTR)} • ${escapeHtml(s.sessionTitle)}
+                  </div>
+                </div>
+                <div style="display:flex; align-items:center; gap:10px;">
+                  <div class="mono" style="text-align:right;">
+                    <div style="font-size:1.1rem; font-weight:800; color:var(--gold-300);">${s.totalScore} puan</div>
+                    <div style="font-size:0.72rem; color:var(--text-secondary);">Ort: ${Number(s.averagePerArrow || 0).toFixed(2)} • 10+X:${s.tensAndXs} • X:${s.xs}</div>
+                  </div>
+                  <button type="button" class="btn-secondary modal-del-session-btn" data-id="${escapeHtml(s.id)}" style="padding:5px 8px; font-size:0.72rem; border-color:rgba(225,38,69,0.45); color:#fda4af;">🗑️ Sil</button>
+                </div>
+              </div>
+              <div class="table-scroll">
+                <table class="data-table">
+                  <thead><tr><th>Seri</th><th>Oklar (WA)</th><th>Seri</th><th>Toplam</th><th>Tarih / Saat</th></tr></thead>
+                  <tbody>${endsRows}</tbody>
+                </table>
+              </div>
+            </div>
+          `;
+        })
+        .join('');
+
+      els.anlModalSessions.querySelectorAll('.modal-del-session-btn').forEach((btn) => {
+        btn.addEventListener('click', () => deleteHistoryRecord(btn.dataset.id, rep.name));
+      });
+    }
+
+    if (els.anlModal) els.anlModal.classList.remove('hidden');
+  }
+
+  function printAthleteReport(rep) {
+    const win = window.open('', '_blank', 'width=900,height=750');
+    if (!win) {
+      showToast('Yazdırma penceresi tarayıcı tarafından engellendi; açılır pencerelere izin verin.', 'error');
+      return;
+    }
+    const sessionsHtml = [...(rep.timeline || [])]
+      .reverse()
+      .map(
+        (s) => `
+      <div style="border:1px solid #cbd5e1; border-radius:8px; padding:10px; margin-bottom:12px; page-break-inside:avoid;">
+        <div style="display:flex; justify-content:space-between; font-weight:700; margin-bottom:6px;">
+          <span>${escapeHtml(s.dateTimeTR)} — ${s.mode === 'competition' ? 'Müsabaka' : 'Antrenman'} (${escapeHtml(s.disciplineName)})</span>
+          <span>Toplam: ${s.totalScore} | Ort: ${Number(s.averagePerArrow || 0).toFixed(2)} | 10+X: ${s.tensAndXs} | X: ${s.xs}</span>
+        </div>
+        <table style="width:100%; border-collapse:collapse; font-size:12px;">
+          <thead><tr style="background:#f1f5f9;"><th style="border:1px solid #cbd5e1; padding:4px;">Seri</th><th style="border:1px solid #cbd5e1; padding:4px;">Oklar</th><th style="border:1px solid #cbd5e1; padding:4px;">Seri Puanı</th><th style="border:1px solid #cbd5e1; padding:4px;">Kümülatif</th><th style="border:1px solid #cbd5e1; padding:4px;">Tarih / Saat</th></tr></thead>
+          <tbody>
+            ${(s.ends || [])
+              .map(
+                (e) =>
+                  `<tr><td style="border:1px solid #cbd5e1; padding:4px; text-align:center;">S${e.endNumber}</td><td style="border:1px solid #cbd5e1; padding:4px; text-align:center;">${escapeHtml((e.arrows || []).join(' - '))}</td><td style="border:1px solid #cbd5e1; padding:4px; text-align:center;">${e.endTotal}</td><td style="border:1px solid #cbd5e1; padding:4px; text-align:center;">${e.runningTotal}</td><td style="border:1px solid #cbd5e1; padding:4px; text-align:center;">${formatDateTimeTR(e.recordedAt)}</td></tr>`
+              )
+              .join('')}
+          </tbody>
+        </table>
+      </div>
+    `
+      )
+      .join('');
+
+    win.document.write(`<!DOCTYPE html><html lang="tr"><head><meta charset="utf-8"><title>Sporcu Analiz Raporu — ${escapeHtml(rep.name)}</title>
+      <style>body{font-family:Segoe UI,Arial,sans-serif; color:#0f172a; padding:20px;} h1{margin:0 0 4px; color:#071224;} .kpis{display:grid; grid-template-columns:repeat(3,1fr); gap:8px; margin:14px 0;} .kpi{border:1px solid #cbd5e1; border-radius:8px; padding:8px; background:#f8fafc;} .kpi small{color:#475569; display:block;} .kpi b{font-size:18px;}</style>
+      </head><body>
+      <div style="border-bottom:2px solid #071224; padding-bottom:8px; margin-bottom:12px;">
+        <div style="font-size:11px; letter-spacing:1.5px; color:#854d0e; font-weight:700;">MSÜ DENİZ ASTSUBAY MYO OKÇULUK TAKIMI • Y·G APEX™ (DR. YASİN GÖKŞİN)</div>
+        <h1>${escapeHtml(rep.name)} ${rep.rankTitle ? `(${escapeHtml(rep.rankTitle)})` : ''} — Bireysel Performans Analizi</h1>
+        <div style="font-size:12px; color:#475569;">Rapor Tarihi: ${formatDateTimeTR()} • Kayıt Aralığı: ${escapeHtml(rep.firstShotAtTR)} → ${escapeHtml(rep.lastShotAtTR)}</div>
+      </div>
+      <div class="kpis">
+        <div class="kpi"><small>Genel Ok Ortalaması</small><b>${rep.averagePerArrow.toFixed(2)}</b> (Trend: ${rep.trendDelta >= 0 ? '+' : ''}${rep.trendDelta})</div>
+        <div class="kpi"><small>Oturum / Toplam Ok</small><b>${rep.sessionCount} / ${rep.totalArrows}</b></div>
+        <div class="kpi"><small>En İyi Skor / En İyi Seri</small><b>${rep.bestSessionScore} / ${rep.bestEndScore}</b></div>
+        <div class="kpi"><small>İstikrar Skoru</small><b>%${rep.consistencyScore}</b> (σ=${rep.endStdDev})</div>
+        <div class="kpi"><small>Altın (9-10-X) / 10+X / X</small><b>%${rep.goldRate}</b> / %${rep.tenRate} / %${rep.xRate}</div>
+        <div class="kpi"><small>1. Yarı → 2. Yarı Ort.</small><b>${rep.firstHalfAvg} → ${rep.secondHalfAvg}</b> (${rep.fatigueDelta >= 0 ? '+' : ''}${rep.fatigueDelta})</div>
+      </div>
+      <div style="background:#fefce8; border:1px solid #fde047; border-radius:8px; padding:10px; margin-bottom:14px;">
+        <strong>Spor Bilimleri Değerlendirmesi:</strong>
+        <ul style="margin:6px 0 0; padding-left:18px; font-size:13px;">${(rep.insights || []).map((i) => `<li>${escapeHtml(i)}</li>`).join('')}</ul>
+      </div>
+      <h3>Oturum ve Seri Dökümü</h3>
+      ${sessionsHtml}
+      <script>window.onload = function(){ window.print(); };</script>
+      </body></html>`);
+    win.document.close();
   }
 
   document.addEventListener('DOMContentLoaded', () => {

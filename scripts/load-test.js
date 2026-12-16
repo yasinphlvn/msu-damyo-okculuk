@@ -315,6 +315,136 @@ async function runTests() {
   const lb = await (await fetch(`${BASE_URL}/api/leaderboards`)).json();
   assert.strictEqual(lb.counts.totalAthletes, 45, 'Expected 45 total athletes (5 + 40)');
 
+  // 8. Admin-Only 30+ Day Persistent History Vault & Per-Athlete Deep Analytics
+  // 8a. Strictly Admin-only: unauthorized calls MUST return 401
+  const unauthChecks = [
+    `${BASE_URL}/api/admin/history`,
+    `${BASE_URL}/api/admin/analytics/athletes`,
+    `${BASE_URL}/api/admin/analytics/athlete/deniz%20demir`,
+    `${BASE_URL}/api/admin/export/history-csv`,
+    `${BASE_URL}/api/admin/export/athlete-csv/deniz%20demir`,
+  ];
+  for (const url of unauthChecks) {
+    const r = await fetch(url);
+    assert.strictEqual(r.status, 401, `Endpoint ${url} must require Admin auth (401)`);
+  }
+  const unauthDel = await fetch(`${BASE_URL}/api/admin/history/nonexistent`, { method: 'DELETE' });
+  assert.strictEqual(unauthDel.status, 401, 'DELETE /api/admin/history/:id must require Admin auth (401)');
+
+  // 8b. Archive & reset live session -> scored records MUST remain in persistent 30+ day vault!
+  await fetch(`${BASE_URL}/api/admin/archive-and-reset`, {
+    method: 'POST',
+    headers: { 'Content-Type': 'application/json', 'x-admin-token': adminToken },
+    body: JSON.stringify({ mode: 'all' }),
+  });
+
+  const histAfterReset = await (
+    await fetch(`${BASE_URL}/api/admin/history?days=30`, {
+      headers: { 'x-admin-token': adminToken },
+    })
+  ).json();
+  assert.strictEqual(histAfterReset.ok, true);
+  assert.ok(histAfterReset.records.length >= 45, `Expected >=45 archived records in vault, got ${histAfterReset.records.length}`);
+  const denizRec1 = histAfterReset.records.find((r) => r.name === 'Deniz Demir');
+  assert.ok(denizRec1, 'Deniz Demir must survive archive-and-reset in persistent history vault');
+  assert.strictEqual(denizRec1.status, 'archived');
+  assert.strictEqual(denizRec1.totalScore, 29);
+
+  // 8c. Same athlete returns in a NEW session -> individual analytics aggregates both sessions
+  const sDeniz2 = await connectClient();
+  sockets.push(sDeniz2);
+  const jDeniz2 = await emitAck(sDeniz2, 'athlete:join', {
+    name: 'Deniz Demir',
+    rankTitle: 'Dz.Asb.Ögr. 2. Snf',
+    mode: 'training',
+    disciplineId: 'recurve_indoor',
+  });
+  assert.strictEqual(jDeniz2.ok, true);
+  const eDeniz2a = await emitAck(sDeniz2, 'score:submitEnd', {
+    athleteId: jDeniz2.athlete.id,
+    arrows: ['X', '10', '10'],
+  });
+  const eDeniz2b = await emitAck(sDeniz2, 'score:submitEnd', {
+    athleteId: jDeniz2.athlete.id,
+    arrows: ['9', '9', '8'],
+  });
+  assert.strictEqual(eDeniz2a.ok, true);
+  assert.strictEqual(eDeniz2b.ok, true);
+
+  const dirResp = await (
+    await fetch(`${BASE_URL}/api/admin/analytics/athletes?days=30&q=Deniz`, {
+      headers: { 'x-admin-token': adminToken },
+    })
+  ).json();
+  assert.strictEqual(dirResp.ok, true);
+  assert.strictEqual(dirResp.athletes.length, 1, 'Filtered athlete directory should find Deniz Demir');
+  const denizDir = dirResp.athletes[0];
+  assert.ok(denizDir.sessionCount >= 2, 'Deniz Demir should aggregate >= 2 sessions across competition & training');
+  assert.ok(denizDir.totalArrows >= 9, 'Deniz Demir should aggregate >= 9 arrows');
+
+  const repResp = await (
+    await fetch(`${BASE_URL}/api/admin/analytics/athlete/${encodeURIComponent(denizDir.nameKey)}?days=30`, {
+      headers: { 'x-admin-token': adminToken },
+    })
+  ).json();
+  assert.strictEqual(repResp.ok, true);
+  assert.strictEqual(repResp.report.name, 'Deniz Demir');
+  assert.ok(repResp.report.totalScore >= 85, `Expected combined score >= 85, got ${repResp.report.totalScore}`);
+  assert.ok(repResp.report.averagePerArrow > 9, 'Expected average per arrow > 9');
+  assert.ok(typeof repResp.report.consistencyScore === 'number', 'Consistency score must be numeric');
+  assert.ok(typeof repResp.report.goldRate === 'number', 'Gold rate must be numeric');
+  assert.ok(Array.isArray(repResp.report.insights) && repResp.report.insights.length > 0, 'Automated coaching insights must be generated');
+  assert.ok(Array.isArray(repResp.report.timeline) && repResp.report.timeline.length >= 2, 'Timeline must include all sessions');
+  const xBucket = Array.isArray(repResp.report.hitDistribution)
+    ? repResp.report.hitDistribution.find((b) => b.label === 'X')
+    : null;
+  assert.ok(xBucket && xBucket.count >= 2, 'Hit distribution must count X hits');
+
+  // 8d. History CSV & Individual Athlete CSV exports
+  const histCsvResp = await fetch(`${BASE_URL}/api/admin/export/history-csv?days=30`, {
+    headers: { 'x-admin-token': adminToken },
+  });
+  assert.strictEqual(histCsvResp.status, 200);
+  const histCsvText = await histCsvResp.text();
+  assert.ok(histCsvText.includes('Deniz Demir'), 'History CSV must contain Deniz Demir');
+  assert.ok(histCsvText.includes('Son Atış Tarihi/Saati'), 'History CSV must include date/time headers');
+
+  const athCsvResp = await fetch(
+    `${BASE_URL}/api/admin/export/athlete-csv/${encodeURIComponent(denizDir.nameKey)}?days=30`,
+    { headers: { 'x-admin-token': adminToken } }
+  );
+  assert.strictEqual(athCsvResp.status, 200);
+  const athCsvText = await athCsvResp.text();
+  assert.ok(athCsvText.includes('BİREYSEL SPORCU PERFORMANS RAPORU'), 'Athlete CSV must include Turkish report banner');
+  assert.ok(athCsvText.includes('Deniz Demir'), 'Athlete CSV must include athlete name');
+
+  // 8e. Admin explicit permanent delete removes the record from vault
+  const delHistRes = await (
+    await fetch(`${BASE_URL}/api/admin/history/${denizRec1.id}`, {
+      method: 'DELETE',
+      headers: { 'x-admin-token': adminToken },
+    })
+  ).json();
+  assert.strictEqual(delHistRes.ok, true, 'Admin permanent delete from history vault must succeed');
+
+  const histAfterDel = await (
+    await fetch(`${BASE_URL}/api/admin/history?days=all&q=Deniz`, {
+      headers: { 'x-admin-token': adminToken },
+    })
+  ).json();
+  assert.strictEqual(
+    histAfterDel.records.some((r) => r.id === denizRec1.id),
+    false,
+    'Deleted history record must be permanently removed'
+  );
+  assert.strictEqual(
+    histAfterDel.records.some((r) => r.id === jDeniz2.athlete.id),
+    true,
+    'Other sessions of the same athlete must remain intact'
+  );
+
+  console.log('✅ 8. Admin-only 30+ day persistent vault, per-athlete deep analytics, CSV reports & permanent delete verified.');
+
   // Clean up test data & sockets so app starts fresh
   sockets.forEach((s) => s.disconnect());
   await fetch(`${BASE_URL}/api/admin/archive-and-reset`, {

@@ -97,6 +97,7 @@
     <!-- Admin Section Tabs -->
     <div class="admin-tabs">
       <button type="button" class="filter-tab active" data-adm-tab="live">📊 Canlı Sıralama &amp; İzleme</button>
+      <button type="button" class="filter-tab" data-adm-tab="analytics">📈 Sporcu Analiz &amp; 30+ Gün Geçmiş</button>
       <button type="button" class="filter-tab" data-adm-tab="drive">☁️ Google Drive Bulut Hafıza &amp; Excel</button>
       <button type="button" class="filter-tab" data-adm-tab="sessions">🗂️ Oturum, Kilit &amp; Arşivler</button>
     </div>
@@ -306,6 +307,126 @@
         </div>
       </div>
     </section>
+
+    <!-- ====================================================================
+         ADMIN TAB 4 (ADMIN-ONLY): 30+ DAY PERSISTENT VAULT & ATHLETE ANALYTICS
+         ==================================================================== -->
+    <section id="adm-pane-analytics" class="hidden">
+      <div class="panel-card" style="margin-bottom:14px;">
+        <div style="display:flex; align-items:center; justify-content:space-between; flex-wrap:wrap; gap:10px; margin-bottom:12px;">
+          <div>
+            <h2 style="margin:0 0 4px; font-family:var(--font-display); font-size:1.18rem; color:var(--gold-300);">
+              📈 Yöneticiye Özel Sporcu Analizi &amp; 30+ Gün Kalıcı Atış Kasası
+            </h2>
+            <div style="font-size:0.8rem; color:var(--text-secondary);">
+              Tüm atış kayıtları siz açıkça silmedikçe Google Drive bulut senkronizasyonuyla kalıcı saklanır ve her cihazdan erişilebilir.
+            </div>
+          </div>
+          <div style="display:flex; gap:8px; flex-wrap:wrap;">
+            <button type="button" id="anl-refresh-btn" class="btn-secondary" style="padding:8px 13px; font-size:0.8rem;">🔄 Yenile</button>
+            <button type="button" id="anl-export-history-btn" class="btn-secondary" style="padding:8px 13px; font-size:0.8rem; border-color:rgba(52,211,153,0.45); color:#6ee7b7;">📥 Geçmiş Excel (.CSV)</button>
+          </div>
+        </div>
+
+        <!-- Filters -->
+        <div style="display:grid; grid-template-columns:repeat(auto-fit, minmax(160px, 1fr)); gap:9px; margin-bottom:14px;">
+          <select id="anl-days-select" class="input-field" style="padding:9px 11px; font-size:0.84rem; background:#09172e;">
+            <option value="30" selected>📅 Son 30 Gün (1 Ay)</option>
+            <option value="1">📅 Son 24 Saat (Bugün)</option>
+            <option value="7">📅 Son 7 Gün</option>
+            <option value="90">📅 Son 90 Gün (3 Ay)</option>
+            <option value="all">📅 Tüm Kayıtlar (Süresiz)</option>
+          </select>
+
+          <select id="anl-mode-select" class="input-field" style="padding:9px 11px; font-size:0.84rem; background:#09172e;">
+            <option value="all">Mod: Tümü</option>
+            <option value="competition">🏆 Müsabaka</option>
+            <option value="training">🎯 Antrenman</option>
+          </select>
+
+          <select id="anl-disc-select" class="input-field" style="padding:9px 11px; font-size:0.84rem; background:#09172e;">
+            <option value="all">Kategori: Tümü (4 Stil)</option>
+            <option value="recurve_indoor">Klasik Salon (18m)</option>
+            <option value="recurve_outdoor">Klasik Açık (70m)</option>
+            <option value="compound_indoor">Makaralı Salon (18m)</option>
+            <option value="compound_outdoor">Makaralı Açık (50m)</option>
+          </select>
+
+          <input id="anl-search-input" class="input-field" type="search" placeholder="Sporcu / oturum ara..." style="padding:9px 11px; font-size:0.84rem;" />
+        </div>
+
+        <!-- Vault Summary KPIs -->
+        <div class="admin-grid-4" style="margin-bottom:14px;">
+          <div class="kpi-tile primary">
+            <div class="kpi-label">Kayıtlı Atış Oturumu</div>
+            <div id="anl-kpi-records" class="kpi-value">0</div>
+          </div>
+          <div class="kpi-tile">
+            <div class="kpi-label">Farklı Sporcu</div>
+            <div id="anl-kpi-athletes" class="kpi-value">0</div>
+          </div>
+          <div class="kpi-tile">
+            <div class="kpi-label">Toplam Kaydedilen Ok</div>
+            <div id="anl-kpi-arrows" class="kpi-value">0</div>
+          </div>
+          <div class="kpi-tile">
+            <div class="kpi-label">Saklama Politikası</div>
+            <div class="kpi-value" style="font-size:0.88rem; color:#6ee7b7;">🔒 Silinene Dek Kalıcı</div>
+          </div>
+        </div>
+
+        <!-- Sub-tabs: Individual Athlete Analytics vs Full Raw Shooting Log -->
+        <div class="mode-switch-bar" style="max-width:520px; margin:0 0 14px;">
+          <button type="button" class="mode-switch-btn anl-sub-btn active" data-anl-sub="athletes">🎯 Bireysel Sporcu Analizleri</button>
+          <button type="button" class="mode-switch-btn anl-sub-btn" data-anl-sub="history">📜 Tüm Atış Kayıtları (Kalıcı)</button>
+        </div>
+
+        <!-- Sub-view 1: Individual Athletes Analytics Directory -->
+        <div id="anl-sub-athletes" class="table-scroll">
+          <table class="data-table">
+            <thead>
+              <tr>
+                <th>Sporcu</th>
+                <th>Oturum</th>
+                <th>Toplam Ok</th>
+                <th>Ok Ort.</th>
+                <th>En İyi Skor</th>
+                <th>Altın % (9-10-X)</th>
+                <th>İstikrar</th>
+                <th>Yorgunluk / Trend</th>
+                <th>Son Atış</th>
+                <th>Bireysel Rapor</th>
+              </tr>
+            </thead>
+            <tbody id="anl-athletes-tbody">
+              <tr><td colspan="10" class="empty-state">Yükleniyor...</td></tr>
+            </tbody>
+          </table>
+        </div>
+
+        <!-- Sub-view 2: All Persistent Shooting Records (30+ Days Vault) -->
+        <div id="anl-sub-history" class="table-scroll hidden">
+          <table class="data-table">
+            <thead>
+              <tr>
+                <th>Tarih / Saat</th>
+                <th>Durum</th>
+                <th>Sporcu</th>
+                <th>Mod &amp; Kategori</th>
+                <th>Seri</th>
+                <th>10+X / X</th>
+                <th>Ort.</th>
+                <th>Toplam</th>
+                <th>İşlemler</th>
+              </tr>
+            </thead>
+            <tbody id="anl-history-tbody">
+              <tr><td colspan="9" class="empty-state">Yükleniyor...</td></tr>
+            </tbody>
+          </table>
+        </div>
+      </div>
+    </section>
   </div>
 
   <!-- ======================================================================
@@ -336,8 +457,70 @@
         </table>
       </div>
       <div style="display:flex; justify-content:space-between; gap:10px; margin-top:14px;">
-        <button type="button" id="insp-delete-athlete-btn" class="btn-secondary" style="border-color:var(--crimson-400); color:#fda4af;">🗑️ Sporcuyu Sil</button>
-        <button type="button" id="close-inspector-btn-2" class="btn-secondary">Kapat</button>
+        <button type="button" id="insp-delete-athlete-btn" class="btn-secondary" style="border-color:var(--crimson-400); color:#fda4af;">🗑️ Aktif Listeden Kaldır</button>
+        <div style="display:flex; gap:8px;">
+          <button type="button" id="insp-open-analytics-btn" class="btn-secondary" style="border-color:var(--gold-400); color:var(--gold-300);">📈 Detaylı Analiz</button>
+          <button type="button" id="close-inspector-btn-2" class="btn-secondary">Kapat</button>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <!-- ======================================================================
+       ADMIN-ONLY INDIVIDUAL ATHLETE DEEP ANALYTICS & REPORT MODAL
+       ====================================================================== -->
+  <div id="athlete-analytics-modal" class="modal-backdrop hidden" role="dialog" aria-modal="true">
+    <div class="modal-card" style="width:min(980px, 98vw); max-height:92vh; overflow-y:auto;">
+      <div class="modal-header" style="position:sticky; top:0; background:rgba(7,18,36,0.96); z-index:5; padding-bottom:10px; border-bottom:1px solid var(--border-subtle);">
+        <div>
+          <div style="font-size:0.72rem; letter-spacing:0.14em; color:var(--gold-400); font-weight:700;">Y·G APEX™ • YÖNETİCİYE ÖZEL SPORCU PERFORMANS ANALİZİ</div>
+          <div id="anl-modal-name" style="font-family:var(--font-display); font-size:1.35rem; font-weight:700; color:#fff;">—</div>
+          <div id="anl-modal-sub" style="font-size:0.8rem; color:var(--text-secondary);">—</div>
+        </div>
+        <div style="display:flex; align-items:center; gap:8px; flex-wrap:wrap;">
+          <button type="button" id="anl-modal-csv-btn" class="btn-secondary" style="padding:7px 12px; font-size:0.78rem; border-color:rgba(52,211,153,0.45); color:#6ee7b7;">📥 Excel (.CSV)</button>
+          <button type="button" id="anl-modal-print-btn" class="btn-secondary" style="padding:7px 12px; font-size:0.78rem; border-color:var(--gold-400); color:var(--gold-300);">🖨️ Yazdır / PDF</button>
+          <button type="button" id="close-anl-modal-btn" class="icon-btn">✕</button>
+        </div>
+      </div>
+
+      <!-- 6 Sports-Science KPIs -->
+      <div id="anl-modal-kpis" style="display:grid; grid-template-columns:repeat(auto-fit, minmax(140px, 1fr)); gap:9px; margin:14px 0;"></div>
+
+      <!-- Sports-Science Automated Coaching Insights -->
+      <div style="padding:12px 14px; border-radius:12px; background:rgba(212,175,55,0.09); border:1px solid rgba(212,175,55,0.34); margin-bottom:14px;">
+        <div class="form-section-label" style="margin-bottom:6px; color:var(--gold-300);">🧠 Y·G APEX™ Spor Bilimleri Otomatik Değerlendirme</div>
+        <ul id="anl-modal-insights" style="margin:0; padding-left:18px; font-size:0.84rem; color:#f1f5f9; display:grid; gap:5px;"></ul>
+      </div>
+
+      <!-- SVG Charts Row -->
+      <div style="display:grid; grid-template-columns:repeat(auto-fit, minmax(290px, 1fr)); gap:12px; margin-bottom:14px;">
+        <div class="panel-card" style="padding:12px;">
+          <div class="form-section-label" style="margin-bottom:8px;">📈 Oturumlara Göre Ok Ortalaması Gelişimi</div>
+          <div id="anl-chart-timeline" style="width:100%; min-height:170px;"></div>
+        </div>
+        <div class="panel-card" style="padding:12px;">
+          <div class="form-section-label" style="margin-bottom:8px;">🎯 Son Oturum Seri Ritmi &amp; Yorgunluk Eğrisi</div>
+          <div id="anl-chart-ends" style="width:100%; min-height:170px;"></div>
+        </div>
+      </div>
+
+      <!-- Hit Distribution & Discipline Breakdown -->
+      <div style="display:grid; grid-template-columns:repeat(auto-fit, minmax(280px, 1fr)); gap:12px; margin-bottom:14px;">
+        <div class="panel-card" style="padding:12px;">
+          <div class="form-section-label" style="margin-bottom:8px;">🎯 WA Halka İsabet Dağılımı (Tüm Oklar)</div>
+          <div id="anl-modal-distribution"></div>
+        </div>
+        <div class="panel-card" style="padding:12px;">
+          <div class="form-section-label" style="margin-bottom:8px;">🏹 Kategori Bazlı Performans Özeti</div>
+          <div id="anl-modal-disciplines"></div>
+        </div>
+      </div>
+
+      <!-- Full Chronological Sessions & Ends Log -->
+      <div class="panel-card" style="padding:12px;">
+        <div class="form-section-label" style="margin-bottom:8px;">📋 Tüm Oturum &amp; Seri Kayıtları (Tarih / Saat Damgalı)</div>
+        <div id="anl-modal-sessions" style="display:grid; gap:10px;"></div>
       </div>
     </div>
   </div>

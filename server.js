@@ -193,7 +193,7 @@ function createDefaultState() {
   });
   const envJoinCode = String(process.env.JOIN_CODE || '').trim().toUpperCase().slice(0, 24);
   return {
-    version: 1,
+    version: 2,
     settings: {
       sessionTitle: `MSÜ DAMYO Okçuluk — ${today}`,
       adminPin: process.env.ADMIN_PIN || '2026',
@@ -209,13 +209,70 @@ function createDefaultState() {
       lastDriveSyncAt: null,
       lastDriveSyncStatus: null,
     },
-    athletes: {}, // athleteId -> AthleteRecord
+    athletes: {}, // athleteId -> AthleteRecord (active scoreboard)
+    history: {},  // recordId -> Persistent HistoryRecord (kept 30+ days until Admin deletes)
     archives: [], // historical archived sessions
     syncLogs: [], // last 25 Google Drive sync logs
   };
 }
 
 let state = createDefaultState();
+
+function normalizeNameKey(name) {
+  return String(name || '')
+    .trim()
+    .replace(/\s+/g, ' ')
+    .toLocaleLowerCase('tr-TR');
+}
+
+function upsertHistoryFromAthlete(athlete, status = 'active', sessionTitleOverride = null) {
+  if (!athlete || !athlete.id) return null;
+  if (!state.history || typeof state.history !== 'object') state.history = {};
+  const existing = state.history[athlete.id];
+  const clonedEnds = Array.isArray(athlete.ends)
+    ? athlete.ends.map((e) => ({
+        ...e,
+        arrows: Array.isArray(e.arrows) ? [...e.arrows] : [],
+      }))
+    : [];
+
+  const rec = {
+    id: athlete.id,
+    name: athlete.name,
+    nameKey: normalizeNameKey(athlete.name),
+    rankTitle: athlete.rankTitle || existing?.rankTitle || '',
+    mode: athlete.mode === 'training' ? 'training' : 'competition',
+    disciplineId: DISCIPLINES[athlete.disciplineId] ? athlete.disciplineId : 'recurve_indoor',
+    trainingTargetEnds: athlete.trainingTargetEnds || 0,
+    sessionTitle: sessionTitleOverride || existing?.sessionTitle || state.settings.sessionTitle,
+    status: status || existing?.status || 'active',
+    ends: clonedEnds,
+    createdAt: athlete.createdAt || existing?.createdAt || new Date().toISOString(),
+    updatedAt: athlete.updatedAt || new Date().toISOString(),
+  };
+  recomputeAthleteStats(rec);
+  state.history[rec.id] = rec;
+  return rec;
+}
+
+function backfillHistoryFromState() {
+  if (!state.history || typeof state.history !== 'object') state.history = {};
+  for (const rec of Object.values(state.history)) {
+    if (!rec.nameKey) rec.nameKey = normalizeNameKey(rec.name);
+    recomputeAthleteStats(rec);
+  }
+  for (const ath of Object.values(state.athletes || {})) {
+    upsertHistoryFromAthlete(ath, 'active', state.settings.sessionTitle);
+  }
+  for (const arch of state.archives || []) {
+    const archAthletes = arch.athletes || {};
+    for (const ath of Object.values(archAthletes)) {
+      if (!state.history[ath.id]) {
+        upsertHistoryFromAthlete(ath, 'archived', arch.title || state.settings.sessionTitle);
+      }
+    }
+  }
+}
 
 function loadDatabase() {
   try {
@@ -231,6 +288,7 @@ function loadDatabase() {
           ...(parsed.settings || {}),
         },
         athletes: parsed.athletes || {},
+        history: parsed.history && typeof parsed.history === 'object' ? parsed.history : {},
         archives: Array.isArray(parsed.archives) ? parsed.archives : [],
         syncLogs: Array.isArray(parsed.syncLogs) ? parsed.syncLogs : [],
       };
@@ -248,11 +306,14 @@ function loadDatabase() {
       if (process.env.PUBLIC_URL && !state.settings.publicUrl) {
         state.settings.publicUrl = normalizePublicUrl(process.env.PUBLIC_URL);
       }
-      // Recompute all athlete stats cleanly on boot
+      // Recompute all athlete stats & ensure persistent history vault is hydrated
       for (const athlete of Object.values(state.athletes)) {
         recomputeAthleteStats(athlete);
       }
-      console.log(`[DB] Loaded ${Object.keys(state.athletes).length} active athletes, ${state.archives.length} archived sessions.`);
+      backfillHistoryFromState();
+      console.log(
+        `[DB] Loaded ${Object.keys(state.athletes).length} active athletes, ${Object.keys(state.history).length} history records, ${state.archives.length} archived sessions.`
+      );
     } else {
       saveDatabaseNow();
     }
@@ -535,51 +596,68 @@ function formatDateTimeTR(iso) {
 }
 
 // ============================================================================
-// GOOGLE DRIVE CLOUD SYNC (APPS SCRIPT WEBHOOK)
+// GOOGLE DRIVE CLOUD SYNC (APPS SCRIPT WEBHOOK — ZERO-LOSS QUEUE + AUTO-RESTORE)
 // ============================================================================
 let driveSyncDebounce = null;
 let driveSyncInFlight = false;
+let driveSyncPending = false;
+let driveSyncPendingReason = 'auto';
+let driveRetryTimer = null;
+let driveRetryCount = 0;
+let driveBootRestoreDone = false;
 
 function buildCloudSnapshot(triggerReason = 'auto') {
+  backfillHistoryFromState();
   const snapshot = buildAllLeaderboards();
-  const rows = [];
+
+  // Build quick lookup of live ranks for active athletes
+  const liveRankMap = new Map();
   for (const mode of ['competition', 'training']) {
     for (const discId of DISCIPLINE_ORDER) {
-      const disc = DISCIPLINES[discId];
-      const ranked = snapshot.boards[mode][discId];
-      for (const r of ranked) {
-        const full = state.athletes[r.id];
-        const tsRef = r.updatedAt || r.createdAt;
-        const endsSummary = (full?.ends || [])
-          .map((e) => `S${e.endNumber}:[${e.arrows.join(',')}]=(${e.endTotal}) [${formatDateTimeTR(e.recordedAt)}]`)
-          .join(' | ');
-        rows.push({
-          sessionTitle: state.settings.sessionTitle,
-          dateOnly: formatDateTR(tsRef),
-          timeOnly: formatTimeTR(tsRef),
-          date: formatDateTimeTR(tsRef),
-          createdAtFormatted: formatDateTimeTR(r.createdAt),
-          updatedAtFormatted: formatDateTimeTR(tsRef),
-          mode: mode === 'competition' ? 'Müsabaka' : 'Antrenman',
-          discipline: disc.name,
-          distance: disc.distance,
-          rank: r.rank,
-          name: r.name,
-          rankTitle: r.rankTitle || '',
-          totalScore: r.totalScore,
-          firstHalf: r.firstHalfScore,
-          secondHalf: r.secondHalfScore,
-          tensAndXs: r.tensAndXs,
-          xs: r.xs,
-          arrowsShot: r.arrowsShot,
-          endsCompleted: r.endsCompleted,
-          averagePerArrow: r.averagePerArrow,
-          bestEnd: r.bestEndScore,
-          endsSummary,
-        });
+      for (const r of snapshot.boards[mode][discId]) {
+        liveRankMap.set(r.id, r.rank);
       }
     }
   }
+
+  // Export ALL non-deleted records (active + archived history) sorted newest first
+  // so Google Sheet NEVER wipes previous sessions' shooting data!
+  const allHistory = Object.values(state.history || {}).sort(
+    (a, b) => new Date(b.updatedAt || b.createdAt || 0) - new Date(a.updatedAt || a.createdAt || 0)
+  );
+
+  const rows = allHistory.map((rec) => {
+    const disc = DISCIPLINES[rec.disciplineId] || DISCIPLINES.recurve_indoor;
+    const tsRef = rec.updatedAt || rec.createdAt;
+    const endsSummary = (rec.ends || [])
+      .map((e) => `S${e.endNumber}:[${e.arrows.join(',')}]=(${e.endTotal}) [${formatDateTimeTR(e.recordedAt)}]`)
+      .join(' | ');
+    const isActive = Boolean(state.athletes[rec.id]);
+    return {
+      sessionTitle: `${rec.sessionTitle || state.settings.sessionTitle}${isActive ? '' : ' [Arşiv]'}`,
+      dateOnly: formatDateTR(tsRef),
+      timeOnly: formatTimeTR(tsRef),
+      date: formatDateTimeTR(tsRef),
+      createdAtFormatted: formatDateTimeTR(rec.createdAt),
+      updatedAtFormatted: formatDateTimeTR(tsRef),
+      mode: rec.mode === 'competition' ? 'Müsabaka' : 'Antrenman',
+      discipline: disc.name,
+      distance: disc.distance,
+      rank: isActive ? (liveRankMap.get(rec.id) || '-') : 'Arşiv',
+      name: rec.name,
+      rankTitle: rec.rankTitle || '',
+      totalScore: rec.totalScore || 0,
+      firstHalf: rec.firstHalfScore || 0,
+      secondHalf: rec.secondHalfScore || 0,
+      tensAndXs: rec.tensAndXs || 0,
+      xs: rec.xs || 0,
+      arrowsShot: rec.arrowsShot || 0,
+      endsCompleted: rec.endsCompleted || 0,
+      averagePerArrow: rec.averagePerArrow || 0,
+      bestEnd: rec.bestEndScore || 0,
+      endsSummary,
+    };
+  });
 
   return {
     app: 'MSU_DAMYO_OKCULUK_YG_APEX',
@@ -588,15 +666,21 @@ function buildCloudSnapshot(triggerReason = 'auto') {
     syncedAt: new Date().toISOString(),
     syncedAtTR: formatDateTimeTR(new Date().toISOString()),
     sessionTitle: state.settings.sessionTitle,
-    summaryCounts: snapshot.counts,
+    summaryCounts: {
+      ...snapshot.counts,
+      totalHistoryRecords: allHistory.length,
+    },
     rows,
     backupState: {
-      version: state.version,
+      version: 2,
       settings: {
         sessionTitle: state.settings.sessionTitle,
         competitionLocked: state.settings.competitionLocked,
+        joinCode: state.settings.joinCode || '',
+        requireJoinCode: Boolean(state.settings.requireJoinCode),
       },
       athletes: state.athletes,
+      history: state.history,
       archives: state.archives,
     },
   };
@@ -608,12 +692,13 @@ function appendSyncLog(entry) {
     at: new Date().toISOString(),
     ...entry,
   });
-  if (state.syncLogs.length > 25) {
-    state.syncLogs = state.syncLogs.slice(0, 25);
+  if (state.syncLogs.length > 40) {
+    state.syncLogs = state.syncLogs.slice(0, 40);
   }
 }
 
-async function syncToGoogleDrive(triggerReason = 'manual') {
+async function syncToGoogleDrive(triggerReason = 'manual', options = {}) {
+  const { force = false } = options;
   const url = (state.settings.driveWebhookUrl || '').trim();
   if (!url) {
     return {
@@ -627,16 +712,33 @@ async function syncToGoogleDrive(triggerReason = 'manual') {
       error: 'Geçerli bir Google Apps Script Web App URL (https://script.google.com/...) girilmelidir.',
     };
   }
+
+  // Anti-clobber guard: never auto-overwrite Drive before initial boot restore finishes!
+  if (!driveBootRestoreDone && !force && triggerReason !== 'manual' && triggerReason !== 'quick_header') {
+    driveSyncPending = true;
+    driveSyncPendingReason = triggerReason;
+    return { ok: true, queued: true, message: 'Açılış geri yüklemesi bekleniyor; senkronizasyon sıraya alındı.' };
+  }
+
+  // Sequential queue: never drop shots while another Drive sync is in flight!
   if (driveSyncInFlight) {
-    return { ok: false, error: 'Önceki senkronizasyon devam ediyor, lütfen birkaç saniye bekleyin.' };
+    driveSyncPending = true;
+    driveSyncPendingReason = triggerReason;
+    return { ok: true, queued: true, message: 'Senkronizasyon kuyruğa alındı, mevcut işlem bitince otomatik gönderilecek.' };
+  }
+
+  if (driveRetryTimer) {
+    clearTimeout(driveRetryTimer);
+    driveRetryTimer = null;
   }
 
   driveSyncInFlight = true;
+  driveSyncPending = false;
   const payload = buildCloudSnapshot(triggerReason);
 
   try {
     const controller = new AbortController();
-    const timeout = setTimeout(() => controller.abort(), 18000);
+    const timeout = setTimeout(() => controller.abort(), 30000);
     const resp = await fetch(url, {
       method: 'POST',
       headers: { 'Content-Type': 'application/json' },
@@ -660,9 +762,11 @@ async function syncToGoogleDrive(triggerReason = 'manual') {
       appendSyncLog({ trigger: triggerReason, ok: false, message: errMsg });
       scheduleSave();
       broadcastAdminMeta();
+      scheduleDriveRetry(triggerReason);
       return { ok: false, error: errMsg };
     }
 
+    driveRetryCount = 0;
     state.settings.lastDriveSyncAt = new Date().toISOString();
     state.settings.lastDriveSyncStatus = 'Başarılı';
     if (parsed?.folderUrl) state.settings.driveFolderUrl = parsed.folderUrl;
@@ -671,7 +775,7 @@ async function syncToGoogleDrive(triggerReason = 'manual') {
     appendSyncLog({
       trigger: triggerReason,
       ok: true,
-      message: `${payload.rows.length} sporcu kaydı Drive'a yedeklendi`,
+      message: `${payload.rows.length} toplam kayıt (aktif + geçmiş) Drive'a yedeklendi`,
       fileUrl: parsed?.sheetUrl || parsed?.fileUrl || '',
     });
     scheduleSave();
@@ -686,18 +790,51 @@ async function syncToGoogleDrive(triggerReason = 'manual') {
       details: parsed,
     };
   } catch (err) {
-    const msg = err.name === 'AbortError' ? 'Bağlantı zaman aşımına uğradı (18sn).' : err.message;
+    const msg = err.name === 'AbortError' ? 'Bağlantı zaman aşımına uğradı (30sn).' : err.message;
     state.settings.lastDriveSyncStatus = `Hata: ${msg}`;
-    appendSyncLog({ trigger: triggerReason, ok: false, message: msg });
+    appendSyncLog({ trigger: triggerReason, ok: false, message: `${msg} (otomatik yeniden denenecek)` });
     scheduleSave();
     broadcastAdminMeta();
+    scheduleDriveRetry(triggerReason);
     return { ok: false, error: msg };
   } finally {
     driveSyncInFlight = false;
+    // Immediately flush any queued updates that arrived while this sync was in flight
+    if (driveSyncPending && state.settings.driveAutoSync && state.settings.driveWebhookUrl) {
+      const nextReason = driveSyncPendingReason || 'queued_update';
+      driveSyncPending = false;
+      setTimeout(() => {
+        syncToGoogleDrive(nextReason).catch(() => {});
+      }, 600);
+    }
   }
 }
 
-async function restoreFromGoogleDrive() {
+function scheduleDriveRetry(reason) {
+  if (!state.settings.driveAutoSync || !state.settings.driveWebhookUrl) return;
+  if (driveRetryCount >= 3) return;
+  driveRetryCount += 1;
+  const delayMs = driveRetryCount === 1 ? 5000 : driveRetryCount === 2 ? 15000 : 30000;
+  if (driveRetryTimer) clearTimeout(driveRetryTimer);
+  driveRetryTimer = setTimeout(() => {
+    driveRetryTimer = null;
+    syncToGoogleDrive(`${reason}_retry${driveRetryCount}`).catch(() => {});
+  }, delayMs);
+}
+
+function pickRicherRecord(localRec, cloudRec) {
+  if (!localRec) return cloudRec;
+  if (!cloudRec) return localRec;
+  const localEnds = Array.isArray(localRec.ends) ? localRec.ends.length : 0;
+  const cloudEnds = Array.isArray(cloudRec.ends) ? cloudRec.ends.length : 0;
+  if (localEnds !== cloudEnds) return localEnds > cloudEnds ? localRec : cloudRec;
+  const localTs = new Date(localRec.updatedAt || localRec.createdAt || 0).getTime();
+  const cloudTs = new Date(cloudRec.updatedAt || cloudRec.createdAt || 0).getTime();
+  return localTs >= cloudTs ? localRec : cloudRec;
+}
+
+async function restoreFromGoogleDrive(options = {}) {
+  const { merge = false, silent = false } = options;
   const url = (state.settings.driveWebhookUrl || '').trim();
   if (!url) {
     return { ok: false, error: 'Google Drive Web App URL tanımlı değil.' };
@@ -705,7 +842,7 @@ async function restoreFromGoogleDrive() {
   try {
     const sep = url.includes('?') ? '&' : '?';
     const controller = new AbortController();
-    const timeout = setTimeout(() => controller.abort(), 18000);
+    const timeout = setTimeout(() => controller.abort(), 30000);
     const resp = await fetch(`${url}${sep}action=restore`, {
       method: 'GET',
       redirect: 'follow',
@@ -722,19 +859,57 @@ async function restoreFromGoogleDrive() {
     if (typeof b.settings?.competitionLocked === 'boolean') {
       state.settings.competitionLocked = b.settings.competitionLocked;
     }
-    if (b.athletes && typeof b.athletes === 'object') {
-      state.athletes = b.athletes;
-      for (const ath of Object.values(state.athletes)) {
-        recomputeAthleteStats(ath);
+    if (typeof b.settings?.joinCode === 'string' && !state.settings.joinCode) {
+      state.settings.joinCode = normalizeJoinCode(b.settings.joinCode);
+    }
+    if (typeof b.settings?.requireJoinCode === 'boolean' && state.settings.joinCode) {
+      state.settings.requireJoinCode = b.settings.requireJoinCode;
+    }
+
+    const cloudAthletes = b.athletes && typeof b.athletes === 'object' ? b.athletes : {};
+    if (merge) {
+      for (const [id, cAth] of Object.entries(cloudAthletes)) {
+        state.athletes[id] = pickRicherRecord(state.athletes[id], cAth);
+      }
+    } else {
+      state.athletes = cloudAthletes;
+    }
+    for (const ath of Object.values(state.athletes)) {
+      recomputeAthleteStats(ath);
+    }
+
+    const cloudHistory = b.history && typeof b.history === 'object' ? b.history : {};
+    if (!state.history || typeof state.history !== 'object') state.history = {};
+    if (merge) {
+      for (const [id, cRec] of Object.entries(cloudHistory)) {
+        state.history[id] = pickRicherRecord(state.history[id], cRec);
+      }
+    } else {
+      state.history = { ...cloudHistory };
+    }
+
+    if (Array.isArray(b.archives)) {
+      if (merge) {
+        const byId = new Map((state.archives || []).map((a) => [a.id, a]));
+        for (const a of b.archives) {
+          if (a && a.id && !byId.has(a.id)) byId.set(a.id, a);
+        }
+        state.archives = Array.from(byId.values())
+          .sort((x, y) => new Date(y.archivedAt || 0) - new Date(x.archivedAt || 0))
+          .slice(0, 120);
+      } else {
+        state.archives = b.archives;
       }
     }
-    if (Array.isArray(b.archives)) {
-      state.archives = b.archives;
-    }
+
+    backfillHistoryFromState();
+    state.settings.lastDriveSyncAt = data.syncedAt || new Date().toISOString();
+    state.settings.lastDriveSyncStatus = 'Başarılı';
+
     appendSyncLog({
-      trigger: 'restore',
+      trigger: silent ? 'boot_auto_restore' : 'restore',
       ok: true,
-      message: `Drive yedeğinden ${Object.keys(state.athletes).length} sporcu geri yüklendi`,
+      message: `Drive yedeğinden ${Object.keys(state.athletes).length} aktif sporcu ve ${Object.keys(state.history).length} kalıcı geçmiş kaydı yüklendi`,
     });
     saveDatabaseNow();
     broadcastLeaderboards();
@@ -742,10 +917,36 @@ async function restoreFromGoogleDrive() {
     return {
       ok: true,
       restoredAthletes: Object.keys(state.athletes).length,
+      restoredHistory: Object.keys(state.history).length,
       restoredArchives: state.archives.length,
     };
   } catch (err) {
     return { ok: false, error: err.message };
+  }
+}
+
+async function bootAutoRestoreFromDrive() {
+  if (!state.settings.driveWebhookUrl) {
+    driveBootRestoreDone = true;
+    return;
+  }
+  console.log('[DRIVE] Sunucu başlangıcında Google Drive bulut yedeği otomatik kontrol ediliyor...');
+  for (let attempt = 1; attempt <= 2; attempt++) {
+    const res = await restoreFromGoogleDrive({ merge: true, silent: true });
+    if (res.ok) {
+      console.log(
+        `[DRIVE] Otomatik geri yükleme başarılı: ${res.restoredAthletes} aktif, ${res.restoredHistory} geçmiş kayıt.`
+      );
+      break;
+    }
+    console.log(`[DRIVE] Açılış geri yükleme deneme ${attempt}/2: ${res.error}`);
+    if (attempt < 2) await new Promise((r) => setTimeout(r, 2500));
+  }
+  driveBootRestoreDone = true;
+  if (driveSyncPending) {
+    const reason = driveSyncPendingReason || 'post_boot_flush';
+    driveSyncPending = false;
+    syncToGoogleDrive(reason).catch(() => {});
   }
 }
 
@@ -755,7 +956,7 @@ function scheduleDriveAutoSync(reason = 'score_update') {
   driveSyncDebounce = setTimeout(() => {
     driveSyncDebounce = null;
     syncToGoogleDrive(reason).catch(() => {});
-  }, 4000);
+  }, 1500);
 }
 
 // ============================================================================
@@ -928,7 +1129,11 @@ function getAdminMetaPayload() {
       driveSheetUrl: state.settings.driveSheetUrl,
       lastDriveSyncAt: state.settings.lastDriveSyncAt,
       lastDriveSyncStatus: state.settings.lastDriveSyncStatus,
+      driveSyncInFlight,
+      driveSyncPending,
+      driveBootRestoreDone,
     },
+    historyCount: Object.keys(state.history || {}).length,
     archives: state.archives.map((a) => ({
       id: a.id,
       title: a.title,
@@ -955,7 +1160,10 @@ app.get('/api/health', (req, res) => {
     service: 'msu-damyo-okculuk',
     brand: 'Y·G APEX — Dr. Yasin Gökşin',
     athletes: Object.keys(state.athletes).length,
+    historyRecords: Object.keys(state.history || {}).length,
     requireJoinCode: isJoinCodeRequired(),
+    driveConnected: Boolean(state.settings.driveWebhookUrl),
+    driveBootRestoreDone,
     publicUrl: runtimePublicUrl || state.settings.publicUrl || '',
     lanUrls: getLocalLanIPs().map((ip) => `http://${ip}:${PORT}`),
     uptime: Math.floor(process.uptime()),
@@ -1160,13 +1368,24 @@ app.put('/api/admin/settings', requireAdmin, (req, res) => {
 
 app.delete('/api/admin/athletes/:id', requireAdmin, (req, res) => {
   const id = req.params.id;
-  if (!state.athletes[id]) {
+  const ath = state.athletes[id];
+  if (!ath) {
     return res.status(404).json({ ok: false, error: 'Sporcu bulunamadı.' });
+  }
+  const deleteHistory = req.query.deleteHistory === 'true' || req.query.permanent === 'true';
+  if (deleteHistory) {
+    delete state.history[id];
+  } else if (ath.arrowsShot > 0) {
+    // Preserve scored sessions in permanent Admin history vault unless explicitly deleted there
+    upsertHistoryFromAthlete(ath, 'archived', state.settings.sessionTitle);
+  } else {
+    delete state.history[id];
   }
   delete state.athletes[id];
   saveDatabaseNow();
   io.emit('athlete:removed', { athleteId: id });
   broadcastLeaderboards();
+  broadcastAdminMeta();
   scheduleDriveAutoSync('athlete_removed');
   res.json({ ok: true });
 });
@@ -1180,6 +1399,7 @@ app.post('/api/admin/archive-and-reset', requireAdmin, async (req, res) => {
   );
 
   if (matchingEntries.length > 0) {
+    const archiveTitle = `${state.settings.sessionTitle}${modeFilter !== 'all' ? ` (${modeFilter === 'competition' ? 'Müsabaka' : 'Antrenman'})` : ''}`;
     const archivedAthletes = Object.fromEntries(matchingEntries);
     const summary = {};
     for (const discId of DISCIPLINE_ORDER) {
@@ -1187,17 +1407,23 @@ app.post('/api/admin/archive-and-reset', requireAdmin, async (req, res) => {
     }
     state.archives.unshift({
       id: crypto.randomUUID(),
-      title: `${state.settings.sessionTitle}${modeFilter !== 'all' ? ` (${modeFilter === 'competition' ? 'Müsabaka' : 'Antrenman'})` : ''}`,
+      title: archiveTitle,
       archivedAt: new Date().toISOString(),
       modeFilter,
       athletes: archivedAthletes,
       summary,
     });
-    if (state.archives.length > 40) {
-      state.archives = state.archives.slice(0, 40);
+    if (state.archives.length > 120) {
+      state.archives = state.archives.slice(0, 120);
     }
 
-    for (const [id] of matchingEntries) {
+    for (const [id, ath] of matchingEntries) {
+      // Always retain scored records in permanent 30+ day Admin History Vault
+      if (ath.arrowsShot > 0) {
+        upsertHistoryFromAthlete(ath, 'archived', archiveTitle);
+      } else {
+        delete state.history[id];
+      }
       delete state.athletes[id];
       io.emit('athlete:removed', { athleteId: id });
     }
@@ -1229,13 +1455,595 @@ app.get('/api/admin/archives/:id', requireAdmin, (req, res) => {
   res.json({ ok: true, archive });
 });
 
+// ============================================================================
+// ADMIN-ONLY 30+ DAY PERSISTENT HISTORY VAULT & PER-ATHLETE ANALYTICS
+// (Strictly protected by requireAdmin — never accessible to athletes)
+// ============================================================================
+function filterHistoryRecords({ days = '30', mode = 'all', discipline = 'all', q = '' } = {}) {
+  backfillHistoryFromState();
+  const nowMs = Date.now();
+  const daysNum = String(days).toLowerCase() === 'all' ? 0 : Math.max(0, Number(days) || 30);
+  const cutoffMs = daysNum > 0 ? nowMs - daysNum * 24 * 60 * 60 * 1000 : 0;
+  const query = String(q || '').trim().toLocaleLowerCase('tr-TR');
+
+  const records = Object.values(state.history || {})
+    .filter((rec) => {
+      const ts = new Date(rec.updatedAt || rec.createdAt || 0).getTime();
+      if (cutoffMs > 0 && ts < cutoffMs) return false;
+      if (mode !== 'all' && rec.mode !== mode) return false;
+      if (discipline !== 'all' && rec.disciplineId !== discipline) return false;
+      if (query) {
+        const hay = `${rec.name || ''} ${rec.rankTitle || ''} ${rec.sessionTitle || ''}`.toLocaleLowerCase('tr-TR');
+        if (!hay.includes(query)) return false;
+      }
+      return true;
+    })
+    .sort((a, b) => new Date(b.updatedAt || b.createdAt || 0) - new Date(a.updatedAt || a.createdAt || 0));
+
+  return records;
+}
+
+function buildIndividualAthleteReport(records) {
+  // Sort chronologically (oldest -> newest) for progression timeline
+  const sorted = [...records].sort(
+    (a, b) => new Date(a.createdAt || a.updatedAt || 0) - new Date(b.createdAt || b.updatedAt || 0)
+  );
+  const latest = sorted[sorted.length - 1];
+
+  let totalScore = 0;
+  let totalArrows = 0;
+  let totalEnds = 0;
+  let tensAndXs = 0;
+  let xs = 0;
+  let nines = 0;
+  let misses = 0;
+  let bestEndScore = 0;
+  let bestSessionScore = 0;
+  let bestSessionAvg = 0;
+  let competitionSessions = 0;
+  let trainingSessions = 0;
+
+  let firstHalfPoints = 0;
+  let firstHalfArrows = 0;
+  let secondHalfPoints = 0;
+  let secondHalfArrows = 0;
+
+  const endAvgsPerArrow = [];
+  const distBuckets = { X: 0, '10': 0, '9': 0, '8-7': 0, '6-5': 0, '4-1': 0, M: 0 };
+  const disciplineMap = new Map();
+
+  const timeline = [];
+  const recentEndsCurve = [];
+
+  for (const rec of sorted) {
+    const disc = DISCIPLINES[rec.disciplineId] || DISCIPLINES.recurve_indoor;
+    if (rec.mode === 'competition') competitionSessions += 1;
+    else trainingSessions += 1;
+
+    totalScore += rec.totalScore || 0;
+    totalArrows += rec.arrowsShot || 0;
+    totalEnds += rec.endsCompleted || 0;
+    tensAndXs += rec.tensAndXs || 0;
+    xs += rec.xs || 0;
+    nines += rec.nines || 0;
+    misses += rec.misses || 0;
+    if ((rec.bestEndScore || 0) > bestEndScore) bestEndScore = rec.bestEndScore || 0;
+    if ((rec.totalScore || 0) > bestSessionScore) bestSessionScore = rec.totalScore || 0;
+    if ((rec.averagePerArrow || 0) > bestSessionAvg) bestSessionAvg = rec.averagePerArrow || 0;
+
+    if (!disciplineMap.has(rec.disciplineId)) {
+      disciplineMap.set(rec.disciplineId, {
+        disciplineId: rec.disciplineId,
+        name: disc.name,
+        shortName: disc.shortName,
+        distance: disc.distance,
+        sessions: 0,
+        arrows: 0,
+        totalScore: 0,
+        tensAndXs: 0,
+        xs: 0,
+        bestScore: 0,
+      });
+    }
+    const dStat = disciplineMap.get(rec.disciplineId);
+    dStat.sessions += 1;
+    dStat.arrows += rec.arrowsShot || 0;
+    dStat.totalScore += rec.totalScore || 0;
+    dStat.tensAndXs += rec.tensAndXs || 0;
+    dStat.xs += rec.xs || 0;
+    if ((rec.totalScore || 0) > dStat.bestScore) dStat.bestScore = rec.totalScore || 0;
+
+    const ends = Array.isArray(rec.ends) ? rec.ends : [];
+    const halfSplit = ends.length >= 2 ? Math.floor(ends.length / 2) : 0;
+
+    ends.forEach((e, idx) => {
+      const arrows = Array.isArray(e.arrows) ? e.arrows : [];
+      if (arrows.length > 0) {
+        const endAvg = (e.endTotal || 0) / arrows.length;
+        endAvgsPerArrow.push(endAvg);
+        if (halfSplit > 0) {
+          if (idx < halfSplit) {
+            firstHalfPoints += e.endTotal || 0;
+            firstHalfArrows += arrows.length;
+          } else {
+            secondHalfPoints += e.endTotal || 0;
+            secondHalfArrows += arrows.length;
+          }
+        }
+      }
+      for (const a of arrows) {
+        if (a === 'X') distBuckets.X += 1;
+        else if (a === '10') distBuckets['10'] += 1;
+        else if (a === '9') distBuckets['9'] += 1;
+        else if (a === '8' || a === '7') distBuckets['8-7'] += 1;
+        else if (a === '6' || a === '5') distBuckets['6-5'] += 1;
+        else if (a === 'M') distBuckets.M += 1;
+        else distBuckets['4-1'] += 1;
+      }
+    });
+
+    const tsRef = rec.updatedAt || rec.createdAt;
+    timeline.push({
+      id: rec.id,
+      sessionTitle: rec.sessionTitle || '',
+      dateOnly: formatDateTR(tsRef),
+      timeOnly: formatTimeTR(tsRef),
+      dateTimeTR: formatDateTimeTR(tsRef),
+      createdAtTR: formatDateTimeTR(rec.createdAt),
+      mode: rec.mode,
+      disciplineId: rec.disciplineId,
+      disciplineShort: disc.shortName,
+      disciplineName: disc.name,
+      status: state.athletes[rec.id] ? 'active' : 'archived',
+      totalScore: rec.totalScore || 0,
+      arrowsShot: rec.arrowsShot || 0,
+      endsCompleted: rec.endsCompleted || 0,
+      averagePerArrow: rec.averagePerArrow || 0,
+      tensAndXs: rec.tensAndXs || 0,
+      xs: rec.xs || 0,
+      bestEndScore: rec.bestEndScore || 0,
+      firstHalfScore: rec.firstHalfScore || 0,
+      secondHalfScore: rec.secondHalfScore || 0,
+      ends,
+    });
+  }
+
+  // Latest session end-by-end rhythm curve (or last 20 ends across sessions)
+  const latestWithEnds = [...sorted].reverse().find((r) => Array.isArray(r.ends) && r.ends.length > 0);
+  if (latestWithEnds) {
+    for (const e of latestWithEnds.ends) {
+      const len = Math.max(1, (e.arrows || []).length);
+      recentEndsCurve.push({
+        endNumber: e.endNumber,
+        endTotal: e.endTotal,
+        avgPerArrow: Number((e.endTotal / len).toFixed(2)),
+        recordedAtTR: formatDateTimeTR(e.recordedAt),
+        arrows: e.arrows,
+      });
+    }
+  }
+
+  const averagePerArrow = totalArrows > 0 ? Number((totalScore / totalArrows).toFixed(2)) : 0;
+  const goldCount = tensAndXs + nines;
+  const goldRate = totalArrows > 0 ? Number(((goldCount / totalArrows) * 100).toFixed(1)) : 0;
+  const tenRate = totalArrows > 0 ? Number(((tensAndXs / totalArrows) * 100).toFixed(1)) : 0;
+  const xRate = totalArrows > 0 ? Number(((xs / totalArrows) * 100).toFixed(1)) : 0;
+  const missRate = totalArrows > 0 ? Number(((misses / totalArrows) * 100).toFixed(1)) : 0;
+
+  // Consistency score from per-end arrow-average standard deviation
+  let endStdDev = 0;
+  let consistencyScore = 0;
+  if (endAvgsPerArrow.length >= 2) {
+    const mean = endAvgsPerArrow.reduce((a, b) => a + b, 0) / endAvgsPerArrow.length;
+    const variance =
+      endAvgsPerArrow.reduce((acc, v) => acc + Math.pow(v - mean, 2), 0) / endAvgsPerArrow.length;
+    endStdDev = Number(Math.sqrt(variance).toFixed(2));
+    consistencyScore = Math.max(0, Math.min(100, Math.round(100 - endStdDev * 28)));
+  } else if (endAvgsPerArrow.length === 1) {
+    consistencyScore = 100;
+  }
+
+  // First half vs second half fatigue delta
+  const firstHalfAvg = firstHalfArrows > 0 ? Number((firstHalfPoints / firstHalfArrows).toFixed(2)) : 0;
+  const secondHalfAvg = secondHalfArrows > 0 ? Number((secondHalfPoints / secondHalfArrows).toFixed(2)) : 0;
+  const fatigueDelta = firstHalfArrows > 0 && secondHalfArrows > 0 ? Number((secondHalfAvg - firstHalfAvg).toFixed(2)) : 0;
+
+  // Progression trend (first scored session vs latest scored session)
+  const scoredTimeline = timeline.filter((t) => t.arrowsShot > 0);
+  const trendDelta =
+    scoredTimeline.length >= 2
+      ? Number((scoredTimeline[scoredTimeline.length - 1].averagePerArrow - scoredTimeline[0].averagePerArrow).toFixed(2))
+      : 0;
+
+  const disciplineBreakdown = Array.from(disciplineMap.values()).map((d) => ({
+    ...d,
+    averagePerArrow: d.arrows > 0 ? Number((d.totalScore / d.arrows).toFixed(2)) : 0,
+  }));
+
+  const hitDistribution = [
+    { label: 'X', count: distBuckets.X, color: '#fde047' },
+    { label: '10', count: distBuckets['10'], color: '#facc15' },
+    { label: '9', count: distBuckets['9'], color: '#eab308' },
+    { label: '8 - 7', count: distBuckets['8-7'], color: '#dc2626' },
+    { label: '6 - 5', count: distBuckets['6-5'], color: '#2563eb' },
+    { label: '4 - 1', count: distBuckets['4-1'], color: '#64748b' },
+    { label: 'M (0)', count: distBuckets.M, color: '#475569' },
+  ].map((b) => ({
+    ...b,
+    pct: totalArrows > 0 ? Number(((b.count / totalArrows) * 100).toFixed(1)) : 0,
+  }));
+
+  // Sports-Science Coaching Insights (Y·G APEX™)
+  const insights = [];
+  if (totalArrows === 0) {
+    insights.push('Bu sporcu için henüz puanlı seri kaydedilmemiş.');
+  } else {
+    if (goldRate >= 75) {
+      insights.push(`Altın halka hakimiyeti çok yüksek (%${goldRate} oranında 9-10-X). Müsabaka düzeyi isabet istikrarı mevcut.`);
+    } else if (goldRate >= 50) {
+      insights.push(`Altın halka oranı %${goldRate} seviyesinde; 8-7 halkasındaki okların merkeze toplanmasıyla hızlı skor artışı sağlanabilir.`);
+    } else {
+      insights.push(`Altın halka oranı %${goldRate}. Temel bırakış (release) ve nişan istikrarı antrenmanlarına odaklanılması önerilir.`);
+    }
+
+    if (endAvgsPerArrow.length >= 3) {
+      if (consistencyScore >= 82) {
+        insights.push(`Seri istikrarı mükemmel (%${consistencyScore}, σ=${endStdDev}). Atış ritmi çok dengeli.`);
+      } else if (consistencyScore >= 60) {
+        insights.push(`Seri istikrarı orta-iyi düzeyde (%${consistencyScore}, σ=${endStdDev}). Seriler arası dalgalanma azaltılabilir.`);
+      } else {
+        insights.push(`Seriler arası puan dalgalanması yüksek (%${consistencyScore} istikrar, σ=${endStdDev}). Zihinsel rutin ve nefes kontrolü önerilir.`);
+      }
+    }
+
+    if (firstHalfArrows > 0 && secondHalfArrows > 0) {
+      if (fatigueDelta <= -0.35) {
+        insights.push(`İkinci yarıda yorgunluk eğilimi tespit edildi (1. Yarı: ${firstHalfAvg} → 2. Yarı: ${secondHalfAvg} ok ort., ${fatigueDelta}). Dayanıklılık antrenmanı önerilir.`);
+      } else if (fatigueDelta >= 0.25) {
+        insights.push(`İkinci yarıda ısınarak güçlenen profil (1. Yarı: ${firstHalfAvg} → 2. Yarı: ${secondHalfAvg} ok ort., +${fatigueDelta}). Müsabaka öncesi ısınma süresi artırılabilir.`);
+      } else {
+        insights.push(`1. ve 2. yarı dengesi çok sağlıklı (${firstHalfAvg} → ${secondHalfAvg} ok ort.). Fiziksel dayanıklılık dengeli.`);
+      }
+    }
+
+    if (scoredTimeline.length >= 2) {
+      if (trendDelta >= 0.2) {
+        insights.push(`Oturumlar arası belirgin gelişim trendi (+${trendDelta} ok ort. yükseliş).`);
+      } else if (trendDelta <= -0.2) {
+        insights.push(`Son oturumlarda ok ortalamasında düşüş eğilimi (${trendDelta}). Ekipman ayarı ve dinlenme kontrolü önerilir.`);
+      }
+    }
+
+    if (missRate >= 5) {
+      insights.push(`Iska (M) oranı %${missRate} (${misses} ok). Hedef mesafesi ve nişangâh sıfırlaması gözden geçirilmeli.`);
+    }
+  }
+
+  return {
+    nameKey: latest.nameKey || normalizeNameKey(latest.name),
+    name: latest.name,
+    rankTitle: latest.rankTitle || '',
+    sessionCount: sorted.length,
+    competitionSessions,
+    trainingSessions,
+    totalScore,
+    totalArrows,
+    totalEnds,
+    averagePerArrow,
+    bestEndScore,
+    bestSessionScore,
+    bestSessionAvg,
+    tensAndXs,
+    xs,
+    nines,
+    misses,
+    goldRate,
+    tenRate,
+    xRate,
+    missRate,
+    endStdDev,
+    consistencyScore,
+    firstHalfAvg,
+    secondHalfAvg,
+    fatigueDelta,
+    trendDelta,
+    firstShotAt: sorted[0].createdAt,
+    firstShotAtTR: formatDateTimeTR(sorted[0].createdAt),
+    lastShotAt: latest.updatedAt || latest.createdAt,
+    lastShotAtTR: formatDateTimeTR(latest.updatedAt || latest.createdAt),
+    disciplineBreakdown,
+    hitDistribution,
+    timeline,
+    recentEndsCurve,
+    insights,
+  };
+}
+
+app.get('/api/admin/history', requireAdmin, (req, res) => {
+  const { days = '30', mode = 'all', discipline = 'all', q = '' } = req.query;
+  const records = filterHistoryRecords({ days, mode, discipline, q });
+  const uniqueAthletes = new Set(records.map((r) => r.nameKey || normalizeNameKey(r.name)));
+  const totalArrows = records.reduce((acc, r) => acc + (r.arrowsShot || 0), 0);
+
+  const items = records.map((rec) => {
+    const disc = DISCIPLINES[rec.disciplineId] || DISCIPLINES.recurve_indoor;
+    const tsRef = rec.updatedAt || rec.createdAt;
+    return {
+      id: rec.id,
+      name: rec.name,
+      nameKey: rec.nameKey || normalizeNameKey(rec.name),
+      rankTitle: rec.rankTitle || '',
+      mode: rec.mode,
+      disciplineId: rec.disciplineId,
+      disciplineShort: disc.shortName,
+      disciplineName: disc.name,
+      distance: disc.distance,
+      sessionTitle: rec.sessionTitle || '',
+      status: state.athletes[rec.id] ? 'active' : 'archived',
+      totalScore: rec.totalScore || 0,
+      firstHalfScore: rec.firstHalfScore || 0,
+      secondHalfScore: rec.secondHalfScore || 0,
+      tensAndXs: rec.tensAndXs || 0,
+      xs: rec.xs || 0,
+      arrowsShot: rec.arrowsShot || 0,
+      endsCompleted: rec.endsCompleted || 0,
+      averagePerArrow: rec.averagePerArrow || 0,
+      bestEndScore: rec.bestEndScore || 0,
+      createdAt: rec.createdAt,
+      updatedAt: tsRef,
+      dateOnly: formatDateTR(tsRef),
+      timeOnly: formatTimeTR(tsRef),
+      dateTimeTR: formatDateTimeTR(tsRef),
+      createdAtTR: formatDateTimeTR(rec.createdAt),
+      ends: rec.ends || [],
+    };
+  });
+
+  res.json({
+    ok: true,
+    filter: { days, mode, discipline, q },
+    summary: {
+      totalRecords: items.length,
+      totalVaultRecords: Object.keys(state.history || {}).length,
+      uniqueAthletes: uniqueAthletes.size,
+      totalArrows,
+    },
+    records: items,
+  });
+});
+
+app.delete('/api/admin/history/:id', requireAdmin, (req, res) => {
+  const id = req.params.id;
+  const existed = Boolean(state.history?.[id] || state.athletes?.[id]);
+  if (!existed) {
+    return res.status(404).json({ ok: false, error: 'Geçmiş kaydı bulunamadı.' });
+  }
+  if (state.history && state.history[id]) delete state.history[id];
+  if (state.athletes && state.athletes[id]) {
+    delete state.athletes[id];
+    io.emit('athlete:removed', { athleteId: id });
+  }
+  // Also purge from archive snapshots if Admin explicitly deletes it permanently
+  for (const arch of state.archives || []) {
+    if (arch.athletes && arch.athletes[id]) {
+      delete arch.athletes[id];
+    }
+  }
+  saveDatabaseNow();
+  broadcastLeaderboards();
+  broadcastAdminMeta();
+  scheduleDriveAutoSync('history_deleted');
+  res.json({ ok: true, remainingHistory: Object.keys(state.history || {}).length });
+});
+
+app.get('/api/admin/analytics/athletes', requireAdmin, (req, res) => {
+  const { days = '30', mode = 'all', discipline = 'all', q = '' } = req.query;
+  const records = filterHistoryRecords({ days, mode, discipline, q });
+
+  const grouped = new Map();
+  for (const rec of records) {
+    const key = rec.nameKey || normalizeNameKey(rec.name);
+    if (!grouped.has(key)) grouped.set(key, []);
+    grouped.get(key).push(rec);
+  }
+
+  const athletes = [];
+  for (const [, recs] of grouped.entries()) {
+    const rep = buildIndividualAthleteReport(recs);
+    athletes.push({
+      nameKey: rep.nameKey,
+      name: rep.name,
+      rankTitle: rep.rankTitle,
+      sessionCount: rep.sessionCount,
+      competitionSessions: rep.competitionSessions,
+      trainingSessions: rep.trainingSessions,
+      totalArrows: rep.totalArrows,
+      totalEnds: rep.totalEnds,
+      totalScore: rep.totalScore,
+      averagePerArrow: rep.averagePerArrow,
+      bestSessionScore: rep.bestSessionScore,
+      bestSessionAvg: rep.bestSessionAvg,
+      bestEndScore: rep.bestEndScore,
+      tensAndXs: rep.tensAndXs,
+      xs: rep.xs,
+      goldRate: rep.goldRate,
+      tenRate: rep.tenRate,
+      consistencyScore: rep.consistencyScore,
+      endStdDev: rep.endStdDev,
+      fatigueDelta: rep.fatigueDelta,
+      trendDelta: rep.trendDelta,
+      disciplinesUsed: rep.disciplineBreakdown.map((d) => d.shortName),
+      lastShotAt: rep.lastShotAt,
+      lastShotAtTR: rep.lastShotAtTR,
+    });
+  }
+
+  athletes.sort((a, b) => b.averagePerArrow - a.averagePerArrow || b.totalArrows - a.totalArrows);
+
+  res.json({
+    ok: true,
+    filter: { days, mode, discipline, q },
+    count: athletes.length,
+    athletes,
+  });
+});
+
+app.get('/api/admin/analytics/athlete/:nameKey', requireAdmin, (req, res) => {
+  const { days = 'all', mode = 'all', discipline = 'all' } = req.query;
+  const targetKey = normalizeNameKey(decodeURIComponent(req.params.nameKey || ''));
+  const allFiltered = filterHistoryRecords({ days, mode, discipline });
+  const athleteRecs = allFiltered.filter((r) => (r.nameKey || normalizeNameKey(r.name)) === targetKey);
+
+  if (athleteRecs.length === 0) {
+    return res.status(404).json({ ok: false, error: 'Seçilen sporcu için kayıt bulunamadı.' });
+  }
+
+  const report = buildIndividualAthleteReport(athleteRecs);
+  res.json({ ok: true, report });
+});
+
+app.get('/api/admin/export/history-csv', requireAdmin, (req, res) => {
+  const { days = '30', mode = 'all', discipline = 'all', q = '' } = req.query;
+  const records = filterHistoryRecords({ days, mode, discipline, q });
+
+  const headers = [
+    'Durum',
+    'Oturum',
+    'Tarih',
+    'Saat',
+    'Kayıt Tarihi/Saati',
+    'Son Atış Tarihi/Saati',
+    'Mod',
+    'Kategori',
+    'Mesafe',
+    'Ad Soyad',
+    'Rütbe/Sınıf',
+    'Toplam Puan',
+    '1. Yarı',
+    '2. Yarı',
+    '10+X',
+    'X',
+    'Atılan Ok',
+    'Tamamlanan Seri',
+    'Ok Ortalaması',
+    'En İyi Seri',
+    'Seri Detayları (Tarih/Saatli)',
+  ];
+
+  const escapeCsv = (val) => {
+    const str = String(val ?? '');
+    return /[",;\n\r]/.test(str) ? `"${str.replace(/"/g, '""')}"` : str;
+  };
+
+  const lines = [headers.map(escapeCsv).join(';')];
+  for (const r of records) {
+    const disc = DISCIPLINES[r.disciplineId] || DISCIPLINES.recurve_indoor;
+    const tsRef = r.updatedAt || r.createdAt;
+    const endsStr = (r.ends || [])
+      .map((e) => `S${e.endNumber}(${e.arrows.join('-')}):${e.endTotal} @${formatDateTimeTR(e.recordedAt)}`)
+      .join(' | ');
+    lines.push(
+      [
+        state.athletes[r.id] ? 'Aktif' : 'Arşiv',
+        r.sessionTitle || '',
+        formatDateTR(tsRef),
+        formatTimeTR(tsRef),
+        formatDateTimeTR(r.createdAt),
+        formatDateTimeTR(tsRef),
+        r.mode === 'competition' ? 'Müsabaka' : 'Antrenman',
+        disc.name,
+        disc.distance,
+        r.name,
+        r.rankTitle || '',
+        r.totalScore || 0,
+        r.firstHalfScore || 0,
+        r.secondHalfScore || 0,
+        r.tensAndXs || 0,
+        r.xs || 0,
+        r.arrowsShot || 0,
+        r.endsCompleted || 0,
+        r.averagePerArrow || 0,
+        r.bestEndScore || 0,
+        endsStr,
+      ]
+        .map(escapeCsv)
+        .join(';')
+    );
+  }
+
+  const stamp = formatDateTimeTR().replace(/\./g, '-').replace(/\s+/g, '_').replace(/:/g, '-');
+  res.setHeader('Content-Type', 'text/csv; charset=utf-8');
+  res.setHeader('Content-Disposition', `attachment; filename="MSU_DAMYO_Gecmis_${days}Gun_${stamp}.csv"`);
+  res.send('\uFEFF' + lines.join('\r\n'));
+});
+
+app.get('/api/admin/export/athlete-csv/:nameKey', requireAdmin, (req, res) => {
+  const { days = 'all' } = req.query;
+  const targetKey = normalizeNameKey(decodeURIComponent(req.params.nameKey || ''));
+  const allFiltered = filterHistoryRecords({ days });
+  const athleteRecs = allFiltered.filter((r) => (r.nameKey || normalizeNameKey(r.name)) === targetKey);
+  if (athleteRecs.length === 0) {
+    return res.status(404).json({ ok: false, error: 'Sporcu kaydı bulunamadı.' });
+  }
+  const rep = buildIndividualAthleteReport(athleteRecs);
+
+  const escapeCsv = (val) => {
+    const str = String(val ?? '');
+    return /[",;\n\r]/.test(str) ? `"${str.replace(/"/g, '""')}"` : str;
+  };
+
+  const lines = [
+    ['MSÜ DAMYO OKÇULUK — BİREYSEL SPORCU PERFORMANS RAPORU (Y·G APEX™)'].map(escapeCsv).join(';'),
+    ['Sporcu', rep.name, 'Rütbe/Sınıf', rep.rankTitle || '-', 'Rapor Tarihi', formatDateTimeTR()].map(escapeCsv).join(';'),
+    ['Oturum Sayısı', rep.sessionCount, 'Toplam Ok', rep.totalArrows, 'Genel Ok Ort.', rep.averagePerArrow, 'İstikrar (%)', rep.consistencyScore, 'Altın Oranı (%)', rep.goldRate].map(escapeCsv).join(';'),
+    ['1. Yarı Ort.', rep.firstHalfAvg, '2. Yarı Ort.', rep.secondHalfAvg, 'Yorgunluk Farkı', rep.fatigueDelta, 'Gelişim Trendi', rep.trendDelta].map(escapeCsv).join(';'),
+    '',
+    ['Tarih', 'Saat', 'Oturum', 'Mod', 'Kategori', 'Seri #', 'Oklar (WA)', 'Seri Puanı', 'Kümülatif', 'Seri Kayıt Zamanı'].map(escapeCsv).join(';'),
+  ];
+
+  for (const s of rep.timeline) {
+    if (s.ends.length === 0) {
+      lines.push(
+        [s.dateOnly, s.timeOnly, s.sessionTitle, s.mode === 'competition' ? 'Müsabaka' : 'Antrenman', s.disciplineName, '-', '-', 0, 0, s.createdAtTR]
+          .map(escapeCsv)
+          .join(';')
+      );
+    } else {
+      for (const e of s.ends) {
+        lines.push(
+          [
+            formatDateTR(e.recordedAt),
+            formatTimeTR(e.recordedAt),
+            s.sessionTitle,
+            s.mode === 'competition' ? 'Müsabaka' : 'Antrenman',
+            s.disciplineName,
+            `S${e.endNumber}`,
+            e.arrows.join('-'),
+            e.endTotal,
+            e.runningTotal,
+            formatDateTimeTR(e.recordedAt),
+          ]
+            .map(escapeCsv)
+            .join(';')
+        );
+      }
+    }
+  }
+
+  const safeName = rep.name.replace(/[^a-zA-Z0-9_-]+/g, '_').slice(0, 32) || 'Sporcu';
+  const stamp = formatDateTR().replace(/\./g, '-');
+  res.setHeader('Content-Type', 'text/csv; charset=utf-8');
+  res.setHeader('Content-Disposition', `attachment; filename="Analiz_${safeName}_${stamp}.csv"`);
+  res.send('\uFEFF' + lines.join('\r\n'));
+});
+
 app.post('/api/admin/drive/sync', requireAdmin, async (req, res) => {
-  const result = await syncToGoogleDrive(req.body?.reason || 'manual');
+  const result = await syncToGoogleDrive(req.body?.reason || 'manual', { force: true });
   res.status(result.ok ? 200 : 400).json(result);
 });
 
 app.post('/api/admin/drive/restore', requireAdmin, async (req, res) => {
-  const result = await restoreFromGoogleDrive();
+  const result = await restoreFromGoogleDrive({ merge: req.body?.merge === true });
   res.status(result.ok ? 200 : 400).json(result);
 });
 
@@ -1345,16 +2153,25 @@ app.post('/api/admin/import/json', requireAdmin, (req, res) => {
   for (const ath of Object.values(state.athletes)) {
     recomputeAthleteStats(ath);
   }
+  if (backup.history && typeof backup.history === 'object') {
+    state.history = { ...state.history, ...backup.history };
+  }
   if (Array.isArray(backup.archives)) {
     state.archives = backup.archives;
   }
   if (backup.settings?.sessionTitle) {
     state.settings.sessionTitle = backup.settings.sessionTitle;
   }
+  backfillHistoryFromState();
   saveDatabaseNow();
   broadcastLeaderboards();
   broadcastAdminMeta();
-  res.json({ ok: true, count: Object.keys(state.athletes).length });
+  scheduleDriveAutoSync('json_import');
+  res.json({
+    ok: true,
+    count: Object.keys(state.athletes).length,
+    historyCount: Object.keys(state.history || {}).length,
+  });
 });
 
 // Serve Admin Page
@@ -1493,8 +2310,10 @@ io.on('connection', (socket) => {
       if (!onlineAthletes.has(athlete.id)) onlineAthletes.set(athlete.id, new Set());
       onlineAthletes.get(athlete.id).add(socket.id);
 
-      scheduleSave();
+      upsertHistoryFromAthlete(athlete, 'active', state.settings.sessionTitle);
+      saveDatabaseNow();
       broadcastLeaderboards();
+      broadcastAdminMeta();
       scheduleDriveAutoSync('athlete_joined');
 
       if (typeof ack === 'function') {
@@ -1571,12 +2390,13 @@ io.on('connection', (socket) => {
       });
       athlete.updatedAt = new Date().toISOString();
       recomputeAthleteStats(athlete);
+      upsertHistoryFromAthlete(athlete, 'active', state.settings.sessionTitle);
 
       const newRankInfo = getAthleteRankInfo(athlete.id);
       const lastEnd = athlete.ends[athlete.ends.length - 1];
       const isPerfectEnd = lastEnd.endTotal === disc.arrowsPerEnd * 10;
 
-      scheduleSave();
+      saveDatabaseNow();
       broadcastLeaderboards();
       io.to('admins').emit('admin:scorePulse', {
         athleteId: athlete.id,
@@ -1651,8 +2471,9 @@ io.on('connection', (socket) => {
       };
       athlete.updatedAt = new Date().toISOString();
       recomputeAthleteStats(athlete);
+      upsertHistoryFromAthlete(athlete, 'active', state.settings.sessionTitle);
 
-      scheduleSave();
+      saveDatabaseNow();
       broadcastLeaderboards();
       scheduleDriveAutoSync('end_updated');
 
@@ -1688,7 +2509,8 @@ io.on('connection', (socket) => {
       athlete.ends.pop();
       athlete.updatedAt = new Date().toISOString();
       recomputeAthleteStats(athlete);
-      scheduleSave();
+      upsertHistoryFromAthlete(athlete, 'active', state.settings.sessionTitle);
+      saveDatabaseNow();
       broadcastLeaderboards();
       scheduleDriveAutoSync('end_deleted');
 
@@ -1712,6 +2534,34 @@ io.on('connection', (socket) => {
   });
 });
 
+// Graceful shutdown flush (ensures Render spin-down never loses pending shots!)
+let shuttingDown = false;
+async function handleGracefulShutdown(signal) {
+  if (shuttingDown) return;
+  shuttingDown = true;
+  console.log(`[SYS] ${signal} alındı — yerel veritabanı ve bekleyen Google Drive yedeği kaydediliyor...`);
+  if (driveSyncDebounce) {
+    clearTimeout(driveSyncDebounce);
+    driveSyncDebounce = null;
+    driveSyncPending = true;
+  }
+  saveDatabaseNow();
+  if (state.settings.driveWebhookUrl && state.settings.driveAutoSync && driveBootRestoreDone && (driveSyncPending || !driveSyncInFlight)) {
+    try {
+      await Promise.race([
+        syncToGoogleDrive('shutdown_flush', { force: true }),
+        new Promise((r) => setTimeout(r, 8000)),
+      ]);
+    } catch {
+      // ignore
+    }
+  }
+  process.exit(0);
+}
+
+process.on('SIGTERM', () => handleGracefulShutdown('SIGTERM'));
+process.on('SIGINT', () => handleGracefulShutdown('SIGINT'));
+
 // Boot
 loadDatabase();
 
@@ -1732,4 +2582,9 @@ server.listen(PORT, '0.0.0.0', () => {
     console.log(` Katılım Şifresi:    ${state.settings.joinCode} (Zorunlu)`);
   }
   console.log(`====================================================================`);
+
+  // Automatically restore latest cloud vault from Google Drive on every boot (zero data loss on Render restarts!)
+  bootAutoRestoreFromDrive().catch(() => {
+    driveBootRestoreDone = true;
+  });
 });
