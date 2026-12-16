@@ -1,20 +1,24 @@
 @echo off
-chcp 65001 >nul
 title MSU Deniz Astsubay MYO Okculuk - Canli Skor Sistemi (Y.G APEX)
 cd /d "%~dp0"
 
+echo =======================================================================
+echo  MSU DAMYO Okculuk Baslatiliyor...
+echo  Klasor: %CD%
+echo =======================================================================
+
 where node >nul 2>nul
-if %errorlevel% neq 0 (
-  echo [HATA] Bu bilgisayarda Node.js kurulu degil.
-  echo Lutfen https://nodejs.org adresinden Node.js LTS kurup tekrar calistirin.
+if errorlevel 1 (
+  echo.
+  echo [HATA] Node.js PATH icinde bulunamadi!
+  echo Lutfen https://nodejs.org adresinden Node.js LTS kurup bilgisayari yeniden baslatin.
+  echo.
   pause
   exit /b 1
 )
 
-if not exist "node_modules" (
-  echo Bagimliliklar kuruluyor (yalnizca ilk calistirmada)...
-  call npm install
-)
-
+node -v
 node scripts\launch-online.js
+echo.
+echo [BILGI] Sunucu durduruldu. Pencereyi kapatmak icin bir tusa basin...
 pause

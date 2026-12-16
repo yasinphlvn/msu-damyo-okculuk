@@ -7,7 +7,7 @@ $workTmp = Join-Path $baseDir 'msu-damyo-okculuk-tmp'
 $zipFile = Join-Path $baseDir 'msu-damyo-okculuk.zip'
 
 Write-Host "=======================================================================" -ForegroundColor Cyan
-Write-Host " MSU DAMYO Okculuk — Masaustu Kisayol Kurulumu" -ForegroundColor Yellow
+Write-Host " MSU DAMYO Okculuk - Masaustu Kisayol Kurulumu" -ForegroundColor Yellow
 Write-Host "=======================================================================" -ForegroundColor Cyan
 
 if (Get-Command git -ErrorAction SilentlyContinue) {
@@ -57,23 +57,43 @@ if (Get-Command git -ErrorAction SilentlyContinue) {
   Remove-Item -LiteralPath $workTmp -Recurse -Force -ErrorAction SilentlyContinue
 }
 
-if (-not (Test-Path -LiteralPath (Join-Path $appDir 'node_modules'))) {
+# Use ASCII npm cache & temp folder so Turkish username never breaks npm
+$cacheTmp = Join-Path $appDir '.cache\tmp'
+$cacheNpm = Join-Path $appDir '.cache\npm'
+New-Item -ItemType Directory -Path $cacheTmp -Force | Out-Null
+New-Item -ItemType Directory -Path $cacheNpm -Force | Out-Null
+
+if (-not (Test-Path -LiteralPath (Join-Path $appDir 'node_modules\express'))) {
   Write-Host "[2/3] Paketler kuruluyor (npm install)..."
+  $prevTemp = $env:TEMP
+  $prevTmp = $env:TMP
+  $prevNpmCache = $env:npm_config_cache
+  $env:TEMP = $cacheTmp
+  $env:TMP = $cacheTmp
+  $env:npm_config_cache = $cacheNpm
   Push-Location -LiteralPath $appDir
   try {
     npm install --no-audit --no-fund
   } finally {
     Pop-Location
+    $env:TEMP = $prevTemp
+    $env:TMP = $prevTmp
+    $env:npm_config_cache = $prevNpmCache
   }
 } else {
   Write-Host "[2/3] Paketler zaten kurulu."
 }
 
+# Point shortcut to cmd.exe /k so the window NEVER flashes and closes silently
 $desktop = [Environment]::GetFolderPath('Desktop')
 $lnkPath = Join-Path $desktop 'MSU DAMYO Okculuk Baslat.lnk'
+$cmdExe = Join-Path $env:SystemRoot 'System32\cmd.exe'
+$batPath = Join-Path $appDir 'START-FREE-ONLINE.bat'
+
 $ws = New-Object -ComObject WScript.Shell
 $sc = $ws.CreateShortcut($lnkPath)
-$sc.TargetPath = Join-Path $appDir 'START-FREE-ONLINE.bat'
+$sc.TargetPath = $cmdExe
+$sc.Arguments = "/k `"$batPath`""
 $sc.WorkingDirectory = $appDir
 $sc.Description = 'MSU Deniz Astsubay MYO Okculuk Canli Skor Sistemi (Y.G APEX)'
 $sc.IconLocation = 'shell32.dll,13'
