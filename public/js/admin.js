@@ -1068,7 +1068,12 @@
         els.settingNewPin.value = '';
         renderMeta();
         await refreshQrCode(Admin.qrTarget);
-        showToast('Oturum, QR ve güvenlik ayarları güncellendi!', 'success');
+        showToast(
+          data.pinChanged
+            ? '🔐 Yönetici PIN kodu değiştirildi ve Google Drive’a kalıcı olarak kaydedildi. Bir sonraki girişte yeni PIN’i kullanın.'
+            : 'Oturum, QR ve güvenlik ayarları güncellendi!',
+          'success'
+        );
       } catch (err) {
         showToast(err.message, 'error');
       }

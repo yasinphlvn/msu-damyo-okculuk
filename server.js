@@ -225,6 +225,54 @@ function normalizeNameKey(name) {
     .toLocaleLowerCase('tr-TR');
 }
 
+// ============================================================================
+// ADMIN PIN SECURITY (salted scrypt hash — persisted locally AND in Drive backup
+// so a PIN changed from the panel survives Render restarts / disk wipes)
+// ============================================================================
+function hashAdminPin(pin, salt) {
+  return crypto.scryptSync(String(pin), String(salt), 32).toString('hex');
+}
+
+function setAdminPin(newPin, source = 'panel') {
+  const salt = crypto.randomBytes(16).toString('hex');
+  state.settings.adminPinSalt = salt;
+  state.settings.adminPinHash = hashAdminPin(String(newPin).trim(), salt);
+  state.settings.adminPinChangedAt = new Date().toISOString();
+  state.settings.adminPinSource = source;
+  state.settings.adminPin = null; // never keep plaintext PIN on disk
+}
+
+function ensureAdminPinHashed() {
+  const forced = String(process.env.ADMIN_PIN_FORCE || '').trim();
+  if (forced) {
+    // Emergency recovery: Render env ADMIN_PIN_FORCE always wins
+    if (!state.settings.adminPinHash || !verifyAdminPin(forced)) setAdminPin(forced, 'force');
+    return;
+  }
+  if (!state.settings.adminPinHash || !state.settings.adminPinSalt) {
+    const legacyPanelPin = state.settings.adminPin && state.settings.adminPin !== (process.env.ADMIN_PIN || '2026');
+    setAdminPin(state.settings.adminPin || process.env.ADMIN_PIN || '2026', legacyPanelPin ? 'panel' : 'default');
+  } else {
+    state.settings.adminPin = null;
+    const envPin = String(process.env.ADMIN_PIN || '').trim();
+    if (state.settings.adminPinSource !== 'panel' && envPin && !verifyAdminPin(envPin)) {
+      setAdminPin(envPin, 'default');
+    }
+  }
+}
+
+function verifyAdminPin(pin) {
+  const candidate = String(pin || '').trim();
+  if (!candidate) return false;
+  const { adminPinHash, adminPinSalt } = state.settings;
+  if (!adminPinHash || !adminPinSalt) {
+    return candidate === String(state.settings.adminPin || process.env.ADMIN_PIN || '2026');
+  }
+  const a = Buffer.from(hashAdminPin(candidate, adminPinSalt), 'hex');
+  const b = Buffer.from(adminPinHash, 'hex');
+  return a.length === b.length && crypto.timingSafeEqual(a, b);
+}
+
 function upsertHistoryFromAthlete(athlete, status = 'active', sessionTitleOverride = null) {
   if (!athlete || !athlete.id) return null;
   if (!state.history || typeof state.history !== 'object') state.history = {};
@@ -296,10 +344,8 @@ function loadDatabase() {
       if (!state.settings.tokenSecret) {
         state.settings.tokenSecret = crypto.randomBytes(24).toString('hex');
       }
-      // Respect env vars if explicitly configured and state value empty
-      if (process.env.ADMIN_PIN && !parsed.settings?.adminPin) {
-        state.settings.adminPin = process.env.ADMIN_PIN;
-      }
+      // Migrate/ensure salted Admin PIN hash (panel-changed PIN always preserved)
+      ensureAdminPinHashed();
       if (process.env.GDRIVE_WEBHOOK_URL && !state.settings.driveWebhookUrl) {
         state.settings.driveWebhookUrl = process.env.GDRIVE_WEBHOOK_URL;
       }
@@ -315,11 +361,13 @@ function loadDatabase() {
         `[DB] Loaded ${Object.keys(state.athletes).length} active athletes, ${Object.keys(state.history).length} history records, ${state.archives.length} archived sessions.`
       );
     } else {
+      ensureAdminPinHashed();
       saveDatabaseNow();
     }
   } catch (err) {
     console.error('[DB] Failed to load database, initializing fresh state:', err.message);
     state = createDefaultState();
+    ensureAdminPinHashed();
     saveDatabaseNow();
   }
 }
@@ -679,6 +727,13 @@ function buildCloudSnapshot(triggerReason = 'auto') {
         joinCode: state.settings.joinCode || '',
         requireJoinCode: Boolean(state.settings.requireJoinCode),
       },
+      security: {
+        adminPinHash: state.settings.adminPinHash || null,
+        adminPinSalt: state.settings.adminPinSalt || null,
+        adminPinChangedAt: state.settings.adminPinChangedAt || null,
+        adminPinSource: state.settings.adminPinSource || 'default',
+        tokenSecret: state.settings.tokenSecret || null,
+      },
       athletes: state.athletes,
       history: state.history,
       archives: state.archives,
@@ -866,6 +921,27 @@ async function restoreFromGoogleDrive(options = {}) {
       state.settings.requireJoinCode = b.settings.requireJoinCode;
     }
 
+    // Restore Admin PIN (hashed) + token secret so panel-changed PIN survives restarts
+    const sec = b.security || {};
+    if (
+      sec.adminPinHash &&
+      sec.adminPinSalt &&
+      sec.adminPinSource === 'panel' &&
+      !String(process.env.ADMIN_PIN_FORCE || '').trim()
+    ) {
+      const cloudChanged = new Date(sec.adminPinChangedAt || 0).getTime();
+      const localChanged = new Date(state.settings.adminPinChangedAt || 0).getTime();
+      const localFromPanel = state.settings.adminPinSource === 'panel';
+      if (!localFromPanel || cloudChanged > localChanged) {
+        state.settings.adminPinHash = sec.adminPinHash;
+        state.settings.adminPinSalt = sec.adminPinSalt;
+        state.settings.adminPinChangedAt = sec.adminPinChangedAt || null;
+        state.settings.adminPinSource = 'panel';
+        state.settings.adminPin = null;
+        if (sec.tokenSecret) state.settings.tokenSecret = sec.tokenSecret;
+      }
+    }
+
     const cloudAthletes = b.athletes && typeof b.athletes === 'object' ? b.athletes : {};
     if (merge) {
       for (const [id, cAth] of Object.entries(cloudAthletes)) {
@@ -993,7 +1069,7 @@ const revokedAdminTokens = new Set();
 const ADMIN_TOKEN_TTL_MS = 7 * 24 * 60 * 60 * 1000;
 
 function getAdminSigningKey() {
-  return `${state.settings.tokenSecret || 'msu-damyo'}:${String(state.settings.adminPin)}`;
+  return `${state.settings.tokenSecret || 'msu-damyo'}:${String(state.settings.adminPinHash || state.settings.adminPin)}`;
 }
 
 function createAdminToken() {
@@ -1281,7 +1357,7 @@ app.get('/api/drive-script', (req, res) => {
 // ============================================================================
 app.post('/api/admin/login', (req, res) => {
   const pin = String(req.body?.pin || '').trim();
-  if (!pin || pin !== String(state.settings.adminPin)) {
+  if (!verifyAdminPin(pin)) {
     return res.status(401).json({ ok: false, error: 'Hatalı yönetici PIN kodu.' });
   }
   const token = createAdminToken();
@@ -1327,9 +1403,13 @@ app.put('/api/admin/settings', requireAdmin, (req, res) => {
   if (typeof competitionLocked === 'boolean') {
     state.settings.competitionLocked = competitionLocked;
   }
-  if (typeof newPin === 'string' && newPin.trim().length >= 4 && newPin.trim().length <= 16) {
-    if (newPin.trim() !== String(state.settings.adminPin)) {
-      state.settings.adminPin = newPin.trim();
+  if (typeof newPin === 'string' && newPin.trim().length > 0) {
+    const cleanPin = newPin.trim();
+    if (cleanPin.length < 4 || cleanPin.length > 16 || /\s/.test(cleanPin)) {
+      return res.status(400).json({ ok: false, error: 'Yeni PIN 4-16 karakter olmalı ve boşluk içermemelidir.' });
+    }
+    if (!verifyAdminPin(cleanPin)) {
+      setAdminPin(cleanPin, 'panel');
       pinChanged = true;
     }
   }
@@ -1362,6 +1442,13 @@ app.put('/api/admin/settings', requireAdmin, (req, res) => {
   if (pinChanged) {
     // Issue fresh token so the admin who changed the PIN stays logged in seamlessly
     response.token = createAdminToken();
+    response.pinChanged = true;
+    // Persist the new (hashed) PIN to Google Drive right away (survives Render restarts)
+    if (state.settings.driveWebhookUrl) {
+      syncToGoogleDrive('pin_changed', { force: true }).catch(() => {});
+    }
+  } else {
+    scheduleDriveAutoSync('settings_changed');
   }
   res.json(response);
 });
@@ -2577,7 +2664,7 @@ server.listen(PORT, '0.0.0.0', () => {
   if (runtimePublicUrl || state.settings.publicUrl) {
     console.log(` Online HTTPS Link:  ${runtimePublicUrl || state.settings.publicUrl}`);
   }
-  console.log(` Yönetici Paneli:    http://localhost:${PORT}/admin (PIN: ${state.settings.adminPin})`);
+  console.log(` Yönetici Paneli:    http://localhost:${PORT}/admin (PIN: ${state.settings.adminPinSource === 'panel' ? 'panelden değiştirildi' : process.env.ADMIN_PIN ? 'ADMIN_PIN ortam değişkeni' : '2026 (varsayılan)'})`);
   if (isJoinCodeRequired()) {
     console.log(` Katılım Şifresi:    ${state.settings.joinCode} (Zorunlu)`);
   }

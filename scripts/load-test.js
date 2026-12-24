@@ -60,7 +60,7 @@ async function runTests() {
     })
   ).json();
   assert.strictEqual(loginRes.ok, true, 'Admin PIN login must succeed');
-  const adminToken = loginRes.token;
+  let adminToken = loginRes.token;
 
   await fetch(`${BASE_URL}/api/admin/archive-and-reset`, {
     method: 'POST',
@@ -444,6 +444,58 @@ async function runTests() {
   );
 
   console.log('✅ 8. Admin-only 30+ day persistent vault, per-athlete deep analytics, CSV reports & permanent delete verified.');
+
+  // 9. Admin PIN change must actually take effect (old PIN rejected, new PIN accepted)
+  const NEW_PIN = 'Dmy7391';
+  const badPinResp = await fetch(`${BASE_URL}/api/admin/settings`, {
+    method: 'PUT',
+    headers: { 'Content-Type': 'application/json', 'x-admin-token': adminToken },
+    body: JSON.stringify({ newPin: '12' }),
+  });
+  assert.strictEqual(badPinResp.status, 400, 'Too-short PIN must be rejected with a clear error');
+
+  const pinChangeResp = await (
+    await fetch(`${BASE_URL}/api/admin/settings`, {
+      method: 'PUT',
+      headers: { 'Content-Type': 'application/json', 'x-admin-token': adminToken },
+      body: JSON.stringify({ newPin: NEW_PIN }),
+    })
+  ).json();
+  assert.strictEqual(pinChangeResp.ok, true);
+  assert.strictEqual(pinChangeResp.pinChanged, true, 'PIN change must be reported');
+  assert.ok(pinChangeResp.token, 'Fresh token must be issued after PIN change');
+
+  const oldTokenCheck = await fetch(`${BASE_URL}/api/admin/history`, { headers: { 'x-admin-token': adminToken } });
+  assert.strictEqual(oldTokenCheck.status, 401, 'Old admin tokens must be invalidated after PIN change');
+
+  const oldPinLogin = await fetch(`${BASE_URL}/api/admin/login`, {
+    method: 'POST',
+    headers: { 'Content-Type': 'application/json' },
+    body: JSON.stringify({ pin: ADMIN_PIN }),
+  });
+  assert.strictEqual(oldPinLogin.status, 401, 'Old PIN must no longer work');
+
+  const newPinLogin = await (
+    await fetch(`${BASE_URL}/api/admin/login`, {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ pin: NEW_PIN }),
+    })
+  ).json();
+  assert.strictEqual(newPinLogin.ok, true, 'New PIN must work');
+  adminToken = newPinLogin.token;
+
+  // Restore original PIN so the environment stays predictable
+  const restorePin = await (
+    await fetch(`${BASE_URL}/api/admin/settings`, {
+      method: 'PUT',
+      headers: { 'Content-Type': 'application/json', 'x-admin-token': adminToken },
+      body: JSON.stringify({ newPin: ADMIN_PIN }),
+    })
+  ).json();
+  assert.strictEqual(restorePin.ok, true);
+  adminToken = restorePin.token;
+  console.log('✅ 9. Admin PIN change (validation, old PIN/token revoked, new PIN works) verified.');
 
   // Clean up test data & sockets so app starts fresh
   sockets.forEach((s) => s.disconnect());
