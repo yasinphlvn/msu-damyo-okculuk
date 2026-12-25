@@ -22,6 +22,11 @@ Milli Savunma Üniversitesi Deniz Astsubay Meslek Yüksekokulu Okçuluk Takımı
   - Her stil **yalnızca kendi kategorisindeki ve kendi modundaki** sporcularla resmi WA eşitlik bozma kuralına (`Toplam Puan → 10+X → X`) göre otomatik sıralanır.
 - **🔐 Yönetici Komuta Paneli (`/admin`, Varsayılan PIN: `2026`):**
   - Tüm sporcuların canlı puanları, detaylı seri/ok inceleme, anlık atış akışı, **akıllı çoklu cihaz QR kodu (Online HTTPS + Yerel Wi-Fi otomatik algılama)**, **tam ekran QR büyütme**, **sporcu katılım şifresi / QR otomatik doğrulama**, WhatsApp/tek tık davet paylaşımı, müsabaka kilidi, arşivleme ve 4 kategoriyi aynı anda gösteren **Projeksiyon / Salon Ekranı**.
+- **👤 Kalıcı Sporcu Profilleri:**
+  - Sporcular kullanıcı adı ve şifreyle kaydolur; istatistiklerini **Profilim** ekranında her cihazdan görür. Profilsiz atış da mümkündür.
+  - Profil, oturum özetlerini kendi içinde saklar; ham atış kayıtları silinse de istatistikler kalır.
+  - Yönetici, **Sporcu Profilleri** sekmesinden şifre sıfırlayabilir ve profil silebilir.
+  - Render'da kalıcılık için Drive adresini servis ayarlarındaki **Environment** bölümüne `GDRIVE_WEBHOOK_URL` olarak ekleyin. Yalnızca panele yazılan adres yeniden başlatmada kaybolur.
 - **☁️ Google Drive Otomatik Bulut Hafıza:**
   - `scripts/google-drive-sync.gs` Apps Script köprüsü ile kişisel Google Drive'ınızda otomatik **`MSU_DAMYO_Okculuk_Kayitlari`** klasörü, canlı **Google E-Tablo (Sheets)** ve tek tıkla geri yüklenebilir **JSON Bulut Yedeği** oluşturur.
   - **24 saat sonra arşiv:** Son atışının üzerinden 24 saat geçen kayıtlar Drive'daki aylık `Atis_Arsivi_YYYY-AA.json` dosyasına ve E-Tablo'nun **Kalıcı Arşiv** sekmesine yazılır. Kayıt Drive'dan geri okunup doğrulandıktan sonra uygulamadan silinir; doğrulanamazsa silinmez. Yönetici analizleri ve CSV çıktıları arşivi de içerir. Sunucu uykudaysa arşivleme uyandığında yapılır.
@@ -70,4 +75,5 @@ npm start
 - **Sporcu & Giriş Ekranı:** `http://localhost:3000/`
 - **Yönetici Komuta Paneli:** `http://localhost:3000/admin` (Varsayılan PIN: `2026`)
 - **Otomatik Doğrulama & Yük Testi:** `npm test`
+- **Profil Testi (kendi sunucusunu açar):** `npm run test:profiles`
 - **Drive Arşiv Testi (sunucu gerektirmez):** `npm run test:archive`

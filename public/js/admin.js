@@ -80,6 +80,10 @@
     paneAnalytics: $('adm-pane-analytics'),
     paneDrive: $('adm-pane-drive'),
     paneSessions: $('adm-pane-sessions'),
+    paneProfiles: $('adm-pane-profiles'),
+    profilesTbody: $('profiles-tbody'),
+    profilesDriveWarning: $('profiles-drive-warning'),
+    profilesRefreshBtn: $('profiles-refresh-btn'),
 
     anlDaysSelect: $('anl-days-select'),
     anlModeSelect: $('anl-mode-select'),
@@ -259,6 +263,8 @@
     if (els.paneAnalytics) els.paneAnalytics.classList.toggle('hidden', tabName !== 'analytics');
     els.paneDrive.classList.toggle('hidden', tabName !== 'drive');
     els.paneSessions.classList.toggle('hidden', tabName !== 'sessions');
+    els.paneProfiles.classList.toggle('hidden', tabName !== 'profiles');
+    if (tabName === 'profiles') loadProfiles();
     if (tabName === 'analytics') {
       loadAnalyticsAndHistory();
     }
@@ -858,7 +864,81 @@
   // ==========================================================================
   // EVENT BINDINGS
   // ==========================================================================
+  // ==========================================================================
+  // REGISTERED ATHLETE PROFILES
+  // ==========================================================================
+  async function loadProfiles() {
+    try {
+      const data = await (await adminFetch('/api/admin/profiles')).json();
+      if (!data.ok) throw new Error(data.error);
+
+      let warning = '';
+      if (!data.ready) {
+        warning = "⚠️ Drive yedeği henüz okunamadı. Yedek yüklenene kadar yeni kayıt alınmaz ve mevcut yedeğin üzerine yazılmaz.";
+      } else if (!data.driveConnected) {
+        warning = data.isCloudHost
+          ? '⚠️ Google Drive bağlı değil. Render yeniden başladığında bu profiller silinir. Kalıcı olmaları için Drive bağlantısını kurun.'
+          : 'Google Drive bağlı değil. Profiller yalnızca bu bilgisayarda saklanıyor.';
+      } else if (data.isCloudHost && !data.driveUrlFromEnv) {
+        warning = '⚠️ Drive adresi yalnızca panelde kayıtlı ve Render yeniden başladığında kaybolur. Adresi Render ortam değişkenlerine GDRIVE_WEBHOOK_URL adıyla ekleyin.';
+      }
+      els.profilesDriveWarning.textContent = warning;
+      els.profilesDriveWarning.classList.toggle('hidden', !warning);
+
+      if (data.profiles.length === 0) {
+        els.profilesTbody.innerHTML = '<tr><td colspan="8" class="empty-state">Henüz kayıtlı profil yok.</td></tr>';
+        return;
+      }
+      els.profilesTbody.innerHTML = data.profiles
+        .map(
+          (p) => `
+          <tr>
+            <td><strong>${escapeHtml(p.name)}</strong>${p.rankTitle ? `<div style="font-size:0.74rem; color:var(--text-secondary);">${escapeHtml(p.rankTitle)}</div>` : ''}</td>
+            <td class="mono">${escapeHtml(p.username)}</td>
+            <td class="mono">${p.totals.sessions}</td>
+            <td class="mono">${p.totals.arrows}</td>
+            <td class="mono">${p.totals.averagePerArrow.toFixed(2)}</td>
+            <td class="mono" style="font-size:0.74rem;">${p.lastShotAt ? formatDateTimeTR(p.lastShotAt) : '—'}</td>
+            <td class="mono" style="font-size:0.74rem;">${formatDateTR(p.createdAt)}</td>
+            <td style="white-space:nowrap;">
+              <button type="button" class="btn-secondary" data-profile-reset="${escapeHtml(p.id)}" data-name="${escapeHtml(p.name)}" style="padding:5px 10px; font-size:0.76rem;">Şifre Sıfırla</button>
+              <button type="button" class="btn-secondary" data-profile-delete="${escapeHtml(p.id)}" data-name="${escapeHtml(p.name)}" style="padding:5px 10px; font-size:0.76rem; color:#fda4af;">Sil</button>
+            </td>
+          </tr>`
+        )
+        .join('');
+    } catch (err) {
+      showToast(err.message || 'Profiller yüklenemedi.', 'error');
+    }
+  }
+
+  async function handleProfileAction(e) {
+    const btn = e.target.closest('[data-profile-reset], [data-profile-delete]');
+    if (!btn) return;
+    const { name, profileReset, profileDelete } = btn.dataset;
+    try {
+      if (profileReset) {
+        if (!confirm(`${name} için yeni geçici şifre oluşturulsun mu? Eski şifre ve açık girişler geçersiz olur.`)) return;
+        const resp = await adminFetch(`/api/admin/profiles/${encodeURIComponent(profileReset)}/reset-password`, { method: 'POST' });
+        const data = await resp.json();
+        if (!data.ok) throw new Error(data.error);
+        alert(`${name} için geçici şifre: ${data.temporaryPassword}\n\nBu şifre bir daha gösterilmez. Sporcu giriş yaptıktan sonra Profilim bölümünden değiştirebilir.`);
+      } else {
+        if (!confirm(`${name} profili ve tüm oturum özetleri kalıcı olarak silinsin mi? Bu işlem geri alınamaz.`)) return;
+        const data = await (await adminFetch(`/api/admin/profiles/${encodeURIComponent(profileDelete)}`, { method: 'DELETE' })).json();
+        if (!data.ok) throw new Error(data.error);
+        showToast('Profil silindi.', 'success');
+      }
+      loadProfiles();
+    } catch (err) {
+      showToast(err.message || 'İşlem tamamlanamadı.', 'error');
+    }
+  }
+
   function bindEvents() {
+    els.profilesRefreshBtn.addEventListener('click', loadProfiles);
+    els.profilesTbody.addEventListener('click', handleProfileAction);
+
     // Gate Login
     els.gateLoginForm.addEventListener('submit', async (e) => {
       e.preventDefault();
