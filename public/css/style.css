@@ -1660,7 +1660,7 @@ button {
   max-width: 720px;
   margin: 0 auto;
   display: grid;
-  grid-template-columns: repeat(3, 1fr);
+  grid-template-columns: repeat(4, 1fr);
   gap: 8px;
 }
 
@@ -1947,3 +1947,38 @@ button {
   color: var(--text-muted);
   font-size: 0.88rem;
 }
+
+/* ==========================================================================
+   ATHLETE PROFILES (REGISTER / LOGIN / MY PROFILE)
+   ========================================================================== */
+.profile-box {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  flex-wrap: wrap;
+  gap: 12px;
+  margin-bottom: 16px;
+  padding: 12px 14px;
+  border-radius: var(--radius-md);
+  background: var(--surface-inset);
+  border: 1px solid var(--border-slate);
+}
+.profile-box > div:first-child { flex: 1 1 220px; min-width: 0; }
+.profile-box-actions { display: flex; gap: 8px; }
+.profile-hint { margin: 0; font-size: 0.8rem; color: var(--text-secondary); overflow-wrap: anywhere; }
+.profile-title { margin: 0; font-family: var(--font-display); font-size: 1.15rem; }
+.profile-name { font-family: var(--font-display); font-size: 1.3rem; font-weight: 700; overflow-wrap: anywhere; }
+.profile-form { display: grid; gap: 12px; }
+.profile-form.hidden { display: none; }
+.profile-error {
+  padding: 9px 12px;
+  border-radius: 10px;
+  font-size: 0.84rem;
+  color: #fda4af;
+  background: rgba(200, 16, 46, 0.14);
+  border: 1px solid rgba(225, 38, 69, 0.45);
+}
+.profile-sessions-scroll { max-height: 260px; overflow-y: auto; }
+.profile-settings { margin: 16px 0 12px; }
+.profile-settings summary { cursor: pointer; padding: 8px 0; font-size: 0.88rem; font-weight: 600; color: var(--gold-300); }
+.profile-settings .profile-form { padding-top: 8px; }

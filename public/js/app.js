@@ -9,6 +9,8 @@
   const STORAGE_KEY = 'msu_damyo_archery_session_v1';
   const JOIN_CODE_KEY = 'msu_damyo_join_code_v1';
   const ADMIN_TOKEN_KEY = 'msu_damyo_admin_token';
+  const PROFILE_TOKEN_KEY = 'msu_damyo_profile_token_v1';
+  const DEVICE_KEY = 'msu_damyo_device_key_v1';
 
   // Safe storage wrapper for iOS/Android QR in-app browsers & Private Mode
   const memStore = {};
@@ -42,6 +44,21 @@
       }
     },
   };
+
+  // Secret of this device: proves to the server that a guest scorecard was opened here
+  function getDeviceKey() {
+    let key = safeStore.get(DEVICE_KEY);
+    if (!key) {
+      key = Array.from(window.crypto.getRandomValues(new Uint8Array(24)), (b) => b.toString(16).padStart(2, '0')).join('');
+      safeStore.set(DEVICE_KEY, key);
+    }
+    return key;
+  }
+
+  // Sent with every join and score change
+  function ownershipProof() {
+    return { deviceKey: getDeviceKey(), profileToken: window.ArcheryProfile.getToken() || undefined };
+  }
 
   const ARROW_SCORE_MAP = {
     X: 10, '10': 10, '9': 9, '8': 8, '7': 7, '6': 6,
@@ -896,10 +913,30 @@
     const sendJoin = () => {
       const fullPayload = {
         ...payload,
+        ...ownershipProof(),
         joinCode: payload.joinCode || App.joinCode || (els.athleteJoinCodeInput ? els.athleteJoinCodeInput.value.trim().toUpperCase() : ''),
       };
       App.socket.emit('athlete:join', fullPayload, (res) => {
         if (!res || !res.ok) {
+          // Server restarted and is still loading profiles from Drive: keep the session and retry
+          if (res?.notReady && silent) {
+            setTimeout(() => {
+              if (safeStore.get(STORAGE_KEY)) joinAsAthlete(payload, true);
+            }, 4000);
+            return;
+          }
+          if (res?.profileInvalid) {
+            leaveWorkspace();
+            window.ArcheryProfile.invalidate();
+            showToast(res.error, 'error');
+            return;
+          }
+          // The card was moved to another device
+          if (res?.cardOwned && silent) {
+            leaveWorkspace();
+            showToast(res.error, 'error');
+            return;
+          }
           if (res?.codeRequired) {
             App.joinCodeVerified = false;
             if (App.config) App.config.requireJoinCode = true;
@@ -948,6 +985,25 @@
     sendJoin();
   }
 
+  function leaveWorkspace() {
+    safeStore.remove(STORAGE_KEY);
+    App.athlete = null;
+    App.currentArrows = [];
+    App.editingEndNumber = null;
+    els.athleteView.classList.add('hidden');
+    els.athleteBottomNav.classList.add('hidden');
+    els.entryView.classList.remove('hidden');
+    updateJoinCodeUI();
+    renderDisciplineCards();
+  }
+
+  // Re-joins the open scorecard so the server links it to (or renames it after) the profile
+  function rejoinWithProfile() {
+    if (!App.athlete) return;
+    const { id, name, rankTitle, mode, disciplineId, trainingTargetEnds } = App.athlete;
+    joinAsAthlete({ athleteId: id, name, rankTitle, mode, disciplineId, trainingTargetEnds }, true);
+  }
+
   function handleArrowTap(scoreVal) {
     const disc = getCurrentDiscipline();
     if (!disc || App.currentArrows.length >= disc.arrowsPerEnd) return;
@@ -980,7 +1036,7 @@
       const endNum = App.editingEndNumber;
       App.socket.emit(
         'score:updateEnd',
-        { athleteId: ath.id, endNumber: endNum, arrows: App.currentArrows },
+        { athleteId: ath.id, endNumber: endNum, arrows: App.currentArrows, ...ownershipProof() },
         (res) => {
           if (!res || !res.ok) {
             showToast(res?.error || 'Seri güncellenemedi.', 'error');
@@ -1002,7 +1058,7 @@
 
     App.socket.emit(
       'score:submitEnd',
-      { athleteId: ath.id, arrows: App.currentArrows },
+      { athleteId: ath.id, arrows: App.currentArrows, ...ownershipProof() },
       (res) => {
         if (!res || !res.ok) {
           showToast(res?.error || 'Seri kaydedilemedi.', 'error');
@@ -1118,15 +1174,17 @@
     els.athleteJoinForm.addEventListener('submit', (e) => {
       e.preventDefault();
       window.ArcherySound.unlock();
-      const name = els.athleteNameInput.value.trim();
-      const rankTitle = els.athleteRankInput.value.trim();
+      const signedIn = Boolean(window.ArcheryProfile.getToken());
+      const profile = window.ArcheryProfile.getProfile();
+      const name = signedIn ? profile?.name || '' : els.athleteNameInput.value.trim();
+      const rankTitle = signedIn ? profile?.rankTitle || '' : els.athleteRankInput.value.trim();
       const joinCode = els.athleteJoinCodeInput ? els.athleteJoinCodeInput.value.trim().toUpperCase() : App.joinCode;
       if (App.config?.requireJoinCode && !joinCode) {
         showToast('Lütfen oturum katılım şifresini girin veya QR kodu okutun.', 'error');
         els.athleteJoinCodeInput?.focus();
         return;
       }
-      if (name.length < 2) {
+      if (!signedIn && name.length < 2) {
         showToast('Lütfen Ad Soyad bilginizi girin.', 'error');
         return;
       }
@@ -1187,7 +1245,7 @@
     });
 
     // Bottom navigation tabs
-    els.athleteBottomNav.querySelectorAll('.nav-tab-btn').forEach((btn) => {
+    els.athleteBottomNav.querySelectorAll('.nav-tab-btn[data-tab]').forEach((btn) => {
       btn.addEventListener('click', () => {
         window.ArcherySound.playClick();
         switchAthleteTab(btn.dataset.tab);
@@ -1207,7 +1265,7 @@
     els.deleteLastEndBtn.addEventListener('click', () => {
       if (!App.athlete || App.athlete.ends.length === 0) return;
       if (!confirm(`Son seri (Seri #${App.athlete.ends.length}) silinsin mi?`)) return;
-      App.socket.emit('score:deleteLastEnd', { athleteId: App.athlete.id }, (res) => {
+      App.socket.emit('score:deleteLastEnd', { athleteId: App.athlete.id, ...ownershipProof() }, (res) => {
         if (!res || !res.ok) {
           showToast(res?.error || 'Seri silinemedi.', 'error');
           return;
@@ -1221,15 +1279,8 @@
 
     // Switch session / Logout back to entry screen
     els.switchSessionBtn.addEventListener('click', () => {
-      safeStore.remove(STORAGE_KEY);
-      App.athlete = null;
-      App.currentArrows = [];
-      App.editingEndNumber = null;
-      els.athleteView.classList.add('hidden');
-      els.athleteBottomNav.classList.add('hidden');
-      els.entryView.classList.remove('hidden');
-      updateJoinCodeUI();
-      renderDisciplineCards();
+      leaveWorkspace();
+      window.ArcheryProfile.refresh();
     });
 
     // Reconnect immediately when mobile screen wakes up or returns to tab
@@ -1244,6 +1295,25 @@
     FX.resize();
     updateSoundIcon();
     bindEvents();
+    window.ArcheryProfile.init({
+      store: safeStore,
+      tokenKey: PROFILE_TOKEN_KEY,
+      escapeHtml,
+      showToast,
+      getDiscipline: (id) => App.config?.disciplines?.[id],
+      getJoinCode: () => els.athleteJoinCodeInput.value.trim() || App.joinCode,
+      getGuestIdentity: () => ({
+        name: App.athlete?.name || els.athleteNameInput.value.trim(),
+        rankTitle: App.athlete?.rankTitle || els.athleteRankInput.value.trim(),
+      }),
+      onSignedIn: rejoinWithProfile,
+      onUpdated: rejoinWithProfile,
+      onSignedOut: () => {
+        els.athleteNameInput.value = '';
+        els.athleteRankInput.value = '';
+        leaveWorkspace();
+      },
+    });
 
     // Parse URL parameters from QR code or shared invite link (?code=...&mode=...&disc=...&tab=admin)
     const params = new URLSearchParams(window.location.search);
@@ -1311,7 +1381,7 @@
       if (savedRaw) {
         try {
           const saved = JSON.parse(savedRaw);
-          if (saved && saved.name && saved.disciplineId) {
+          if (saved && (saved.name || window.ArcheryProfile.getToken()) && saved.disciplineId) {
             els.athleteNameInput.value = saved.name;
             els.athleteRankInput.value = saved.rankTitle || '';
             if (saved.joinCode && !App.joinCode) {
@@ -1352,14 +1422,19 @@
       }
     });
 
-    App.socket.on('athlete:removed', ({ athleteId }) => {
+    App.socket.on('athlete:removed', ({ athleteId, reason }) => {
       if (App.athlete && App.athlete.id === athleteId) {
         safeStore.remove(STORAGE_KEY);
         App.athlete = null;
         els.athleteView.classList.add('hidden');
         els.athleteBottomNav.classList.add('hidden');
         els.entryView.classList.remove('hidden');
-        showToast('Oturum yönetici tarafından sıfırlandı veya arşivlendi.');
+        window.ArcheryProfile.refresh();
+        showToast(
+          reason === 'auto_archive'
+            ? 'Son atışınızın üzerinden 24 saat geçtiği için oturumunuz arşivlendi.'
+            : 'Oturum yönetici tarafından sıfırlandı veya arşivlendi.'
+        );
       }
     });
   }

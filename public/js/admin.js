@@ -80,6 +80,10 @@
     paneAnalytics: $('adm-pane-analytics'),
     paneDrive: $('adm-pane-drive'),
     paneSessions: $('adm-pane-sessions'),
+    paneProfiles: $('adm-pane-profiles'),
+    profilesTbody: $('profiles-tbody'),
+    profilesDriveWarning: $('profiles-drive-warning'),
+    profilesRefreshBtn: $('profiles-refresh-btn'),
 
     anlDaysSelect: $('anl-days-select'),
     anlModeSelect: $('anl-mode-select'),
@@ -118,6 +122,9 @@
     driveFolderLink: $('drive-folder-link'),
     driveSheetLink: $('drive-sheet-link'),
     driveSyncLogs: $('drive-sync-logs'),
+    driveArchiveStatus: $('drive-archive-status'),
+    driveArchiveNowBtn: $('drive-archive-now-btn'),
+    anlArchiveWarning: $('anl-archive-warning'),
     copyAppsScriptBtn: $('copy-apps-script-btn'),
     appsScriptPreview: $('apps-script-preview'),
 
@@ -142,6 +149,8 @@
     inspSubtitle: $('insp-subtitle'),
     inspSummaryKpis: $('insp-summary-kpis'),
     inspEndsTbody: $('insp-ends-tbody'),
+    inspCorrections: $('insp-corrections'),
+    inspReleaseBtn: $('insp-release-device-btn'),
     inspDeleteBtn: $('insp-delete-athlete-btn'),
     inspOpenAnalyticsBtn: $('insp-open-analytics-btn'),
     closeInspectorBtn: $('close-inspector-btn'),
@@ -276,6 +285,8 @@
     if (els.panePdf) els.panePdf.classList.toggle('hidden', tabName !== 'pdf');
     els.paneDrive.classList.toggle('hidden', tabName !== 'drive');
     els.paneSessions.classList.toggle('hidden', tabName !== 'sessions');
+    els.paneProfiles.classList.toggle('hidden', tabName !== 'profiles');
+    if (tabName === 'profiles') loadProfiles();
     if (tabName === 'analytics') {
       loadAnalyticsAndHistory();
     }
@@ -445,6 +456,31 @@
       .join('');
   }
 
+  function renderArchiveStatus() {
+    const a = Admin.meta.driveArchive || {};
+    let text = 'Son atışından 24 saat geçen kayıtlar Drive\'a yazılır, doğrulanır ve uygulamadan silinir.';
+    let color = '';
+    if (!Admin.meta.settings.driveWebhookUrl) {
+      text = 'Google Drive bağlı değil. Bağlanana kadar hiçbir kayıt silinmez.';
+      color = '#fbbf24';
+    } else if (a.error) {
+      text = `${a.error} Bekleyen ${a.waitingCount} kayıt silinmedi, uygulamada duruyor.`;
+      color = '#fbbf24';
+    } else if (a.lastArchivedAt) {
+      text += ` Son arşivleme: ${formatDateTimeTR(a.lastArchivedAt)} (${a.lastArchivedCount} kayıt).`;
+    }
+    els.driveArchiveStatus.textContent = text;
+    els.driveArchiveStatus.style.color = color;
+  }
+
+  function renderArchiveWarning(archive) {
+    const failed = archive?.ok === false;
+    els.anlArchiveWarning.classList.toggle('hidden', !failed);
+    els.anlArchiveWarning.textContent = failed
+      ? `⚠️ Drive arşivi okunamadı, 24 saatten eski kayıtlar eksik olabilir: ${archive.error}`
+      : '';
+  }
+
   function renderMeta() {
     if (!Admin.meta) return;
     const s = Admin.meta.settings;
@@ -461,6 +497,8 @@
     els.driveLinksBox.classList.toggle('hidden', !hasLinks);
     if (s.driveFolderUrl) els.driveFolderLink.href = s.driveFolderUrl;
     if (s.driveSheetUrl) els.driveSheetLink.href = s.driveSheetUrl;
+
+    renderArchiveStatus();
 
     // Sync logs
     const logs = Admin.meta.syncLogs || [];
@@ -556,6 +594,27 @@
   // ==========================================================================
   // ATHLETE SCORECARD INSPECTOR
   // ==========================================================================
+  function renderCorrections(corrections) {
+    const pills = (arrows) => arrows.map((a) => `<span class="arrow-pill ${arrowColorClass(a)}">${escapeHtml(a)}</span>`).join('');
+    els.inspCorrections.classList.toggle('hidden', corrections.length === 0);
+    els.inspCorrections.innerHTML = `
+      <div style="font-weight:700; color:var(--gold-300); margin-bottom:6px;">Puan Düzeltmeleri (${corrections.length})</div>
+      ${[...corrections]
+        .reverse()
+        .map(
+          (c) => `
+        <div style="display:flex; flex-wrap:wrap; align-items:center; gap:6px; padding:5px 0; font-size:0.78rem; border-top:1px solid var(--border-subtle);">
+          <span class="mono" style="color:var(--text-secondary);">${formatDateTimeTR(c.at)}</span>
+          <strong>Seri ${Number(c.endNumber)} ${c.action === 'delete' ? 'silindi' : 'düzeltildi'}</strong>
+          <span>${pills(c.before)}</span>
+          ${c.after ? `<span>→</span><span>${pills(c.after)}</span>` : ''}
+          ${c.by === 'admin' ? '<span>(yönetici)</span>' : ''}
+        </div>`
+        )
+        .join('')}
+    `;
+  }
+
   async function openInspector(athleteId) {
     try {
       const resp = await fetch(`/api/athletes/${encodeURIComponent(athleteId)}`);
@@ -600,6 +659,9 @@
           .join('');
       }
 
+      renderCorrections(ath.corrections || []);
+      els.inspReleaseBtn.classList.toggle('hidden', !ath.deviceLocked);
+
       els.inspectorModal.classList.remove('hidden');
     } catch {
       showToast('Sporcu bilgisi alınamadı.', 'error');
@@ -612,7 +674,10 @@
   async function downloadAdminFile(endpoint, fallbackName) {
     try {
       const resp = await adminFetch(endpoint);
-      if (!resp.ok) throw new Error('İndirme başarısız.');
+      if (!resp.ok) {
+        const data = await resp.json().catch(() => ({}));
+        throw new Error(data.error || 'İndirme başarısız.');
+      }
       const blob = await resp.blob();
       const url = URL.createObjectURL(blob);
       const a = document.createElement('a');
@@ -848,7 +913,81 @@
   // ==========================================================================
   // EVENT BINDINGS
   // ==========================================================================
+  // ==========================================================================
+  // REGISTERED ATHLETE PROFILES
+  // ==========================================================================
+  async function loadProfiles() {
+    try {
+      const data = await (await adminFetch('/api/admin/profiles')).json();
+      if (!data.ok) throw new Error(data.error);
+
+      let warning = '';
+      if (!data.ready) {
+        warning = "⚠️ Drive yedeği henüz okunamadı. Yedek yüklenene kadar yeni kayıt alınmaz ve mevcut yedeğin üzerine yazılmaz.";
+      } else if (!data.driveConnected) {
+        warning = data.isCloudHost
+          ? '⚠️ Google Drive bağlı değil. Render yeniden başladığında bu profiller silinir. Kalıcı olmaları için Drive bağlantısını kurun.'
+          : 'Google Drive bağlı değil. Profiller yalnızca bu bilgisayarda saklanıyor.';
+      } else if (data.isCloudHost && !data.driveUrlFromEnv) {
+        warning = '⚠️ Drive adresi yalnızca panelde kayıtlı ve Render yeniden başladığında kaybolur. Adresi Render ortam değişkenlerine GDRIVE_WEBHOOK_URL adıyla ekleyin.';
+      }
+      els.profilesDriveWarning.textContent = warning;
+      els.profilesDriveWarning.classList.toggle('hidden', !warning);
+
+      if (data.profiles.length === 0) {
+        els.profilesTbody.innerHTML = '<tr><td colspan="8" class="empty-state">Henüz kayıtlı profil yok.</td></tr>';
+        return;
+      }
+      els.profilesTbody.innerHTML = data.profiles
+        .map(
+          (p) => `
+          <tr>
+            <td><strong>${escapeHtml(p.name)}</strong>${p.rankTitle ? `<div style="font-size:0.74rem; color:var(--text-secondary);">${escapeHtml(p.rankTitle)}</div>` : ''}</td>
+            <td class="mono">${escapeHtml(p.username)}</td>
+            <td class="mono">${p.totals.sessions}</td>
+            <td class="mono">${p.totals.arrows}</td>
+            <td class="mono">${p.totals.averagePerArrow.toFixed(2)}</td>
+            <td class="mono" style="font-size:0.74rem;">${p.lastShotAt ? formatDateTimeTR(p.lastShotAt) : '—'}</td>
+            <td class="mono" style="font-size:0.74rem;">${formatDateTR(p.createdAt)}</td>
+            <td style="white-space:nowrap;">
+              <button type="button" class="btn-secondary" data-profile-reset="${escapeHtml(p.id)}" data-name="${escapeHtml(p.name)}" style="padding:5px 10px; font-size:0.76rem;">Şifre Sıfırla</button>
+              <button type="button" class="btn-secondary" data-profile-delete="${escapeHtml(p.id)}" data-name="${escapeHtml(p.name)}" style="padding:5px 10px; font-size:0.76rem; color:#fda4af;">Sil</button>
+            </td>
+          </tr>`
+        )
+        .join('');
+    } catch (err) {
+      showToast(err.message || 'Profiller yüklenemedi.', 'error');
+    }
+  }
+
+  async function handleProfileAction(e) {
+    const btn = e.target.closest('[data-profile-reset], [data-profile-delete]');
+    if (!btn) return;
+    const { name, profileReset, profileDelete } = btn.dataset;
+    try {
+      if (profileReset) {
+        if (!confirm(`${name} için yeni geçici şifre oluşturulsun mu? Eski şifre ve açık girişler geçersiz olur.`)) return;
+        const resp = await adminFetch(`/api/admin/profiles/${encodeURIComponent(profileReset)}/reset-password`, { method: 'POST' });
+        const data = await resp.json();
+        if (!data.ok) throw new Error(data.error);
+        alert(`${name} için geçici şifre: ${data.temporaryPassword}\n\nBu şifre bir daha gösterilmez. Sporcu giriş yaptıktan sonra Profilim bölümünden değiştirebilir.`);
+      } else {
+        if (!confirm(`${name} profili ve tüm oturum özetleri kalıcı olarak silinsin mi? Bu işlem geri alınamaz.`)) return;
+        const data = await (await adminFetch(`/api/admin/profiles/${encodeURIComponent(profileDelete)}`, { method: 'DELETE' })).json();
+        if (!data.ok) throw new Error(data.error);
+        showToast('Profil silindi.', 'success');
+      }
+      loadProfiles();
+    } catch (err) {
+      showToast(err.message || 'İşlem tamamlanamadı.', 'error');
+    }
+  }
+
   function bindEvents() {
+    els.profilesRefreshBtn.addEventListener('click', loadProfiles);
+    els.profilesTbody.addEventListener('click', handleProfileAction);
+
     // Gate Login
     els.gateLoginForm.addEventListener('submit', async (e) => {
       e.preventDefault();
@@ -989,6 +1128,25 @@
 
     els.driveSyncNowBtn.addEventListener('click', () => triggerDriveSync('manual'));
     els.quickDriveSyncBtn.addEventListener('click', () => triggerDriveSync('quick_header'));
+
+    els.driveArchiveNowBtn.addEventListener('click', async () => {
+      els.driveArchiveNowBtn.disabled = true;
+      try {
+        const resp = await adminFetch('/api/admin/drive/archive', { method: 'POST' });
+        const data = await resp.json();
+        if (!data.ok) throw new Error(data.error || 'Arşivleme başarısız.');
+        showToast(
+          data.archivedCount > 0
+            ? `${data.archivedCount} kayıt Drive arşivine taşındı.`
+            : 'Arşivlenecek 24 saatten eski atış yok.',
+          'success'
+        );
+      } catch (err) {
+        showToast(err.message, 'error');
+      } finally {
+        els.driveArchiveNowBtn.disabled = false;
+      }
+    });
 
     els.driveRestoreBtn.addEventListener('click', async () => {
       if (!confirm('Google Drive üzerindeki son yedek yüklenecek ve mevcut aktif liste güncellenecek. Onaylıyor musunuz?')) return;
@@ -1143,6 +1301,22 @@
         if (key) openAthleteAnalytics(key);
       });
     }
+    els.inspReleaseBtn.addEventListener('click', async () => {
+      if (!Admin.inspectingId) return;
+      if (!confirm('Bu ada ait skor kartını, aynı adla katılan ilk cihaz devralacak. Sporcu yeni cihazıyla hazır mı?')) return;
+      try {
+        const resp = await adminFetch(`/api/admin/athletes/${encodeURIComponent(Admin.inspectingId)}/release-device`, {
+          method: 'POST',
+        });
+        const data = await resp.json();
+        if (!data.ok) throw new Error(data.error);
+        els.inspReleaseBtn.classList.add('hidden');
+        showToast('İzin verildi. Sporcu yeni cihazda aynı ad, mod ve kategoriyle katılabilir.', 'success');
+      } catch (err) {
+        showToast(err.message || 'İzin verilemedi.', 'error');
+      }
+    });
+
     els.inspDeleteBtn.addEventListener('click', async () => {
       if (!Admin.inspectingId) return;
       if (!confirm('Bu sporcu aktif tablodan kaldırılsın mı? (Puanlı atışları 30+ günlük kalıcı geçmiş kasasında korunur; tamamen silmek için Analiz & Geçmiş sekmesinden Kalıcı Sil kullanabilirsiniz.)')) return;
@@ -1283,6 +1457,7 @@
       if (els.anlKpiAthletes) els.anlKpiAthletes.textContent = String(histData.summary?.uniqueAthletes ?? 0);
       if (els.anlKpiArrows) els.anlKpiArrows.textContent = String(histData.summary?.totalArrows ?? 0);
 
+      renderArchiveWarning(histData.archive);
       renderAnalyticsAthletesTable(athData.athletes || []);
       renderPersistentHistoryTable(histData.records || []);
 
@@ -1906,7 +2081,13 @@
       const records = histData.records.filter((r) => keys.has(r.nameKey));
       if (!reports.length) throw new Error('Seçilen sporcular için kayıt bulunamadı.');
 
+      const missing = [repData.archive, histData.archive].find((arch) => arch?.ok === false);
+      if (missing) showToast('Drive arşivi okunamadı. PDF yalnızca uygulamadaki kayıtları içeriyor.', 'error');
+
       const html = [
+        missing
+          ? `<p class="report-missing">⚠️ Bu rapor eksik olabilir. Drive arşivi okunamadı: ${escapeHtml(missing.error)}</p>`
+          : '',
         parts.summary ? teamSummaryHtml(reports, filterText) : '',
         ...(parts.analysis || parts.ends ? reports.map((r) => athleteReportHtml(r, parts)) : []),
         parts.history ? historyReportHtml(records) : '',

@@ -6,9 +6,12 @@ const fs = require('fs');
 const os = require('os');
 const crypto = require('crypto');
 const QRCode = require('qrcode');
+const { createProfileStore, mountProfileRoutes } = require('./lib/profiles');
+const scoreGuard = require('./lib/score-guard');
+const { createDriveArchive, canonicalJson, recordTime } = require('./lib/drive-archive');
 
 const PORT = Number(process.env.PORT) || 3000;
-const DATA_DIR = path.join(__dirname, 'data');
+const DATA_DIR = process.env.DATA_DIR || path.join(__dirname, 'data');
 const DB_FILE = path.join(DATA_DIR, 'archery-db.json');
 
 if (!fs.existsSync(DATA_DIR)) {
@@ -210,13 +213,15 @@ function createDefaultState() {
       lastDriveSyncStatus: null,
     },
     athletes: {}, // athleteId -> AthleteRecord (active scoreboard)
-    history: {},  // recordId -> Persistent HistoryRecord (kept 30+ days until Admin deletes)
+    history: {},  // recordId -> Persistent HistoryRecord (moved to the Drive archive 24h after the last shot)
     archives: [], // historical archived sessions
+    profiles: {}, // profileId -> registered athlete account + session summaries (never auto-deleted)
     syncLogs: [], // last 25 Google Drive sync logs
   };
 }
 
 let state = createDefaultState();
+let localDbLoaded = false; // false on a fresh disk (e.g. after a Render restart)
 
 function normalizeNameKey(name) {
   return String(name || '')
@@ -224,6 +229,19 @@ function normalizeNameKey(name) {
     .replace(/\s+/g, ' ')
     .toLocaleLowerCase('tr-TR');
 }
+
+// Registered athlete accounts. New sign-ups wait for the boot restore on a fresh disk,
+// otherwise a username that already exists in the Drive backup could be taken twice.
+const profileStore = createProfileStore({
+  getState: () => state,
+  isReady: () => driveBootRestoreDone || localDbLoaded,
+  persist: () => {
+    saveDatabaseNow();
+    if (state.settings.driveAutoSync) scheduleDriveAutoSync('profile_changed');
+    else if (state.settings.driveWebhookUrl) syncToGoogleDrive('profile_changed').catch(() => {});
+  },
+  normalizeNameKey,
+});
 
 // ============================================================================
 // ADMIN PIN SECURITY (salted scrypt hash — persisted locally AND in Drive backup
@@ -298,8 +316,13 @@ function upsertHistoryFromAthlete(athlete, status = 'active', sessionTitleOverri
     createdAt: athlete.createdAt || existing?.createdAt || new Date().toISOString(),
     updatedAt: athlete.updatedAt || new Date().toISOString(),
   };
+  const profileId = athlete.profileId || existing?.profileId;
+  if (profileId) rec.profileId = profileId;
+  const corrections = athlete.corrections || existing?.corrections;
+  if (corrections) rec.corrections = [...corrections];
   recomputeAthleteStats(rec);
   state.history[rec.id] = rec;
+  profileStore.recordSession(rec);
   return rec;
 }
 
@@ -339,7 +362,9 @@ function loadDatabase() {
         history: parsed.history && typeof parsed.history === 'object' ? parsed.history : {},
         archives: Array.isArray(parsed.archives) ? parsed.archives : [],
         syncLogs: Array.isArray(parsed.syncLogs) ? parsed.syncLogs : [],
+        profiles: parsed.profiles && typeof parsed.profiles === 'object' ? parsed.profiles : {},
       };
+      localDbLoaded = true;
       // Ensure persistent token secret exists
       if (!state.settings.tokenSecret) {
         state.settings.tokenSecret = crypto.randomBytes(24).toString('hex');
@@ -654,6 +679,40 @@ let driveRetryTimer = null;
 let driveRetryCount = 0;
 let driveBootRestoreDone = false;
 
+// activeRank: live rank of an athlete on the scoreboard, or null for an archived record
+function buildSheetRow(rec, activeRank = null) {
+  const disc = DISCIPLINES[rec.disciplineId] || DISCIPLINES.recurve_indoor;
+  const tsRef = rec.updatedAt || rec.createdAt;
+  const endsSummary = (rec.ends || [])
+    .map((e) => `S${e.endNumber}:[${e.arrows.join(',')}]=(${e.endTotal}) [${formatDateTimeTR(e.recordedAt)}]`)
+    .join(' | ');
+  const isActive = activeRank !== null;
+  return {
+    sessionTitle: `${rec.sessionTitle || state.settings.sessionTitle}${isActive ? '' : ' [Arşiv]'}`,
+    dateOnly: formatDateTR(tsRef),
+    timeOnly: formatTimeTR(tsRef),
+    date: formatDateTimeTR(tsRef),
+    createdAtFormatted: formatDateTimeTR(rec.createdAt),
+    updatedAtFormatted: formatDateTimeTR(tsRef),
+    mode: rec.mode === 'competition' ? 'Müsabaka' : 'Antrenman',
+    discipline: disc.name,
+    distance: disc.distance,
+    rank: isActive ? activeRank : 'Arşiv',
+    name: rec.name,
+    rankTitle: rec.rankTitle || '',
+    totalScore: rec.totalScore || 0,
+    firstHalf: rec.firstHalfScore || 0,
+    secondHalf: rec.secondHalfScore || 0,
+    tensAndXs: rec.tensAndXs || 0,
+    xs: rec.xs || 0,
+    arrowsShot: rec.arrowsShot || 0,
+    endsCompleted: rec.endsCompleted || 0,
+    averagePerArrow: rec.averagePerArrow || 0,
+    bestEnd: rec.bestEndScore || 0,
+    endsSummary,
+  };
+}
+
 function buildCloudSnapshot(triggerReason = 'auto') {
   backfillHistoryFromState();
   const snapshot = buildAllLeaderboards();
@@ -674,38 +733,9 @@ function buildCloudSnapshot(triggerReason = 'auto') {
     (a, b) => new Date(b.updatedAt || b.createdAt || 0) - new Date(a.updatedAt || a.createdAt || 0)
   );
 
-  const rows = allHistory.map((rec) => {
-    const disc = DISCIPLINES[rec.disciplineId] || DISCIPLINES.recurve_indoor;
-    const tsRef = rec.updatedAt || rec.createdAt;
-    const endsSummary = (rec.ends || [])
-      .map((e) => `S${e.endNumber}:[${e.arrows.join(',')}]=(${e.endTotal}) [${formatDateTimeTR(e.recordedAt)}]`)
-      .join(' | ');
-    const isActive = Boolean(state.athletes[rec.id]);
-    return {
-      sessionTitle: `${rec.sessionTitle || state.settings.sessionTitle}${isActive ? '' : ' [Arşiv]'}`,
-      dateOnly: formatDateTR(tsRef),
-      timeOnly: formatTimeTR(tsRef),
-      date: formatDateTimeTR(tsRef),
-      createdAtFormatted: formatDateTimeTR(rec.createdAt),
-      updatedAtFormatted: formatDateTimeTR(tsRef),
-      mode: rec.mode === 'competition' ? 'Müsabaka' : 'Antrenman',
-      discipline: disc.name,
-      distance: disc.distance,
-      rank: isActive ? (liveRankMap.get(rec.id) || '-') : 'Arşiv',
-      name: rec.name,
-      rankTitle: rec.rankTitle || '',
-      totalScore: rec.totalScore || 0,
-      firstHalf: rec.firstHalfScore || 0,
-      secondHalf: rec.secondHalfScore || 0,
-      tensAndXs: rec.tensAndXs || 0,
-      xs: rec.xs || 0,
-      arrowsShot: rec.arrowsShot || 0,
-      endsCompleted: rec.endsCompleted || 0,
-      averagePerArrow: rec.averagePerArrow || 0,
-      bestEnd: rec.bestEndScore || 0,
-      endsSummary,
-    };
-  });
+  const rows = allHistory.map((rec) =>
+    buildSheetRow(rec, state.athletes[rec.id] ? liveRankMap.get(rec.id) || '-' : null)
+  );
 
   return {
     app: 'MSU_DAMYO_OKCULUK_YG_APEX',
@@ -737,6 +767,7 @@ function buildCloudSnapshot(triggerReason = 'auto') {
       athletes: state.athletes,
       history: state.history,
       archives: state.archives,
+      profiles: state.profiles,
     },
   };
 }
@@ -773,6 +804,17 @@ async function syncToGoogleDrive(triggerReason = 'manual', options = {}) {
     driveSyncPending = true;
     driveSyncPendingReason = triggerReason;
     return { ok: true, queued: true, message: 'Açılış geri yüklemesi bekleniyor; senkronizasyon sıraya alındı.' };
+  }
+  // A manual/forced sync before the restore must read the backup first, never replace it blindly
+  if (!driveBootRestoreDone) {
+    const restored = await restoreFromGoogleDrive({ merge: true, silent: true });
+    if (!restored.ok && !restored.noBackup) {
+      return {
+        ok: false,
+        error: `Drive'daki mevcut yedek okunamadığı için üzerine yazılmadı: ${restored.error}`,
+      };
+    }
+    driveBootRestoreDone = true;
   }
 
   // Sequential queue: never drop shots while another Drive sync is in flight!
@@ -906,7 +948,8 @@ async function restoreFromGoogleDrive(options = {}) {
     clearTimeout(timeout);
     const data = await resp.json();
     if (!resp.ok || !data.ok || !data.backupState) {
-      return { ok: false, error: data.error || 'Drive üzerinde geri yüklenecek yedek bulunamadı.' };
+      const noBackup = resp.ok && (data.ok ? !data.backupState : /yedek dosyası bulunamadı/i.test(data.error || ''));
+      return { ok: false, noBackup, error: data.error || 'Drive üzerinde geri yüklenecek yedek bulunamadı.' };
     }
 
     const b = data.backupState;
@@ -941,6 +984,9 @@ async function restoreFromGoogleDrive(options = {}) {
         if (sec.tokenSecret) state.settings.tokenSecret = sec.tokenSecret;
       }
     }
+
+    // Profiles are always merged, so a restore can never drop a registered account
+    profileStore.mergeFrom(b.profiles);
 
     const cloudAthletes = b.athletes && typeof b.athletes === 'object' ? b.athletes : {};
     if (merge) {
@@ -979,6 +1025,7 @@ async function restoreFromGoogleDrive(options = {}) {
     }
 
     backfillHistoryFromState();
+    driveBootRestoreDone = true;
     state.settings.lastDriveSyncAt = data.syncedAt || new Date().toISOString();
     state.settings.lastDriveSyncStatus = 'Başarılı';
 
@@ -995,30 +1042,39 @@ async function restoreFromGoogleDrive(options = {}) {
       restoredAthletes: Object.keys(state.athletes).length,
       restoredHistory: Object.keys(state.history).length,
       restoredArchives: state.archives.length,
+      restoredProfiles: Object.keys(state.profiles || {}).length,
     };
   } catch (err) {
     return { ok: false, error: err.message };
   }
 }
 
+let driveBootRestoreRun = 0;
+
+// Keeps retrying until the backup is read (or Drive confirms there is none). Auto-sync stays
+// queued meanwhile, so an empty post-restart state can never overwrite the real backup.
 async function bootAutoRestoreFromDrive() {
-  if (!state.settings.driveWebhookUrl) {
-    driveBootRestoreDone = true;
-    return;
-  }
-  console.log('[DRIVE] Sunucu başlangıcında Google Drive bulut yedeği otomatik kontrol ediliyor...');
-  for (let attempt = 1; attempt <= 2; attempt++) {
+  const run = ++driveBootRestoreRun;
+  driveBootRestoreDone = false;
+  const retryDelaysMs = [2500, 10000, 30000, 60000, 300000];
+  for (let attempt = 1; state.settings.driveWebhookUrl && !driveBootRestoreDone; attempt++) {
+    console.log(`[DRIVE] Google Drive bulut yedeği kontrol ediliyor (deneme ${attempt})...`);
     const res = await restoreFromGoogleDrive({ merge: true, silent: true });
+    if (run !== driveBootRestoreRun) return; // a newer run (changed Drive URL) took over
     if (res.ok) {
       console.log(
-        `[DRIVE] Otomatik geri yükleme başarılı: ${res.restoredAthletes} aktif, ${res.restoredHistory} geçmiş kayıt.`
+        `[DRIVE] Otomatik geri yükleme başarılı: ${res.restoredAthletes} aktif, ${res.restoredHistory} geçmiş kayıt, ${res.restoredProfiles} profil.`
       );
       break;
     }
-    console.log(`[DRIVE] Açılış geri yükleme deneme ${attempt}/2: ${res.error}`);
-    if (attempt < 2) await new Promise((r) => setTimeout(r, 2500));
+    console.log(`[DRIVE] Geri yükleme yapılamadı: ${res.error}`);
+    if (res.noBackup) break;
+    const delay = retryDelaysMs[Math.min(attempt, retryDelaysMs.length) - 1];
+    await new Promise((r) => setTimeout(r, delay));
+    if (run !== driveBootRestoreRun) return;
   }
   driveBootRestoreDone = true;
+  broadcastAdminMeta();
   if (driveSyncPending) {
     const reason = driveSyncPendingReason || 'post_boot_flush';
     driveSyncPending = false;
@@ -1034,6 +1090,114 @@ function scheduleDriveAutoSync(reason = 'score_update') {
     syncToGoogleDrive(reason).catch(() => {});
   }, 1500);
 }
+
+// ============================================================================
+// 24-HOUR DRIVE ARCHIVE: stale shots move to Drive and leave the app only after
+// their Drive copy has been read back and verified. Profiles are never touched.
+// ============================================================================
+const ARCHIVE_AFTER_MS = 24 * 60 * 60 * 1000;
+const ARCHIVE_CHECK_MS = 60 * 1000;
+const ARCHIVE_RETRY_MS = 10 * 60 * 1000;
+
+const driveArchive = createDriveArchive({ getUrl: () => state.settings.driveWebhookUrl });
+let archiveInFlight = null;
+let archiveNextAttemptAt = 0;
+const archiveStatus = { lastArchivedAt: null, lastArchivedCount: 0, error: null, needsScriptUpdate: false };
+
+function isStaleRecord(rec) {
+  const ts = recordTime(rec);
+  return ts > 0 && Date.now() - ts >= ARCHIVE_AFTER_MS;
+}
+
+function toArchiveRecord(rec) {
+  return JSON.parse(JSON.stringify({ ...rec, status: 'archived' }));
+}
+
+function dropRecordsFromState(ids) {
+  for (const id of ids) {
+    delete state.history[id];
+    if (state.athletes[id]) {
+      delete state.athletes[id];
+      io.emit('athlete:removed', { athleteId: id, reason: 'auto_archive' });
+    }
+    for (const arch of state.archives) {
+      if (arch.athletes) delete arch.athletes[id];
+    }
+  }
+  state.archives = state.archives.filter((arch) => Object.keys(arch.athletes || {}).length > 0);
+  saveDatabaseNow();
+  broadcastLeaderboards();
+  broadcastAdminMeta();
+}
+
+async function archiveStaleRecords() {
+  backfillHistoryFromState();
+  const stale = Object.values(state.history).filter(isStaleRecord);
+  if (stale.length === 0) return { ok: true, archivedCount: 0 };
+
+  const shot = stale.filter((rec) => rec.arrowsShot > 0);
+  const sent = new Map(shot.map((rec) => [rec.id, toArchiveRecord(rec)]));
+  const items = [...sent.values()].map((record) => ({ record, row: buildSheetRow(record) }));
+
+  let archivedCount = 0;
+  let error = null;
+  try {
+    await driveArchive.store(items, (verifiedIds) => {
+      // Skip anything edited while the upload was running
+      const unchanged = verifiedIds.filter(
+        (id) => state.history[id] && canonicalJson(toArchiveRecord(state.history[id])) === canonicalJson(sent.get(id))
+      );
+      if (unchanged.length === 0) return;
+      dropRecordsFromState(unchanged);
+      archivedCount += unchanged.length;
+    });
+    // Joined but never shot: there is nothing to archive
+    const empty = stale.filter((rec) => {
+      const current = state.history[rec.id];
+      return rec.arrowsShot === 0 && current && current.arrowsShot === 0 && isStaleRecord(current);
+    });
+    if (empty.length > 0) dropRecordsFromState(empty.map((rec) => rec.id));
+  } catch (err) {
+    error = err;
+  }
+
+  if (archivedCount > 0) {
+    archiveStatus.lastArchivedAt = new Date().toISOString();
+    archiveStatus.lastArchivedCount = archivedCount;
+    appendSyncLog({
+      trigger: 'auto_archive',
+      ok: true,
+      message: `${archivedCount} kayıt Drive arşivinde doğrulandı ve uygulamadan silindi`,
+    });
+    scheduleDriveAutoSync('auto_archive');
+  }
+  if (error && error.message !== archiveStatus.error) {
+    appendSyncLog({ trigger: 'auto_archive', ok: false, message: error.message });
+  }
+  archiveStatus.error = error ? error.message : null;
+  archiveStatus.needsScriptUpdate = error?.code === 'SCRIPT_OUTDATED';
+  scheduleSave();
+  broadcastAdminMeta();
+  return error ? { ok: false, archivedCount, error: error.message } : { ok: true, archivedCount };
+}
+
+async function runDriveArchive() {
+  if (!state.settings.driveWebhookUrl) return { ok: false, error: 'Google Drive bağlı değil; hiçbir kayıt silinmedi.' };
+  if (!driveBootRestoreDone) return { ok: false, error: 'Açılış geri yüklemesi bekleniyor.' };
+  if (!archiveInFlight) {
+    archiveInFlight = archiveStaleRecords().finally(() => {
+      archiveInFlight = null;
+    });
+  }
+  const result = await archiveInFlight;
+  archiveNextAttemptAt = result.ok ? 0 : Date.now() + ARCHIVE_RETRY_MS;
+  return result;
+}
+
+setInterval(() => {
+  if (Date.now() < archiveNextAttemptAt || !state.settings.driveWebhookUrl || !driveBootRestoreDone) return;
+  runDriveArchive().catch((err) => console.error('[ARCHIVE]', err.message));
+}, ARCHIVE_CHECK_MS).unref();
 
 // ============================================================================
 // EXPRESS + SOCKET.IO SERVER
@@ -1209,6 +1373,10 @@ function getAdminMetaPayload() {
       driveSyncPending,
       driveBootRestoreDone,
     },
+    driveArchive: {
+      ...archiveStatus,
+      waitingCount: Object.values(state.history || {}).filter(isStaleRecord).length,
+    },
     historyCount: Object.keys(state.history || {}).length,
     archives: state.archives.map((a) => ({
       id: a.id,
@@ -1297,9 +1465,10 @@ app.get('/api/athletes/:id', (req, res) => {
   if (!athlete) {
     return res.status(404).json({ ok: false, error: 'Sporcu kaydı bulunamadı.' });
   }
+  const { ownerKeyHash, ...publicAthlete } = athlete;
   return res.json({
     ok: true,
-    athlete,
+    athlete: { ...publicAthlete, deviceLocked: Boolean(ownerKeyHash) },
     rankInfo: getAthleteRankInfo(athlete.id),
   });
 });
@@ -1355,11 +1524,23 @@ app.get('/api/drive-script', (req, res) => {
 // ============================================================================
 // ADMIN AUTH & MANAGEMENT API
 // ============================================================================
+const adminLoginLimiter = scoreGuard.createAttemptLimiter({ windowMs: 15 * 60 * 1000, maxPerClient: 8, maxTotal: 30 });
+
 app.post('/api/admin/login', (req, res) => {
+  const waitSeconds = adminLoginLimiter.blockedFor(req.ip);
+  if (waitSeconds > 0) {
+    res.setHeader('Retry-After', String(waitSeconds));
+    return res.status(429).json({
+      ok: false,
+      error: `Çok fazla hatalı PIN denemesi yapıldı. Lütfen ${Math.ceil(waitSeconds / 60)} dakika sonra tekrar deneyin.`,
+    });
+  }
   const pin = String(req.body?.pin || '').trim();
   if (!verifyAdminPin(pin)) {
+    adminLoginLimiter.fail(req.ip);
     return res.status(401).json({ ok: false, error: 'Hatalı yönetici PIN kodu.' });
   }
+  adminLoginLimiter.succeed(req.ip);
   const token = createAdminToken();
   res.json({
     ok: true,
@@ -1422,7 +1603,9 @@ app.put('/api/admin/settings', requireAdmin, (req, res) => {
   if (typeof publicUrl === 'string') {
     state.settings.publicUrl = publicUrl.trim() ? normalizePublicUrl(publicUrl) : '';
   }
+  let driveUrlChanged = false;
   if (typeof driveWebhookUrl === 'string') {
+    driveUrlChanged = driveWebhookUrl.trim() !== state.settings.driveWebhookUrl;
     state.settings.driveWebhookUrl = driveWebhookUrl.trim();
   }
   if (typeof driveAutoSync === 'boolean') {
@@ -1430,6 +1613,8 @@ app.put('/api/admin/settings', requireAdmin, (req, res) => {
   }
 
   saveDatabaseNow();
+  // A newly connected Drive may already hold a backup: merge it in before anything is written there
+  if (driveUrlChanged) bootAutoRestoreFromDrive().catch(() => {});
   broadcastLeaderboards();
   broadcastAdminMeta();
   io.emit('config:update', {
@@ -1462,6 +1647,7 @@ app.delete('/api/admin/athletes/:id', requireAdmin, (req, res) => {
   const deleteHistory = req.query.deleteHistory === 'true' || req.query.permanent === 'true';
   if (deleteHistory) {
     delete state.history[id];
+    profileStore.forgetSession(id);
   } else if (ath.arrowsShot > 0) {
     // Preserve scored sessions in permanent Admin history vault unless explicitly deleted there
     upsertHistoryFromAthlete(ath, 'archived', state.settings.sessionTitle);
@@ -1474,6 +1660,22 @@ app.delete('/api/admin/athletes/:id', requireAdmin, (req, res) => {
   broadcastLeaderboards();
   broadcastAdminMeta();
   scheduleDriveAutoSync('athlete_removed');
+  res.json({ ok: true });
+});
+
+// Lets a guest continue the same scorecard on another phone: the next device that joins
+// with the same name takes the card over
+app.post('/api/admin/athletes/:id/release-device', requireAdmin, (req, res) => {
+  const ath = state.athletes[req.params.id];
+  if (!ath) {
+    return res.status(404).json({ ok: false, error: 'Sporcu bulunamadı.' });
+  }
+  if (ath.profileId) {
+    return res.status(400).json({ ok: false, error: 'Bu kart bir profile bağlı; sporcu yeni cihazda profiline giriş yapmalı.' });
+  }
+  scoreGuard.releaseCard(ath);
+  saveDatabaseNow();
+  scheduleDriveAutoSync('device_released');
   res.json({ ok: true });
 });
 
@@ -1543,17 +1745,31 @@ app.get('/api/admin/archives/:id', requireAdmin, (req, res) => {
 });
 
 // ============================================================================
-// ADMIN-ONLY 30+ DAY PERSISTENT HISTORY VAULT & PER-ATHLETE ANALYTICS
+// ADMIN-ONLY PERSISTENT HISTORY (app + Drive archive) & PER-ATHLETE ANALYTICS
 // (Strictly protected by requireAdmin — never accessible to athletes)
 // ============================================================================
-function filterHistoryRecords({ days = '30', mode = 'all', discipline = 'all', q = '' } = {}) {
+// Express 4 does not catch rejected async handlers
+const asyncRoute = (handler) => (req, res, next) => handler(req, res, next).catch(next);
+
+/**
+ * Single read path for past shots: records still in the app merged with the Drive archive.
+ * Returns { records, total, archive }. archive.ok === false means Drive could not be read, so
+ * records older than 24 hours may be missing.
+ */
+async function filterHistoryRecords({ days = '30', mode = 'all', discipline = 'all', q = '' } = {}) {
+  const archive = await driveArchive.readAll();
   backfillHistoryFromState();
+  const merged = new Map(archive.records.map((rec) => [rec.id, rec]));
+  for (const rec of Object.values(state.history)) {
+    const archived = merged.get(rec.id);
+    if (!archived || recordTime(rec) >= recordTime(archived)) merged.set(rec.id, rec);
+  }
   const nowMs = Date.now();
   const daysNum = String(days).toLowerCase() === 'all' ? 0 : Math.max(0, Number(days) || 30);
   const cutoffMs = daysNum > 0 ? nowMs - daysNum * 24 * 60 * 60 * 1000 : 0;
   const query = String(q || '').trim().toLocaleLowerCase('tr-TR');
 
-  const records = Object.values(state.history || {})
+  const records = [...merged.values()]
     .filter((rec) => {
       const ts = new Date(rec.updatedAt || rec.createdAt || 0).getTime();
       if (cutoffMs > 0 && ts < cutoffMs) return false;
@@ -1567,7 +1783,11 @@ function filterHistoryRecords({ days = '30', mode = 'all', discipline = 'all', q
     })
     .sort((a, b) => new Date(b.updatedAt || b.createdAt || 0) - new Date(a.updatedAt || a.createdAt || 0));
 
-  return records;
+  return { records, total: merged.size, archive: { ok: archive.ok, error: archive.error || null } };
+}
+
+function sendArchiveUnavailable(res, archive) {
+  return res.status(502).json({ ok: false, error: `Drive arşivi okunamadı, liste eksik olurdu: ${archive.error}` });
 }
 
 function buildIndividualAthleteReport(records) {
@@ -1846,9 +2066,9 @@ function buildIndividualAthleteReport(records) {
   };
 }
 
-app.get('/api/admin/history', requireAdmin, (req, res) => {
+app.get('/api/admin/history', requireAdmin, asyncRoute(async (req, res) => {
   const { days = '30', mode = 'all', discipline = 'all', q = '' } = req.query;
-  const records = filterHistoryRecords({ days, mode, discipline, q });
+  const { records, total, archive } = await filterHistoryRecords({ days, mode, discipline, q });
   const uniqueAthletes = new Set(records.map((r) => r.nameKey || normalizeNameKey(r.name)));
   const totalArrows = records.reduce((acc, r) => acc + (r.arrowsShot || 0), 0);
 
@@ -1888,24 +2108,38 @@ app.get('/api/admin/history', requireAdmin, (req, res) => {
 
   res.json({
     ok: true,
+    archive,
     filter: { days, mode, discipline, q },
     summary: {
       totalRecords: items.length,
-      totalVaultRecords: Object.keys(state.history || {}).length,
+      totalVaultRecords: total,
       uniqueAthletes: uniqueAthletes.size,
       totalArrows,
     },
     records: items,
   });
-});
+}));
 
-app.delete('/api/admin/history/:id', requireAdmin, (req, res) => {
+app.delete('/api/admin/history/:id', requireAdmin, asyncRoute(async (req, res) => {
   const id = req.params.id;
-  const existed = Boolean(state.history?.[id] || state.athletes?.[id]);
+  const archive = await driveArchive.readAll();
+  if (!archive.ok && !state.history[id] && !state.athletes[id]) {
+    return res.status(502).json({ ok: false, error: `Drive arşivi okunamadığı için kayıt silinmedi: ${archive.error}` });
+  }
+  const archivedRec = archive.records.find((rec) => rec.id === id);
+  if (archivedRec) {
+    try {
+      await driveArchive.remove(archivedRec);
+    } catch (err) {
+      return res.status(502).json({ ok: false, error: `Kayıt Drive arşivinden silinemedi: ${err.message}` });
+    }
+  }
+  const existed = Boolean(archivedRec || state.history?.[id] || state.athletes?.[id]);
   if (!existed) {
     return res.status(404).json({ ok: false, error: 'Geçmiş kaydı bulunamadı.' });
   }
   if (state.history && state.history[id]) delete state.history[id];
+  profileStore.forgetSession(id);
   if (state.athletes && state.athletes[id]) {
     delete state.athletes[id];
     io.emit('athlete:removed', { athleteId: id });
@@ -1921,7 +2155,7 @@ app.delete('/api/admin/history/:id', requireAdmin, (req, res) => {
   broadcastAdminMeta();
   scheduleDriveAutoSync('history_deleted');
   res.json({ ok: true, remainingHistory: Object.keys(state.history || {}).length });
-});
+}));
 
 // One full report per athlete (best average first). Shared by the analytics table and the bulk PDF.
 function buildAthleteReports(records) {
@@ -1936,15 +2170,16 @@ function buildAthleteReports(records) {
     .sort((a, b) => b.averagePerArrow - a.averagePerArrow || b.totalArrows - a.totalArrows);
 }
 
-app.get('/api/admin/analytics/reports', requireAdmin, (req, res) => {
+app.get('/api/admin/analytics/reports', requireAdmin, asyncRoute(async (req, res) => {
   const { days = '30', mode = 'all', discipline = 'all', q = '' } = req.query;
-  const reports = buildAthleteReports(filterHistoryRecords({ days, mode, discipline, q }));
-  res.json({ ok: true, filter: { days, mode, discipline, q }, count: reports.length, reports });
-});
+  const { records, archive } = await filterHistoryRecords({ days, mode, discipline, q });
+  const reports = buildAthleteReports(records);
+  res.json({ ok: true, archive, filter: { days, mode, discipline, q }, count: reports.length, reports });
+}));
 
-app.get('/api/admin/analytics/athletes', requireAdmin, (req, res) => {
+app.get('/api/admin/analytics/athletes', requireAdmin, asyncRoute(async (req, res) => {
   const { days = '30', mode = 'all', discipline = 'all', q = '' } = req.query;
-  const records = filterHistoryRecords({ days, mode, discipline, q });
+  const { records, archive } = await filterHistoryRecords({ days, mode, discipline, q });
 
   const athletes = [];
   for (const rep of buildAthleteReports(records)) {
@@ -1978,29 +2213,32 @@ app.get('/api/admin/analytics/athletes', requireAdmin, (req, res) => {
 
   res.json({
     ok: true,
+    archive,
     filter: { days, mode, discipline, q },
     count: athletes.length,
     athletes,
   });
-});
+}));
 
-app.get('/api/admin/analytics/athlete/:nameKey', requireAdmin, (req, res) => {
+app.get('/api/admin/analytics/athlete/:nameKey', requireAdmin, asyncRoute(async (req, res) => {
   const { days = 'all', mode = 'all', discipline = 'all' } = req.query;
   const targetKey = normalizeNameKey(decodeURIComponent(req.params.nameKey || ''));
-  const allFiltered = filterHistoryRecords({ days, mode, discipline });
+  const { records: allFiltered, archive } = await filterHistoryRecords({ days, mode, discipline });
   const athleteRecs = allFiltered.filter((r) => (r.nameKey || normalizeNameKey(r.name)) === targetKey);
 
   if (athleteRecs.length === 0) {
+    if (!archive.ok) return sendArchiveUnavailable(res, archive);
     return res.status(404).json({ ok: false, error: 'Seçilen sporcu için kayıt bulunamadı.' });
   }
 
   const report = buildIndividualAthleteReport(athleteRecs);
-  res.json({ ok: true, report });
-});
+  res.json({ ok: true, report, archive });
+}));
 
-app.get('/api/admin/export/history-csv', requireAdmin, (req, res) => {
+app.get('/api/admin/export/history-csv', requireAdmin, asyncRoute(async (req, res) => {
   const { days = '30', mode = 'all', discipline = 'all', q = '' } = req.query;
-  const records = filterHistoryRecords({ days, mode, discipline, q });
+  const { records, archive } = await filterHistoryRecords({ days, mode, discipline, q });
+  if (!archive.ok) return sendArchiveUnavailable(res, archive);
 
   const headers = [
     'Durum',
@@ -2071,12 +2309,13 @@ app.get('/api/admin/export/history-csv', requireAdmin, (req, res) => {
   res.setHeader('Content-Type', 'text/csv; charset=utf-8');
   res.setHeader('Content-Disposition', `attachment; filename="MSU_DAMYO_Gecmis_${days}Gun_${stamp}.csv"`);
   res.send('\uFEFF' + lines.join('\r\n'));
-});
+}));
 
-app.get('/api/admin/export/athlete-csv/:nameKey', requireAdmin, (req, res) => {
+app.get('/api/admin/export/athlete-csv/:nameKey', requireAdmin, asyncRoute(async (req, res) => {
   const { days = 'all' } = req.query;
   const targetKey = normalizeNameKey(decodeURIComponent(req.params.nameKey || ''));
-  const allFiltered = filterHistoryRecords({ days });
+  const { records: allFiltered, archive } = await filterHistoryRecords({ days });
+  if (!archive.ok) return sendArchiveUnavailable(res, archive);
   const athleteRecs = allFiltered.filter((r) => (r.nameKey || normalizeNameKey(r.name)) === targetKey);
   if (athleteRecs.length === 0) {
     return res.status(404).json({ ok: false, error: 'Sporcu kaydı bulunamadı.' });
@@ -2131,12 +2370,18 @@ app.get('/api/admin/export/athlete-csv/:nameKey', requireAdmin, (req, res) => {
   res.setHeader('Content-Type', 'text/csv; charset=utf-8');
   res.setHeader('Content-Disposition', `attachment; filename="Analiz_${safeName}_${stamp}.csv"`);
   res.send('\uFEFF' + lines.join('\r\n'));
-});
+}));
 
 app.post('/api/admin/drive/sync', requireAdmin, async (req, res) => {
   const result = await syncToGoogleDrive(req.body?.reason || 'manual', { force: true });
   res.status(result.ok ? 200 : 400).json(result);
 });
+
+// Runs the 24-hour archive check now (e.g. right after updating the Apps Script)
+app.post('/api/admin/drive/archive', requireAdmin, asyncRoute(async (req, res) => {
+  const result = await runDriveArchive();
+  res.status(result.ok ? 200 : 400).json(result);
+}));
 
 app.post('/api/admin/drive/restore', requireAdmin, async (req, res) => {
   const result = await restoreFromGoogleDrive({ merge: req.body?.merge === true });
@@ -2245,6 +2490,7 @@ app.post('/api/admin/import/json', requireAdmin, (req, res) => {
   if (!backup || typeof backup.athletes !== 'object') {
     return res.status(400).json({ ok: false, error: 'Geçersiz yedek JSON formatı.' });
   }
+  profileStore.mergeFrom(backup.profiles);
   state.athletes = backup.athletes;
   for (const ath of Object.values(state.athletes)) {
     recomputeAthleteStats(ath);
@@ -2270,6 +2516,23 @@ app.post('/api/admin/import/json', requireAdmin, (req, res) => {
   });
 });
 
+// Registered athlete profiles: sign-up, login, own profile & admin management
+mountProfileRoutes(app, {
+  store: profileStore,
+  requireAdmin,
+  matchesJoinCode,
+  onChange: () => {
+    broadcastLeaderboards();
+    broadcastAdminMeta();
+  },
+  getAdminInfo: () => ({
+    driveConnected: Boolean(state.settings.driveWebhookUrl),
+    driveUrlFromEnv: Boolean(process.env.GDRIVE_WEBHOOK_URL),
+    isCloudHost: Boolean(process.env.RENDER || process.env.RENDER_EXTERNAL_URL),
+    ready: driveBootRestoreDone || localDbLoaded,
+  }),
+});
+
 // Serve Admin Page
 app.get('/admin', (req, res) => {
   res.sendFile(path.join(__dirname, 'public', 'admin.html'));
@@ -2279,7 +2542,20 @@ app.get('/admin', (req, res) => {
 // REAL-TIME SOCKET.IO EVENTS
 // ============================================================================
 io.on('connection', (socket) => {
-  let boundAthleteId = null;
+  let boundAthleteId = null; // set only by a join that proved ownership of the card
+
+  // Athlete ids are public on the leaderboard, so an id alone never authorizes a change
+  function editorOf(athlete, payload) {
+    if (isValidAdminToken(payload.adminToken)) return 'admin';
+    const owns =
+      athlete.id === boundAthleteId ||
+      (athlete.profileId
+        ? profileStore.resolveToken(payload.profileToken).profile?.id === athlete.profileId
+        : scoreGuard.holdsCard(athlete, payload.deviceKey));
+    return owns ? 'athlete' : null;
+  }
+
+  const NOT_OWNER_ERROR = 'Bu skor kartını yalnızca sahibi değiştirebilir. Kart sizinse sayfayı yenileyip tekrar deneyin.';
 
   // Send immediate live snapshot to any new connection
   socket.emit('leaderboards:update', buildAllLeaderboards());
@@ -2298,8 +2574,30 @@ io.on('connection', (socket) => {
   // Athlete joins or resumes
   socket.on('athlete:join', (payload = {}, ack) => {
     try {
-      const rawName = String(payload.name || '').trim().replace(/\s+/g, ' ');
-      const rankTitle = String(payload.rankTitle || '').trim().slice(0, 40);
+      // A profile token ties the scorecard to a registered account; without one the athlete is a guest
+      let profile = null;
+      if (payload.profileToken) {
+        const resolved = profileStore.resolveToken(payload.profileToken);
+        if (!resolved.profile) {
+          if (typeof ack === 'function') {
+            ack(
+              resolved.notReady
+                ? { ok: false, notReady: true, error: profileStore.NOT_READY_ERROR }
+                : { ok: false, profileInvalid: true, error: 'Profil oturumunuz sona erdi. Lütfen yeniden giriş yapın.' }
+            );
+          }
+          return;
+        }
+        profile = resolved.profile;
+      }
+      const profileId = profile ? profile.id : null;
+      const deviceKey = payload.deviceKey;
+      const holdsGuestCard = (a) => !a.profileId && (a.id === boundAthleteId || scoreGuard.holdsCard(a, deviceKey));
+      const sameOwnerType = (a) => (a.profileId || null) === profileId;
+      const canUse = (a) => sameOwnerType(a) && (Boolean(profile) || holdsGuestCard(a) || !scoreGuard.isClaimed(a));
+
+      const rawName = profile ? profile.name : String(payload.name || '').trim().replace(/\s+/g, ' ');
+      const rankTitle = profile ? profile.rankTitle || '' : String(payload.rankTitle || '').trim().slice(0, 40);
       const mode = payload.mode === 'training' ? 'training' : 'competition';
       const disciplineId = DISCIPLINES[payload.disciplineId] ? payload.disciplineId : null;
       const requestedId = typeof payload.athleteId === 'string' ? payload.athleteId.trim() : '';
@@ -2326,6 +2624,7 @@ io.on('connection', (socket) => {
       const isResumingExistingId = Boolean(
         requestedId &&
           state.athletes[requestedId] &&
+          ((profile && sameOwnerType(state.athletes[requestedId])) || holdsGuestCard(state.athletes[requestedId])) &&
           state.athletes[requestedId].mode === mode &&
           state.athletes[requestedId].disciplineId === disciplineId
       );
@@ -2342,26 +2641,49 @@ io.on('connection', (socket) => {
 
       let athlete = null;
 
+      const sameBoard = (a) => a.mode === mode && a.disciplineId === disciplineId;
+      const requested = requestedId ? state.athletes[requestedId] : null;
+
       // 1. Resume by existing athleteId if same mode & discipline
-      if (requestedId && state.athletes[requestedId]) {
-        const existing = state.athletes[requestedId];
-        if (existing.mode === mode && existing.disciplineId === disciplineId) {
-          athlete = existing;
-          athlete.name = rawName.slice(0, 60);
-          if (rankTitle) athlete.rankTitle = rankTitle;
-          athlete.updatedAt = new Date().toISOString();
+      if (requested && sameBoard(requested) && canUse(requested)) {
+        athlete = requested;
+        athlete.name = rawName.slice(0, 60);
+        if (rankTitle) athlete.rankTitle = rankTitle;
+        athlete.updatedAt = new Date().toISOString();
+      }
+
+      // 2. Or match by account (profiles) / same name among guests (case-insensitive TR)
+      if (!athlete) {
+        const targetKey = normalizeNameKey(rawName);
+        const matches = Object.values(state.athletes).filter(
+          (a) => sameBoard(a) && sameOwnerType(a) && (profile || normalizeNameKey(a.name) === targetKey)
+        );
+        athlete = matches.find(canUse) || null;
+        if (!athlete && matches.length > 0) {
+          if (typeof ack === 'function') {
+            ack({
+              ok: false,
+              cardOwned: true,
+              error:
+                'Bu isimle başka bir cihazda açılmış skor kartı var. Kart sizinse yöneticiden "Cihaz Değişimine İzin Ver" demesini isteyin; değilse adınıza ayırt edici bir ek yazın.',
+            });
+          }
+          return;
         }
       }
 
-      // 2. Or match same name (case-insensitive TR) in same mode & discipline
-      if (!athlete) {
-        const normalizedTarget = rawName.toLocaleLowerCase('tr-TR');
-        athlete = Object.values(state.athletes).find(
-          (a) =>
-            a.mode === mode &&
-            a.disciplineId === disciplineId &&
-            a.name.toLocaleLowerCase('tr-TR') === normalizedTarget
-        );
+      // 2b. Signing in mid-session moves this device's guest scorecard into the profile
+      if (!athlete && profile && requested && sameBoard(requested) && !requested.profileId) {
+        const unclaimedNamesake =
+          !scoreGuard.isClaimed(requested) && normalizeNameKey(requested.name) === normalizeNameKey(rawName);
+        if (holdsGuestCard(requested) || unclaimedNamesake) {
+          athlete = requested;
+          athlete.profileId = profile.id;
+          scoreGuard.releaseCard(athlete); // from now on the profile login is the proof of ownership
+          athlete.name = profile.name;
+          athlete.rankTitle = rankTitle;
+          athlete.updatedAt = new Date().toISOString();
+        }
       }
 
       // 3. Create new athlete record
@@ -2391,8 +2713,11 @@ io.on('connection', (socket) => {
           createdAt: new Date().toISOString(),
           updatedAt: new Date().toISOString(),
         };
+        if (profileId) athlete.profileId = profileId;
         state.athletes[id] = athlete;
       }
+
+      if (!athlete.profileId) scoreGuard.claimCard(athlete, deviceKey);
 
       // Bind socket presence
       if (boundAthleteId && boundAthleteId !== athlete.id) {
@@ -2434,6 +2759,10 @@ io.on('connection', (socket) => {
       const athlete = state.athletes[athleteId];
       if (!athlete) {
         if (typeof ack === 'function') ack({ ok: false, error: 'Sporcu oturumu bulunamadı. Lütfen yeniden katılın.' });
+        return;
+      }
+      if (!editorOf(athlete, payload)) {
+        if (typeof ack === 'function') ack({ ok: false, error: NOT_OWNER_ERROR });
         return;
       }
 
@@ -2535,7 +2864,12 @@ io.on('connection', (socket) => {
         if (typeof ack === 'function') ack({ ok: false, error: 'Sporcu bulunamadı.' });
         return;
       }
-      if (athlete.mode === 'competition' && state.settings.competitionLocked && !isValidAdminToken(payload.adminToken)) {
+      const editor = editorOf(athlete, payload);
+      if (!editor) {
+        if (typeof ack === 'function') ack({ ok: false, error: NOT_OWNER_ERROR });
+        return;
+      }
+      if (athlete.mode === 'competition' && state.settings.competitionLocked && editor !== 'admin') {
         if (typeof ack === 'function') ack({ ok: false, error: 'Müsabaka kilitli olduğu için düzenleme yapılamaz.' });
         return;
       }
@@ -2560,9 +2894,14 @@ io.on('connection', (socket) => {
         return;
       }
 
+      const before = athlete.ends[idx].arrows;
+      const after = sortArrowsWA(normalized);
+      if (before.join() !== after.join()) {
+        scoreGuard.recordCorrection(athlete, { action: 'edit', endNumber, before, after, by: editor });
+      }
       athlete.ends[idx] = {
         ...athlete.ends[idx],
-        arrows: sortArrowsWA(normalized),
+        arrows: after,
         editedAt: new Date().toISOString(),
       };
       athlete.updatedAt = new Date().toISOString();
@@ -2594,6 +2933,11 @@ io.on('connection', (socket) => {
         if (typeof ack === 'function') ack({ ok: false, error: 'Sporcu bulunamadı.' });
         return;
       }
+      const editor = editorOf(athlete, payload);
+      if (!editor) {
+        if (typeof ack === 'function') ack({ ok: false, error: NOT_OWNER_ERROR });
+        return;
+      }
       if (athlete.mode === 'competition' && state.settings.competitionLocked) {
         if (typeof ack === 'function') ack({ ok: false, error: 'Müsabaka kilitli.' });
         return;
@@ -2602,7 +2946,9 @@ io.on('connection', (socket) => {
         if (typeof ack === 'function') ack({ ok: false, error: 'Silinecek seri yok.' });
         return;
       }
-      athlete.ends.pop();
+      const endNumber = athlete.ends.length;
+      const removed = athlete.ends.pop();
+      scoreGuard.recordCorrection(athlete, { action: 'delete', endNumber, before: removed.arrows, after: null, by: editor });
       athlete.updatedAt = new Date().toISOString();
       recomputeAthleteStats(athlete);
       upsertHistoryFromAthlete(athlete, 'active', state.settings.sessionTitle);
@@ -2680,7 +3026,5 @@ server.listen(PORT, '0.0.0.0', () => {
   console.log(`====================================================================`);
 
   // Automatically restore latest cloud vault from Google Drive on every boot (zero data loss on Render restarts!)
-  bootAutoRestoreFromDrive().catch(() => {
-    driveBootRestoreDone = true;
-  });
+  bootAutoRestoreFromDrive().catch((err) => console.error('[DRIVE] Açılış geri yükleme hatası:', err.message));
 });
