@@ -24,6 +24,8 @@ Milli Savunma Üniversitesi Deniz Astsubay Meslek Yüksekokulu Okçuluk Takımı
   - Tüm sporcuların canlı puanları, detaylı seri/ok inceleme, anlık atış akışı, **akıllı çoklu cihaz QR kodu (Online HTTPS + Yerel Wi-Fi otomatik algılama)**, **tam ekran QR büyütme**, **sporcu katılım şifresi / QR otomatik doğrulama**, WhatsApp/tek tık davet paylaşımı, müsabaka kilidi, arşivleme ve 4 kategoriyi aynı anda gösteren **Projeksiyon / Salon Ekranı**.
 - **☁️ Google Drive Otomatik Bulut Hafıza:**
   - `scripts/google-drive-sync.gs` Apps Script köprüsü ile kişisel Google Drive'ınızda otomatik **`MSU_DAMYO_Okculuk_Kayitlari`** klasörü, canlı **Google E-Tablo (Sheets)** ve tek tıkla geri yüklenebilir **JSON Bulut Yedeği** oluşturur.
+  - **24 saat sonra arşiv:** Son atışının üzerinden 24 saat geçen kayıtlar Drive'daki aylık `Atis_Arsivi_YYYY-AA.json` dosyasına ve E-Tablo'nun **Kalıcı Arşiv** sekmesine yazılır. Kayıt Drive'dan geri okunup doğrulandıktan sonra uygulamadan silinir; doğrulanamazsa silinmez. Yönetici analizleri ve CSV çıktıları arşivi de içerir. Sunucu uykudaysa arşivleme uyandığında yapılır.
+  - **Drive'ı daha önce bağladıysanız** arşivleme için Apps Script kodunu güncelleyin: yönetici panelinden güncel kodu kopyalayıp aynı projeye yapıştırın, ardından *Dağıt → Dağıtımları yönet → Düzenle → Yeni sürüm* ile dağıtın. Link değişmez.
 
 ---
 
@@ -68,3 +70,4 @@ npm start
 - **Sporcu & Giriş Ekranı:** `http://localhost:3000/`
 - **Yönetici Komuta Paneli:** `http://localhost:3000/admin` (Varsayılan PIN: `2026`)
 - **Otomatik Doğrulama & Yük Testi:** `npm test`
+- **Drive Arşiv Testi (sunucu gerektirmez):** `npm run test:archive`
