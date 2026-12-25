@@ -284,6 +284,7 @@
 
       <!-- TAB 1: SCORING PAD -->
       <section id="pane-scoring">
+        <div id="match-panel" class="panel-card match-panel hidden"></div>
         <div class="scoring-layout">
           <div class="panel-card">
             <div class="end-header">
@@ -293,6 +294,8 @@
               </div>
               <div id="current-end-sum" class="end-sum-badge">Seri: 0</div>
             </div>
+
+            <div id="pending-bar" class="pending-bar hidden" role="status"></div>
 
             <div id="lock-warning-banner" class="wa-rule-note hidden" style="border-left-color:var(--crimson-400); color:#fda4af;">
               🔒 Müsabaka puan girişi yönetici tarafından kilitlendi. Sıralamayı ve skor kartınızı izleyebilirsiniz.
@@ -380,6 +383,7 @@
 
           <div id="lb-discipline-tabs" class="filter-bar"></div>
           <div id="lb-podium" class="podium-grid"></div>
+          <div id="lb-brackets"></div>
           <div class="table-scroll">
             <table class="data-table">
               <thead>
@@ -575,6 +579,10 @@
         <div id="profile-kpis" class="kpi-strip"></div>
         <p id="profile-empty" class="empty-state hidden">Henüz kayıtlı atışın yok. İlk serini kaydettiğinde istatistiklerin burada görünür.</p>
 
+        <div id="profile-coach" class="hidden"></div>
+        <h3 class="form-section-label">Rozetlerim</h3>
+        <div id="profile-badges" class="badge-grid"></div>
+
         <div id="profile-stats" class="hidden">
           <h3 class="form-section-label">İsabet Dağılımı</h3>
           <div id="profile-distribution" style="margin-bottom:16px;"></div>
@@ -627,6 +635,8 @@
   <script src="/socket.io/socket.io.js"></script>
   <script src="/js/sound-engine.js"></script>
   <script src="/js/profile.js"></script>
+  <script src="/js/bracket-view.js"></script>
+  <script src="/js/match.js"></script>
   <script src="/js/app.js"></script>
 </body>
 </html>

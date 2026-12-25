@@ -98,6 +98,7 @@
     <!-- Admin Section Tabs -->
     <div class="admin-tabs">
       <button type="button" class="filter-tab active" data-adm-tab="live">📊 Canlı Sıralama &amp; İzleme</button>
+      <button type="button" class="filter-tab" data-adm-tab="brackets">⚔️ Eleme Maçları</button>
       <button type="button" class="filter-tab" data-adm-tab="analytics">📈 Sporcu Analiz &amp; 30+ Gün Geçmiş</button>
       <button type="button" class="filter-tab" data-adm-tab="pdf">📄 Toplu PDF Analizleri</button>
       <button type="button" class="filter-tab" data-adm-tab="drive">☁️ Google Drive Bulut Hafıza &amp; Excel</button>
@@ -108,6 +109,29 @@
     <!-- ====================================================================
          ADMIN TAB: REGISTERED ATHLETE PROFILES
          ==================================================================== -->
+    <section id="adm-pane-brackets" class="panel-card hidden">
+      <h2 style="margin:0 0 4px; font-family:var(--font-display); font-size:1.15rem; color:var(--gold-300);">Eleme Maçları</h2>
+      <p style="margin:0 0 14px; font-size:0.8rem; color:var(--text-secondary);">Eşleşmeler müsabaka sıralamasından kurulur. Sporcular puanlarını telefonlarından girer; maça dokunarak puanı düzeltebilir veya hakem kararı verebilirsiniz.</p>
+      <form id="bk-create-form" class="bk-create">
+        <label class="form-section-label">Kategori<select id="bk-discipline" class="input-field"></select></label>
+        <label class="form-section-label">Tabloya girecek sporcu
+          <select id="bk-size" class="input-field">
+            <option value="4">İlk 4</option>
+            <option value="8" selected>İlk 8</option>
+            <option value="16">İlk 16</option>
+            <option value="32">İlk 32</option>
+          </select>
+        </label>
+        <label class="form-section-label">İlk hedef numarası<input id="bk-target" class="input-field" type="number" min="1" max="200" value="1" required /></label>
+        <button type="submit" class="btn-primary">Tabloyu Oluştur</button>
+      </form>
+      <div id="bk-toolbar" class="bk-toolbar hidden">
+        <select id="bk-select" class="input-field" aria-label="Eleme tablosu"></select>
+        <button type="button" id="bk-delete-btn" class="btn-secondary" style="color:#fda4af;">🗑️ Tabloyu Sil</button>
+      </div>
+      <div id="bk-admin-view"></div>
+    </section>
+
     <section id="adm-pane-profiles" class="panel-card hidden">
       <div style="display:flex; align-items:center; justify-content:space-between; flex-wrap:wrap; gap:10px; margin-bottom:12px;">
         <div>
@@ -117,10 +141,19 @@
         <button type="button" id="profiles-refresh-btn" class="btn-secondary">🔄 Yenile</button>
       </div>
       <div id="profiles-drive-warning" class="wa-rule-note hidden" role="status" style="margin-bottom:12px;"></div>
+      <div id="compare-box" class="compare-box hidden">
+        <strong>Haftalık ok ortalaması (son 12 hafta)</strong>
+        <div id="compare-legend" class="compare-legend"></div>
+        <div id="compare-chart" class="compare-chart"></div>
+        <details>
+          <summary>Değerleri tablo olarak göster</summary>
+          <div class="table-scroll"><table id="compare-table" class="data-table"></table></div>
+        </details>
+      </div>
       <div class="table-scroll">
         <table class="data-table">
           <thead>
-            <tr><th>Sporcu</th><th>Kullanıcı Adı</th><th>Oturum</th><th>Toplam Ok</th><th>Ok Ort.</th><th>Son Atış</th><th>Kayıt</th><th>İşlemler</th></tr>
+            <tr><th>Sporcu</th><th>Kullanıcı Adı</th><th>Oturum</th><th>Toplam Ok</th><th>Ok Ort.</th><th>Son 30 Gün</th><th>Hedefler</th><th>Son Atış</th><th>Karşılaştır</th><th>İşlemler</th></tr>
           </thead>
           <tbody id="profiles-tbody"></tbody>
         </table>
@@ -667,6 +700,7 @@
         <div class="mode-switch-bar" style="margin:0; min-width:240px;">
           <button type="button" class="mode-switch-btn proj-mode-btn active" data-proj-mode="competition">🏆 Müsabaka</button>
           <button type="button" class="mode-switch-btn proj-mode-btn" data-proj-mode="training">🎯 Antrenman</button>
+          <button type="button" class="mode-switch-btn proj-mode-btn" data-proj-mode="brackets">⚔️ Eleme</button>
         </div>
         <button type="button" id="proj-fullscreen-btn" class="btn-secondary">⛶ Tam Ekran</button>
         <button type="button" id="close-projector-btn" class="btn-secondary" style="border-color:var(--crimson-400); color:#fda4af;">✕ Kapat</button>
@@ -674,6 +708,7 @@
     </div>
 
     <div id="projector-grid" class="projector-grid"></div>
+    <div id="projector-brackets" class="projector-brackets hidden"></div>
 
     <div class="projector-brand-ticker">
       <span>★ OFFICIAL SCORING &amp; TELEMETRY BY Y·G APEX™</span>
@@ -699,6 +734,42 @@
   </div>
 
   <script src="/socket.io/socket.io.js"></script>
+  <div id="bk-modal" class="modal-backdrop hidden" role="dialog" aria-modal="true" aria-labelledby="bk-modal-title">
+    <form id="bk-modal-form" class="modal-card">
+      <div class="modal-header">
+        <div>
+          <div id="bk-modal-title" style="font-family:var(--font-display); font-size:1.15rem; font-weight:700;"></div>
+          <div id="bk-modal-status" style="font-size:0.8rem; color:var(--gold-300);"></div>
+        </div>
+        <button type="button" id="bk-modal-close" class="icon-btn" aria-label="Kapat">✕</button>
+      </div>
+      <div id="bk-modal-grid" class="bk-modal-grid"></div>
+      <button type="submit" class="btn-primary">Puanları Kaydet</button>
+      <div id="bk-modal-decide" class="bk-modal-actions">
+        <span style="flex:1 1 100%; font-size:0.78rem; color:var(--text-secondary);">Hakem kararı: tek ok eşitliğinde merkeze yakın ok veya hükmen galibiyet</span>
+        <button type="button" id="bk-win-a" class="btn-secondary"></button>
+        <button type="button" id="bk-win-b" class="btn-secondary"></button>
+      </div>
+    </form>
+  </div>
+
+  <div id="coach-modal" class="modal-backdrop hidden" role="dialog" aria-modal="true" aria-labelledby="coach-title">
+    <form id="coach-form" class="modal-card" style="display:grid; gap:12px;">
+      <div class="modal-header">
+        <div id="coach-title" style="font-family:var(--font-display); font-size:1.15rem; font-weight:700;"></div>
+        <button type="button" id="coach-close" class="icon-btn" aria-label="Kapat">✕</button>
+      </div>
+      <label class="form-section-label">Haftalık ok hedefi<input id="coach-weekly" class="input-field" type="number" min="0" max="5000" step="1" /></label>
+      <div id="coach-scores" style="display:grid; gap:12px;"></div>
+      <label class="form-section-label">Sporcuya not<textarea id="coach-note" class="input-field" rows="3" maxlength="500"></textarea></label>
+      <p style="margin:0; font-size:0.78rem; color:var(--text-secondary);">Boş bırakılan hedef gösterilmez.</p>
+      <button type="submit" class="btn-primary">Kaydet</button>
+    </form>
+  </div>
+
+  <script src="/js/bracket-view.js"></script>
+  <script src="/js/admin-brackets.js"></script>
+  <script src="/js/coach.js"></script>
   <script src="/js/admin.js"></script>
 </body>
 </html>

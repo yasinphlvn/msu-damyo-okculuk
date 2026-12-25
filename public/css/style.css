@@ -1982,3 +1982,94 @@ button {
 .profile-settings { margin: 16px 0 12px; }
 .profile-settings summary { cursor: pointer; padding: 8px 0; font-size: 0.88rem; font-weight: 600; color: var(--gold-300); }
 .profile-settings .profile-form { padding-top: 8px; }
+
+/* ==========================================================================
+   Bekleyen seriler, eleme maçları, hedefler ve gelişim karşılaştırması
+   ========================================================================== */
+.pending-bar {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 8px;
+  margin-bottom: 12px;
+  padding: 10px 12px;
+  border-radius: 10px;
+  font-size: 0.84rem;
+  color: #fde68a;
+  background: rgba(251, 191, 36, 0.12);
+  border: 1px solid rgba(251, 191, 36, 0.4);
+}
+.pending-bar span { flex: 1 1 200px; }
+.pending-bar .btn-secondary { padding: 7px 11px; font-size: 0.78rem; }
+
+.bk-scroll { overflow-x: auto; padding-bottom: 6px; }
+.bk-board { display: flex; gap: 18px; min-width: max-content; }
+.bk-round { display: flex; flex-direction: column; width: 230px; }
+.bk-round h4 { margin: 0 0 8px; font-family: var(--font-display); font-size: 0.86rem; color: var(--gold-300); }
+.bk-matches { flex: 1; display: flex; flex-direction: column; justify-content: space-around; gap: 10px; margin-bottom: 12px; }
+.bk-match {
+  display: block;
+  width: 100%;
+  padding: 0;
+  overflow: hidden;
+  text-align: left;
+  font: inherit;
+  color: var(--text-primary);
+  border-radius: 10px;
+  background: var(--surface-inset);
+  border: 1px solid var(--border-slate);
+}
+button.bk-match { cursor: pointer; }
+button.bk-match:hover, button.bk-match:focus-visible { border-color: var(--gold-400); }
+.bk-live { border-color: var(--border-strong); }
+.bk-meta { display: flex; justify-content: space-between; padding: 5px 10px; font-size: 0.7rem; color: var(--text-secondary); background: rgba(255, 255, 255, 0.04); }
+.bk-side { display: flex; align-items: center; gap: 8px; padding: 7px 10px; font-size: 0.86rem; }
+.bk-side + .bk-side { border-top: 1px solid var(--border-slate); }
+.bk-seed { min-width: 18px; font-family: var(--font-mono); font-size: 0.72rem; color: var(--text-muted); }
+.bk-name { flex: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.bk-score { font-family: var(--font-mono); font-weight: 800; }
+.bk-win { font-weight: 700; color: var(--gold-300); }
+.bk-tbd { color: var(--text-muted); }
+.bk-champion { margin-bottom: 12px; font-size: 1.05rem; color: var(--gold-300); }
+.bk-create { display: grid; grid-template-columns: repeat(auto-fit, minmax(170px, 1fr)); gap: 10px; align-items: end; margin-bottom: 16px; }
+.bk-toolbar { display: flex; flex-wrap: wrap; gap: 8px; margin-bottom: 14px; }
+.bk-toolbar select { flex: 1 1 260px; }
+.bk-modal-grid { display: grid; grid-template-columns: 58px 1fr 1fr; gap: 8px; align-items: center; margin: 12px 0; font-size: 0.84rem; overflow-wrap: anywhere; }
+.bk-modal-actions { display: flex; flex-wrap: wrap; gap: 8px; margin-top: 12px; }
+.projector-brackets { flex: 1; display: grid; gap: 14px; align-content: start; }
+.projector-brackets h3 { margin: 0 0 12px; font-family: var(--font-display); }
+
+.match-panel { margin-bottom: 14px; border-color: var(--border-strong); }
+.match-head { display: flex; justify-content: space-between; font-family: var(--font-display); font-weight: 700; color: var(--gold-300); }
+.match-score { display: grid; grid-template-columns: 1fr auto 1fr; align-items: end; gap: 10px; margin: 10px 0; text-align: center; font-size: 0.74rem; color: var(--text-secondary); }
+.match-score small { display: block; font-size: 0.82rem; overflow-wrap: anywhere; }
+.match-score strong { font-family: var(--font-mono); font-size: 2.2rem; line-height: 1.1; color: #fff; }
+.match-row { display: grid; grid-template-columns: 1fr auto 1fr; gap: 8px; align-items: center; padding: 5px 0; text-align: center; font-size: 0.78rem; border-top: 1px solid var(--border-slate); }
+.match-info { margin: 10px 0; text-align: center; font-weight: 600; }
+.match-keys { grid-template-columns: repeat(4, 1fr); }
+.match-keys .key-btn { height: 48px; }
+.arrow-slots.cols-1 { grid-template-columns: minmax(0, 120px); justify-content: center; }
+
+.coach-note { margin: 0 0 14px; padding: 11px 13px; border-radius: 10px; white-space: pre-wrap; overflow-wrap: anywhere; font-size: 0.88rem; background: var(--surface-inset); border: 1px solid var(--border-subtle); }
+.goal-row { margin-bottom: 10px; font-size: 0.84rem; }
+.goal-row > div:first-child { display: flex; justify-content: space-between; margin-bottom: 4px; }
+.badge-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(140px, 1fr)); gap: 8px; margin-bottom: 16px; }
+.badge-item { padding: 10px; border-radius: 10px; font-size: 0.76rem; color: var(--text-secondary); background: var(--surface-inset); border: 1px solid var(--border-slate); }
+.badge-item strong { display: block; font-size: 0.86rem; color: var(--text-primary); }
+.badge-item .badge-icon { font-size: 1.4rem; filter: grayscale(1); opacity: 0.5; }
+.badge-item.earned { border-color: var(--border-strong); }
+.badge-item.earned .badge-icon { filter: none; opacity: 1; }
+
+.compare-box { margin-bottom: 16px; padding: 14px; border-radius: 12px; background: #071224; border: 1px solid var(--border-slate); }
+.compare-legend { display: flex; flex-wrap: wrap; gap: 14px; margin: 8px 0; font-size: 0.82rem; }
+.compare-legend i, .cmp-tip i { display: inline-block; width: 10px; height: 10px; margin-right: 6px; border-radius: 50%; }
+.compare-chart { position: relative; }
+.compare-chart svg { display: block; width: 100%; max-width: 900px; height: auto; }
+.compare-chart text { fill: var(--text-secondary); font-size: 11px; }
+.cmp-grid { stroke: rgba(148, 163, 184, 0.16); }
+.cmp-cross { stroke: var(--text-muted); }
+.cmp-tip { position: absolute; top: 8px; padding: 8px 10px; border-radius: 8px; font-size: 0.78rem; pointer-events: none; background: var(--navy-800); border: 1px solid var(--border-slate); }
+#projector-overlay .mode-switch-bar { grid-template-columns: repeat(3, 1fr); }
+.projector-brackets .bk-round { width: clamp(230px, 24vw, 420px); }
+.projector-brackets .bk-round h4, .projector-brackets .bk-side { font-size: clamp(0.9rem, 1.5vw, 1.5rem); }
+.projector-brackets .bk-meta { font-size: clamp(0.72rem, 1vw, 1rem); }

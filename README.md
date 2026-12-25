@@ -32,6 +32,9 @@ Milli Savunma Üniversitesi Deniz Astsubay Meslek Yüksekokulu Okçuluk Takımı
   - Skor kartını yalnızca onu açan cihaz, profille açıldıysa yalnızca profil sahibi değiştirebilir. Misafir sporcu telefon değiştirirse yönetici, **İncele** penceresinden **Cihaz Değişimine İzin Ver** der.
   - Düzeltilen ve silinen seriler eski değerleriyle kaydedilir ve **İncele** penceresinde görünür.
   - 15 dakikada aynı adresten 8, toplamda 30 hatalı PIN denemesinden sonra yönetici girişi bekletilir.
+- **📴 Bağlantı Kopunca Puan Koruma:** Girilen oklar ve gönderilemeyen seriler telefonda saklanır, bağlantı gelince birer kez gönderilir.
+- **⚔️ Eleme Maçları:** Müsabaka sıralamasından 4-32 kişilik tablo kurulur. Klasik yayda set, makaralı yayda toplam puan sistemi uygulanır. Sporcular puanlarını telefondan girer; tablo projeksiyonda canlı izlenir. Tablolar yönetici silene kadar saklanır.
+- **🎯 Hedefler, Rozetler ve Karşılaştırma:** Yönetici, kayıtlı sporcuya hedef ve not verir. Sporcu ilerlemesini ve rozetlerini **Profilim** ekranında görür. En çok 4 sporcunun 12 haftalık ortalaması karşılaştırılabilir.
 - **☁️ Google Drive Otomatik Bulut Hafıza:**
   - `scripts/google-drive-sync.gs` Apps Script köprüsü ile kişisel Google Drive'ınızda otomatik **`MSU_DAMYO_Okculuk_Kayitlari`** klasörü, canlı **Google E-Tablo (Sheets)** ve tek tıkla geri yüklenebilir **JSON Bulut Yedeği** oluşturur.
   - **24 saat sonra arşiv:** Son atışının üzerinden 24 saat geçen kayıtlar Drive'daki aylık `Atis_Arsivi_YYYY-AA.json` dosyasına ve E-Tablo'nun **Kalıcı Arşiv** sekmesine yazılır. Kayıt Drive'dan geri okunup doğrulandıktan sonra uygulamadan silinir; doğrulanamazsa silinmez. Yönetici analizleri ve CSV çıktıları arşivi de içerir. Sunucu uykudaysa arşivleme uyandığında yapılır.
@@ -83,3 +86,4 @@ npm start
 - **Profil Testi (kendi sunucusunu açar):** `npm run test:profiles`
 - **Puan Güvenliği Testi (kendi sunucusunu açar):** `npm run test:guard`
 - **Drive Arşiv Testi (sunucu gerektirmez):** `npm run test:archive`
+- **Eleme, Hedef ve Bağlantı Testi (kendi sunucusunu açar):** `npm run test:features`

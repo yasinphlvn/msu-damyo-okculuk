@@ -46,7 +46,7 @@
       Profile.token = data.token;
       Profile.opts.store.set(Profile.opts.tokenKey, data.token);
     }
-    Profile.data = { profile: data.profile, stats: data.stats };
+    Profile.data = { profile: data.profile, stats: data.stats, progress: data.progress };
     renderEntryBox();
   }
 
@@ -153,7 +153,7 @@
   ];
 
   function renderDetails() {
-    const { profile, stats } = Profile.data;
+    const { profile, stats, progress } = Profile.data;
     const { totals } = stats;
     const discName = (id) => Profile.opts.getDiscipline(id)?.shortName || id;
     const fmt = (iso) =>
@@ -172,6 +172,34 @@
       ['X (İç 10)', totals.xs],
     ]
       .map(([label, val]) => `<div class="kpi-tile"><div class="kpi-label">${label}</div><div class="kpi-value">${val}</div></div>`)
+      .join('');
+
+    const goals = progress.goals
+      .map((g) => {
+        const name = g.type === 'weeklyArrows' ? 'Bu haftaki ok sayısı' : `${discName(g.disciplineId)} hedef puanı`;
+        const pct = Math.min(100, Math.round((g.value / g.target) * 100));
+        return `
+          <div class="goal-row">
+            <div><span>${escapeHtml(name)}</span><strong class="mono">${g.value} / ${g.target}${g.value >= g.target ? ' ✓' : ''}</strong></div>
+            <div class="dist-bar-track"><div class="dist-bar-fill" style="width:${pct}%; background:var(--gold-400);"></div></div>
+          </div>`;
+      })
+      .join('');
+    $('profile-coach').classList.toggle('hidden', !goals && !progress.coachNote);
+    $('profile-coach').innerHTML = `
+      <h3 class="form-section-label">Antrenörümden</h3>
+      ${progress.coachNote ? `<p class="coach-note">${escapeHtml(progress.coachNote)}</p>` : ''}
+      ${goals}`;
+
+    $('profile-badges').innerHTML = progress.badges
+      .map(
+        (b) => `
+        <div class="badge-item${b.earned ? ' earned' : ''}">
+          <span class="badge-icon">${b.icon}</span>
+          <strong>${b.name}${b.earned ? ' ✓' : ''}</strong>
+          ${b.hint}${b.earned || b.target === 1 ? '' : ` (${b.value}/${b.target})`}
+        </div>`
+      )
       .join('');
 
     $('profile-empty').classList.toggle('hidden', totals.sessions > 0);
