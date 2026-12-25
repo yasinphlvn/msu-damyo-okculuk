@@ -8,7 +8,8 @@
     "online": "node scripts/launch-online.js",
     "dev": "node --watch server.js",
     "test": "node scripts/load-test.js",
-    "test:profiles": "node scripts/profile-test.js"
+    "test:profiles": "node scripts/profile-test.js",
+    "test:archive": "node scripts/archive-test.js"
   },
   "engines": {
     "node": ">=18.0.0"

@@ -1400,7 +1400,7 @@
       }
     });
 
-    App.socket.on('athlete:removed', ({ athleteId }) => {
+    App.socket.on('athlete:removed', ({ athleteId, reason }) => {
       if (App.athlete && App.athlete.id === athleteId) {
         safeStore.remove(STORAGE_KEY);
         App.athlete = null;
@@ -1408,7 +1408,11 @@
         els.athleteBottomNav.classList.add('hidden');
         els.entryView.classList.remove('hidden');
         window.ArcheryProfile.refresh();
-        showToast('Oturum yönetici tarafından sıfırlandı veya arşivlendi.');
+        showToast(
+          reason === 'auto_archive'
+            ? 'Son atışınızın üzerinden 24 saat geçtiği için oturumunuz arşivlendi.'
+            : 'Oturum yönetici tarafından sıfırlandı veya arşivlendi.'
+        );
       }
     });
   }

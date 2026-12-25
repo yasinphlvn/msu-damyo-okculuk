@@ -122,6 +122,9 @@
     driveFolderLink: $('drive-folder-link'),
     driveSheetLink: $('drive-sheet-link'),
     driveSyncLogs: $('drive-sync-logs'),
+    driveArchiveStatus: $('drive-archive-status'),
+    driveArchiveNowBtn: $('drive-archive-now-btn'),
+    anlArchiveWarning: $('anl-archive-warning'),
     copyAppsScriptBtn: $('copy-apps-script-btn'),
     appsScriptPreview: $('apps-script-preview'),
 
@@ -428,6 +431,31 @@
       .join('');
   }
 
+  function renderArchiveStatus() {
+    const a = Admin.meta.driveArchive || {};
+    let text = 'Son atışından 24 saat geçen kayıtlar Drive\'a yazılır, doğrulanır ve uygulamadan silinir.';
+    let color = '';
+    if (!Admin.meta.settings.driveWebhookUrl) {
+      text = 'Google Drive bağlı değil. Bağlanana kadar hiçbir kayıt silinmez.';
+      color = '#fbbf24';
+    } else if (a.error) {
+      text = `${a.error} Bekleyen ${a.waitingCount} kayıt silinmedi, uygulamada duruyor.`;
+      color = '#fbbf24';
+    } else if (a.lastArchivedAt) {
+      text += ` Son arşivleme: ${formatDateTimeTR(a.lastArchivedAt)} (${a.lastArchivedCount} kayıt).`;
+    }
+    els.driveArchiveStatus.textContent = text;
+    els.driveArchiveStatus.style.color = color;
+  }
+
+  function renderArchiveWarning(archive) {
+    const failed = archive?.ok === false;
+    els.anlArchiveWarning.classList.toggle('hidden', !failed);
+    els.anlArchiveWarning.textContent = failed
+      ? `⚠️ Drive arşivi okunamadı, 24 saatten eski kayıtlar eksik olabilir: ${archive.error}`
+      : '';
+  }
+
   function renderMeta() {
     if (!Admin.meta) return;
     const s = Admin.meta.settings;
@@ -444,6 +472,8 @@
     els.driveLinksBox.classList.toggle('hidden', !hasLinks);
     if (s.driveFolderUrl) els.driveFolderLink.href = s.driveFolderUrl;
     if (s.driveSheetUrl) els.driveSheetLink.href = s.driveSheetUrl;
+
+    renderArchiveStatus();
 
     // Sync logs
     const logs = Admin.meta.syncLogs || [];
@@ -595,7 +625,10 @@
   async function downloadAdminFile(endpoint, fallbackName) {
     try {
       const resp = await adminFetch(endpoint);
-      if (!resp.ok) throw new Error('İndirme başarısız.');
+      if (!resp.ok) {
+        const data = await resp.json().catch(() => ({}));
+        throw new Error(data.error || 'İndirme başarısız.');
+      }
       const blob = await resp.blob();
       const url = URL.createObjectURL(blob);
       const a = document.createElement('a');
@@ -1047,6 +1080,25 @@
     els.driveSyncNowBtn.addEventListener('click', () => triggerDriveSync('manual'));
     els.quickDriveSyncBtn.addEventListener('click', () => triggerDriveSync('quick_header'));
 
+    els.driveArchiveNowBtn.addEventListener('click', async () => {
+      els.driveArchiveNowBtn.disabled = true;
+      try {
+        const resp = await adminFetch('/api/admin/drive/archive', { method: 'POST' });
+        const data = await resp.json();
+        if (!data.ok) throw new Error(data.error || 'Arşivleme başarısız.');
+        showToast(
+          data.archivedCount > 0
+            ? `${data.archivedCount} kayıt Drive arşivine taşındı.`
+            : 'Arşivlenecek 24 saatten eski atış yok.',
+          'success'
+        );
+      } catch (err) {
+        showToast(err.message, 'error');
+      } finally {
+        els.driveArchiveNowBtn.disabled = false;
+      }
+    });
+
     els.driveRestoreBtn.addEventListener('click', async () => {
       if (!confirm('Google Drive üzerindeki son yedek yüklenecek ve mevcut aktif liste güncellenecek. Onaylıyor musunuz?')) return;
       try {
@@ -1338,6 +1390,7 @@
       if (els.anlKpiAthletes) els.anlKpiAthletes.textContent = String(histData.summary?.uniqueAthletes ?? 0);
       if (els.anlKpiArrows) els.anlKpiArrows.textContent = String(histData.summary?.totalArrows ?? 0);
 
+      renderArchiveWarning(histData.archive);
       renderAnalyticsAthletesTable(athData.athletes || []);
       renderPersistentHistoryTable(histData.records || []);
 

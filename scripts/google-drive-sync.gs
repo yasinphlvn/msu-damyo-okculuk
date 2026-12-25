@@ -24,11 +24,28 @@
  *     2) "msu_damyo_latest_backup.json" tam yedek dosyasını günceller
  *        (Render yeniden başlasa bile tek tıkla Drive'dan geri yüklenebilir!)
  *     3) Oturum arşivlendiğinde tarih damgalı kalıcı JSON arşivi kaydeder.
+ * - Son atışından 24 saat geçen kayıtları kalıcı arşive alır:
+ *     "Atis_Arsivi_YYYY-AA.json" dosyaları + E-Tabloda "Kalıcı Arşiv" sekmesi.
+ *     Uygulama, kaydı buradan geri okuyup doğrulamadan kendi hafızasından silmez.
+ *
+ * ESKİ SÜRÜMÜ KULLANIYORSANIZ: Bu kodu mevcut projenize yapıştırıp kaydedin, sonra
+ * "Dağıt" -> "Dağıtımları yönet" -> kalem simgesi -> Sürüm: "Yeni sürüm" -> "Dağıt".
+ * Böylece web uygulaması URL'si değişmez.
  */
 
 var FOLDER_NAME = 'MSU_DAMYO_Okculuk_Kayitlari';
 var SHEET_NAME = 'MSU_DAMYO_Okculuk_Skor_Tablosu';
 var BACKUP_JSON_NAME = 'msu_damyo_latest_backup.json';
+var ARCHIVE_VERSION = 1;
+var ARCHIVE_TAB = 'Kalıcı Arşiv';
+var ARCHIVE_FILE_PATTERN = /^Atis_Arsivi_(\d{4}-\d{2})\.json$/;
+var SHEET_HEADERS = [
+  'Oturum', 'Tarih', 'Saat', 'Kayıt Tarihi/Saati', 'Son Güncelleme',
+  'Mod', 'Kategori', 'Mesafe',
+  'Sıra', 'Ad Soyad', 'Sınıf/Rütbe', 'Toplam Puan',
+  '1. Yarı', '2. Yarı', '10+X', 'X', 'Atılan Ok',
+  'Seri', 'Ok Ort.', 'En İyi Seri', 'Seri Detayları (Tarih/Saatli)'
+];
 
 function getOrCreateFolder_() {
   var folders = DriveApp.getFoldersByName(FOLDER_NAME);
@@ -50,6 +67,40 @@ function getOrCreateSpreadsheet_(folder) {
   return ss;
 }
 
+function sheetRowValues_(r) {
+  return [
+    r.sessionTitle || '',
+    r.dateOnly || '',
+    r.timeOnly || '',
+    r.createdAtFormatted || r.date || '',
+    r.updatedAtFormatted || r.date || '',
+    r.mode || '',
+    r.discipline || '',
+    r.distance || '',
+    r.rank || '',
+    r.name || '',
+    r.rankTitle || '',
+    r.totalScore || 0,
+    r.firstHalf || 0,
+    r.secondHalf || 0,
+    r.tensAndXs || 0,
+    r.xs || 0,
+    r.arrowsShot || 0,
+    r.endsCompleted || 0,
+    r.averagePerArrow || 0,
+    r.bestEnd || 0,
+    r.endsSummary || ''
+  ];
+}
+
+function styleHeader_(sheet, columnCount) {
+  var headerRange = sheet.getRange(1, 1, 1, columnCount);
+  headerRange.setBackground('#0B1A33');
+  headerRange.setFontColor('#F5DE8A');
+  headerRange.setFontWeight('bold');
+  sheet.setFrozenRows(1);
+}
+
 function writeSheetTab_(ss, tabName, rows) {
   var sheet = ss.getSheetByName(tabName);
   if (!sheet) {
@@ -57,48 +108,9 @@ function writeSheetTab_(ss, tabName, rows) {
   }
   sheet.clear();
 
-  var headers = [
-    'Oturum', 'Tarih', 'Saat', 'Kayıt Tarihi/Saati', 'Son Güncelleme',
-    'Mod', 'Kategori', 'Mesafe',
-    'Sıra', 'Ad Soyad', 'Sınıf/Rütbe', 'Toplam Puan',
-    '1. Yarı', '2. Yarı', '10+X', 'X', 'Atılan Ok',
-    'Seri', 'Ok Ort.', 'En İyi Seri', 'Seri Detayları (Tarih/Saatli)'
-  ];
-
-  var values = [headers];
-  for (var i = 0; i < rows.length; i++) {
-    var r = rows[i];
-    values.push([
-      r.sessionTitle || '',
-      r.dateOnly || '',
-      r.timeOnly || '',
-      r.createdAtFormatted || r.date || '',
-      r.updatedAtFormatted || r.date || '',
-      r.mode || '',
-      r.discipline || '',
-      r.distance || '',
-      r.rank || '',
-      r.name || '',
-      r.rankTitle || '',
-      r.totalScore || 0,
-      r.firstHalf || 0,
-      r.secondHalf || 0,
-      r.tensAndXs || 0,
-      r.xs || 0,
-      r.arrowsShot || 0,
-      r.endsCompleted || 0,
-      r.averagePerArrow || 0,
-      r.bestEnd || 0,
-      r.endsSummary || ''
-    ]);
-  }
-
-  sheet.getRange(1, 1, values.length, headers.length).setValues(values);
-  var headerRange = sheet.getRange(1, 1, 1, headers.length);
-  headerRange.setBackground('#0B1A33');
-  headerRange.setFontColor('#F5DE8A');
-  headerRange.setFontWeight('bold');
-  sheet.setFrozenRows(1);
+  var values = [SHEET_HEADERS].concat(rows.map(sheetRowValues_));
+  sheet.getRange(1, 1, values.length, SHEET_HEADERS.length).setValues(values);
+  styleHeader_(sheet, SHEET_HEADERS.length);
 }
 
 function saveJsonFile_(folder, fileName, jsonObj) {
@@ -112,10 +124,151 @@ function saveJsonFile_(folder, fileName, jsonObj) {
   return folder.createFile(fileName, content, MimeType.PLAIN_TEXT);
 }
 
+// ----------------------------------------------------------------------------
+// KALICI ATIŞ ARŞİVİ
+// ----------------------------------------------------------------------------
+function jsonOutput_(obj) {
+  return ContentService
+    .createTextOutput(JSON.stringify(obj))
+    .setMimeType(ContentService.MimeType.JSON);
+}
+
+function archiveFileName_(month) {
+  if (!/^\d{4}-\d{2}$/.test(String(month))) throw new Error('Geçersiz arşiv ayı: ' + month);
+  return 'Atis_Arsivi_' + month + '.json';
+}
+
+function findArchiveFile_(folder, month) {
+  var files = folder.getFilesByName(archiveFileName_(month));
+  while (files.hasNext()) {
+    var file = files.next();
+    if (!file.isTrashed()) return file;
+  }
+  return null;
+}
+
+// Bozuk dosyada hata verir; asla boş kabul edip üzerine yazmaz.
+function readArchiveRecords_(file) {
+  if (!file) return {};
+  var parsed = JSON.parse(file.getBlob().getDataAsString('UTF-8'));
+  if (!parsed || !parsed.records) throw new Error('Arşiv dosyası okunamadı: ' + file.getName());
+  return parsed.records;
+}
+
+function writeArchiveRecords_(folder, file, month, records) {
+  var content = JSON.stringify({ archiveVersion: ARCHIVE_VERSION, month: month, records: records }, null, 2);
+  if (file) {
+    file.setContent(content);
+  } else {
+    folder.createFile(archiveFileName_(month), content, MimeType.PLAIN_TEXT);
+  }
+}
+
+function recordTime_(rec) {
+  return new Date(rec.updatedAt || rec.createdAt || 0).getTime() || 0;
+}
+
+// Kayıt kimliği son sütundadır; aynı kayıt tekrar gelirse satırı güncellenir.
+function archiveSheetIds_(sheet) {
+  var lastRow = sheet.getLastRow();
+  if (lastRow < 2) return [];
+  return sheet.getRange(2, SHEET_HEADERS.length + 1, lastRow - 1, 1).getValues()
+    .map(function (row) { return String(row[0]); });
+}
+
+function upsertArchiveRows_(ss, entries) {
+  var width = SHEET_HEADERS.length + 1;
+  var sheet = ss.getSheetByName(ARCHIVE_TAB);
+  if (!sheet) sheet = ss.insertSheet(ARCHIVE_TAB);
+  if (sheet.getLastRow() === 0) {
+    sheet.getRange(1, 1, 1, width).setValues([SHEET_HEADERS.concat(['Kayıt No'])]);
+    styleHeader_(sheet, width);
+  }
+  var ids = archiveSheetIds_(sheet);
+  var added = [];
+  entries.forEach(function (entry) {
+    var values = sheetRowValues_(entry.row).concat([entry.id]);
+    var at = ids.indexOf(entry.id);
+    if (at >= 0) {
+      sheet.getRange(at + 2, 1, 1, width).setValues([values]);
+    } else {
+      added.push(values);
+    }
+  });
+  if (added.length > 0) {
+    sheet.getRange(sheet.getLastRow() + 1, 1, added.length, width).setValues(added);
+  }
+}
+
+function archiveRecords_(data) {
+  var folder = getOrCreateFolder_();
+  var file = findArchiveFile_(folder, data.month);
+  var records = readArchiveRecords_(file);
+  var entries = [];
+  data.records.forEach(function (rec, i) {
+    var existing = records[rec.id];
+    // Drive'daki kopya daha yeniyse eskisiyle ezme
+    if (existing && recordTime_(existing) > recordTime_(rec)) return;
+    records[rec.id] = rec;
+    entries.push({ id: rec.id, row: data.rows[i] });
+  });
+  if (entries.length > 0) {
+    writeArchiveRecords_(folder, file, data.month, records);
+    upsertArchiveRows_(getOrCreateSpreadsheet_(folder), entries);
+  }
+  return { ok: true, stored: entries.length };
+}
+
+function deleteArchivedRecord_(data) {
+  var folder = getOrCreateFolder_();
+  var file = findArchiveFile_(folder, data.month);
+  var records = readArchiveRecords_(file);
+  if (records[data.id]) {
+    delete records[data.id];
+    writeArchiveRecords_(folder, file, data.month, records);
+  }
+  var sheet = getOrCreateSpreadsheet_(folder).getSheetByName(ARCHIVE_TAB);
+  if (sheet) {
+    var at = archiveSheetIds_(sheet).indexOf(String(data.id));
+    if (at >= 0) sheet.deleteRow(at + 2);
+  }
+  return { ok: true };
+}
+
+function withArchiveLock_(fn) {
+  var lock = LockService.getScriptLock();
+  lock.waitLock(30000);
+  try {
+    return fn();
+  } finally {
+    lock.releaseLock();
+  }
+}
+
+function listArchiveMonths_(folder) {
+  var months = [];
+  var files = folder.getFiles();
+  while (files.hasNext()) {
+    var file = files.next();
+    var match = ARCHIVE_FILE_PATTERN.exec(file.getName());
+    if (match && !file.isTrashed()) {
+      months.push({ month: match[1], updatedAt: file.getLastUpdated().getTime() });
+    }
+  }
+  return months;
+}
+
 function doPost(e) {
   try {
     var raw = e && e.postData && e.postData.contents ? e.postData.contents : '{}';
     var data = JSON.parse(raw);
+
+    if (data.action === 'archive_records') {
+      return jsonOutput_(withArchiveLock_(function () { return archiveRecords_(data); }));
+    }
+    if (data.action === 'archive_delete') {
+      return jsonOutput_(withArchiveLock_(function () { return deleteArchivedRecord_(data); }));
+    }
 
     var folder = getOrCreateFolder_();
     var ss = getOrCreateSpreadsheet_(folder);
@@ -184,6 +337,15 @@ function doGet(e) {
           backupState: parsed.backupState || null
         }))
         .setMimeType(ContentService.MimeType.JSON);
+    }
+
+    if (action === 'archive_info') {
+      return jsonOutput_({ ok: true, archiveVersion: ARCHIVE_VERSION, months: listArchiveMonths_(folder) });
+    }
+
+    if (action === 'archive_month') {
+      var month = e.parameter.month;
+      return jsonOutput_({ ok: true, month: month, records: readArchiveRecords_(findArchiveFile_(folder, month)) });
     }
 
     return ContentService
