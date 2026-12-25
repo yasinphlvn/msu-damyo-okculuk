@@ -7,6 +7,7 @@ const os = require('os');
 const crypto = require('crypto');
 const QRCode = require('qrcode');
 const { createProfileStore, mountProfileRoutes } = require('./lib/profiles');
+const scoreGuard = require('./lib/score-guard');
 const { createDriveArchive, canonicalJson, recordTime } = require('./lib/drive-archive');
 
 const PORT = Number(process.env.PORT) || 3000;
@@ -317,6 +318,8 @@ function upsertHistoryFromAthlete(athlete, status = 'active', sessionTitleOverri
   };
   const profileId = athlete.profileId || existing?.profileId;
   if (profileId) rec.profileId = profileId;
+  const corrections = athlete.corrections || existing?.corrections;
+  if (corrections) rec.corrections = [...corrections];
   recomputeAthleteStats(rec);
   state.history[rec.id] = rec;
   profileStore.recordSession(rec);
@@ -1462,9 +1465,10 @@ app.get('/api/athletes/:id', (req, res) => {
   if (!athlete) {
     return res.status(404).json({ ok: false, error: 'Sporcu kaydı bulunamadı.' });
   }
+  const { ownerKeyHash, ...publicAthlete } = athlete;
   return res.json({
     ok: true,
-    athlete,
+    athlete: { ...publicAthlete, deviceLocked: Boolean(ownerKeyHash) },
     rankInfo: getAthleteRankInfo(athlete.id),
   });
 });
@@ -1520,11 +1524,23 @@ app.get('/api/drive-script', (req, res) => {
 // ============================================================================
 // ADMIN AUTH & MANAGEMENT API
 // ============================================================================
+const adminLoginLimiter = scoreGuard.createAttemptLimiter({ windowMs: 15 * 60 * 1000, maxPerClient: 8, maxTotal: 30 });
+
 app.post('/api/admin/login', (req, res) => {
+  const waitSeconds = adminLoginLimiter.blockedFor(req.ip);
+  if (waitSeconds > 0) {
+    res.setHeader('Retry-After', String(waitSeconds));
+    return res.status(429).json({
+      ok: false,
+      error: `Çok fazla hatalı PIN denemesi yapıldı. Lütfen ${Math.ceil(waitSeconds / 60)} dakika sonra tekrar deneyin.`,
+    });
+  }
   const pin = String(req.body?.pin || '').trim();
   if (!verifyAdminPin(pin)) {
+    adminLoginLimiter.fail(req.ip);
     return res.status(401).json({ ok: false, error: 'Hatalı yönetici PIN kodu.' });
   }
+  adminLoginLimiter.succeed(req.ip);
   const token = createAdminToken();
   res.json({
     ok: true,
@@ -1644,6 +1660,22 @@ app.delete('/api/admin/athletes/:id', requireAdmin, (req, res) => {
   broadcastLeaderboards();
   broadcastAdminMeta();
   scheduleDriveAutoSync('athlete_removed');
+  res.json({ ok: true });
+});
+
+// Lets a guest continue the same scorecard on another phone: the next device that joins
+// with the same name takes the card over
+app.post('/api/admin/athletes/:id/release-device', requireAdmin, (req, res) => {
+  const ath = state.athletes[req.params.id];
+  if (!ath) {
+    return res.status(404).json({ ok: false, error: 'Sporcu bulunamadı.' });
+  }
+  if (ath.profileId) {
+    return res.status(400).json({ ok: false, error: 'Bu kart bir profile bağlı; sporcu yeni cihazda profiline giriş yapmalı.' });
+  }
+  scoreGuard.releaseCard(ath);
+  saveDatabaseNow();
+  scheduleDriveAutoSync('device_released');
   res.json({ ok: true });
 });
 
@@ -2500,7 +2532,20 @@ app.get('/admin', (req, res) => {
 // REAL-TIME SOCKET.IO EVENTS
 // ============================================================================
 io.on('connection', (socket) => {
-  let boundAthleteId = null;
+  let boundAthleteId = null; // set only by a join that proved ownership of the card
+
+  // Athlete ids are public on the leaderboard, so an id alone never authorizes a change
+  function editorOf(athlete, payload) {
+    if (isValidAdminToken(payload.adminToken)) return 'admin';
+    const owns =
+      athlete.id === boundAthleteId ||
+      (athlete.profileId
+        ? profileStore.resolveToken(payload.profileToken).profile?.id === athlete.profileId
+        : scoreGuard.holdsCard(athlete, payload.deviceKey));
+    return owns ? 'athlete' : null;
+  }
+
+  const NOT_OWNER_ERROR = 'Bu skor kartını yalnızca sahibi değiştirebilir. Kart sizinse sayfayı yenileyip tekrar deneyin.';
 
   // Send immediate live snapshot to any new connection
   socket.emit('leaderboards:update', buildAllLeaderboards());
@@ -2536,7 +2581,10 @@ io.on('connection', (socket) => {
         profile = resolved.profile;
       }
       const profileId = profile ? profile.id : null;
-      const canUse = (a) => (a.profileId || null) === profileId;
+      const deviceKey = payload.deviceKey;
+      const holdsGuestCard = (a) => !a.profileId && (a.id === boundAthleteId || scoreGuard.holdsCard(a, deviceKey));
+      const sameOwnerType = (a) => (a.profileId || null) === profileId;
+      const canUse = (a) => sameOwnerType(a) && (Boolean(profile) || holdsGuestCard(a) || !scoreGuard.isClaimed(a));
 
       const rawName = profile ? profile.name : String(payload.name || '').trim().replace(/\s+/g, ' ');
       const rankTitle = profile ? profile.rankTitle || '' : String(payload.rankTitle || '').trim().slice(0, 40);
@@ -2566,7 +2614,7 @@ io.on('connection', (socket) => {
       const isResumingExistingId = Boolean(
         requestedId &&
           state.athletes[requestedId] &&
-          (canUse(state.athletes[requestedId]) || !state.athletes[requestedId].profileId) &&
+          ((profile && sameOwnerType(state.athletes[requestedId])) || holdsGuestCard(state.athletes[requestedId])) &&
           state.athletes[requestedId].mode === mode &&
           state.athletes[requestedId].disciplineId === disciplineId
       );
@@ -2597,16 +2645,31 @@ io.on('connection', (socket) => {
       // 2. Or match by account (profiles) / same name among guests (case-insensitive TR)
       if (!athlete) {
         const targetKey = normalizeNameKey(rawName);
-        athlete = Object.values(state.athletes).find(
-          (a) => sameBoard(a) && canUse(a) && (profile || normalizeNameKey(a.name) === targetKey)
+        const matches = Object.values(state.athletes).filter(
+          (a) => sameBoard(a) && sameOwnerType(a) && (profile || normalizeNameKey(a.name) === targetKey)
         );
+        athlete = matches.find(canUse) || null;
+        if (!athlete && matches.length > 0) {
+          if (typeof ack === 'function') {
+            ack({
+              ok: false,
+              cardOwned: true,
+              error:
+                'Bu isimle başka bir cihazda açılmış skor kartı var. Kart sizinse yöneticiden "Cihaz Değişimine İzin Ver" demesini isteyin; değilse adınıza ayırt edici bir ek yazın.',
+            });
+          }
+          return;
+        }
       }
 
       // 2b. Signing in mid-session moves this device's guest scorecard into the profile
       if (!athlete && profile && requested && sameBoard(requested) && !requested.profileId) {
-        if (requested.id === boundAthleteId || normalizeNameKey(requested.name) === normalizeNameKey(rawName)) {
+        const unclaimedNamesake =
+          !scoreGuard.isClaimed(requested) && normalizeNameKey(requested.name) === normalizeNameKey(rawName);
+        if (holdsGuestCard(requested) || unclaimedNamesake) {
           athlete = requested;
           athlete.profileId = profile.id;
+          scoreGuard.releaseCard(athlete); // from now on the profile login is the proof of ownership
           athlete.name = profile.name;
           athlete.rankTitle = rankTitle;
           athlete.updatedAt = new Date().toISOString();
@@ -2643,6 +2706,8 @@ io.on('connection', (socket) => {
         if (profileId) athlete.profileId = profileId;
         state.athletes[id] = athlete;
       }
+
+      if (!athlete.profileId) scoreGuard.claimCard(athlete, deviceKey);
 
       // Bind socket presence
       if (boundAthleteId && boundAthleteId !== athlete.id) {
@@ -2684,6 +2749,10 @@ io.on('connection', (socket) => {
       const athlete = state.athletes[athleteId];
       if (!athlete) {
         if (typeof ack === 'function') ack({ ok: false, error: 'Sporcu oturumu bulunamadı. Lütfen yeniden katılın.' });
+        return;
+      }
+      if (!editorOf(athlete, payload)) {
+        if (typeof ack === 'function') ack({ ok: false, error: NOT_OWNER_ERROR });
         return;
       }
 
@@ -2785,7 +2854,12 @@ io.on('connection', (socket) => {
         if (typeof ack === 'function') ack({ ok: false, error: 'Sporcu bulunamadı.' });
         return;
       }
-      if (athlete.mode === 'competition' && state.settings.competitionLocked && !isValidAdminToken(payload.adminToken)) {
+      const editor = editorOf(athlete, payload);
+      if (!editor) {
+        if (typeof ack === 'function') ack({ ok: false, error: NOT_OWNER_ERROR });
+        return;
+      }
+      if (athlete.mode === 'competition' && state.settings.competitionLocked && editor !== 'admin') {
         if (typeof ack === 'function') ack({ ok: false, error: 'Müsabaka kilitli olduğu için düzenleme yapılamaz.' });
         return;
       }
@@ -2810,9 +2884,14 @@ io.on('connection', (socket) => {
         return;
       }
 
+      const before = athlete.ends[idx].arrows;
+      const after = sortArrowsWA(normalized);
+      if (before.join() !== after.join()) {
+        scoreGuard.recordCorrection(athlete, { action: 'edit', endNumber, before, after, by: editor });
+      }
       athlete.ends[idx] = {
         ...athlete.ends[idx],
-        arrows: sortArrowsWA(normalized),
+        arrows: after,
         editedAt: new Date().toISOString(),
       };
       athlete.updatedAt = new Date().toISOString();
@@ -2844,6 +2923,11 @@ io.on('connection', (socket) => {
         if (typeof ack === 'function') ack({ ok: false, error: 'Sporcu bulunamadı.' });
         return;
       }
+      const editor = editorOf(athlete, payload);
+      if (!editor) {
+        if (typeof ack === 'function') ack({ ok: false, error: NOT_OWNER_ERROR });
+        return;
+      }
       if (athlete.mode === 'competition' && state.settings.competitionLocked) {
         if (typeof ack === 'function') ack({ ok: false, error: 'Müsabaka kilitli.' });
         return;
@@ -2852,7 +2936,9 @@ io.on('connection', (socket) => {
         if (typeof ack === 'function') ack({ ok: false, error: 'Silinecek seri yok.' });
         return;
       }
-      athlete.ends.pop();
+      const endNumber = athlete.ends.length;
+      const removed = athlete.ends.pop();
+      scoreGuard.recordCorrection(athlete, { action: 'delete', endNumber, before: removed.arrows, after: null, by: editor });
       athlete.updatedAt = new Date().toISOString();
       recomputeAthleteStats(athlete);
       upsertHistoryFromAthlete(athlete, 'active', state.settings.sessionTitle);

@@ -490,9 +490,11 @@
           <tbody id="insp-ends-tbody"></tbody>
         </table>
       </div>
-      <div style="display:flex; justify-content:space-between; gap:10px; margin-top:14px;">
+      <div id="insp-corrections" class="hidden" style="margin-top:12px; max-height:18vh; overflow-y:auto;"></div>
+      <div style="display:flex; flex-wrap:wrap; justify-content:space-between; gap:10px; margin-top:14px;">
         <button type="button" id="insp-delete-athlete-btn" class="btn-secondary" style="border-color:var(--crimson-400); color:#fda4af;">🗑️ Aktif Listeden Kaldır</button>
-        <div style="display:flex; gap:8px;">
+        <div style="display:flex; flex-wrap:wrap; gap:8px;">
+          <button type="button" id="insp-release-device-btn" class="btn-secondary hidden">📱 Cihaz Değişimine İzin Ver</button>
           <button type="button" id="insp-open-analytics-btn" class="btn-secondary" style="border-color:var(--gold-400); color:var(--gold-300);">📈 Detaylı Analiz</button>
           <button type="button" id="close-inspector-btn-2" class="btn-secondary">Kapat</button>
         </div>
