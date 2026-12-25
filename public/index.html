@@ -146,7 +146,27 @@
             <input id="athlete-join-code-input" class="input-field mono" type="text" placeholder="Yöneticinin paylaştığı katılım şifresini girin" maxlength="24" style="text-transform:uppercase; letter-spacing:0.08em;" />
           </div>
 
-          <div class="form-grid-2">
+          <div id="profile-guest-box" class="profile-box">
+            <div>
+              <strong>Kalıcı profilin olsun</strong>
+              <div class="profile-hint">Kayıt olursan istatistiklerin saklanır ve her cihazdan açılır. Profilsiz de atış yapabilirsin.</div>
+            </div>
+            <div class="profile-box-actions">
+              <button type="button" id="open-login-btn" class="btn-secondary">Giriş Yap</button>
+              <button type="button" id="open-register-btn" class="btn-secondary">Kayıt Ol</button>
+            </div>
+          </div>
+          <div id="profile-user-box" class="profile-box hidden">
+            <div>
+              <strong id="profile-user-name"></strong>
+              <div id="profile-user-sub" class="profile-hint"></div>
+            </div>
+            <div class="profile-box-actions">
+              <button type="button" id="open-profile-btn" class="btn-secondary">Profilim</button>
+            </div>
+          </div>
+
+          <div id="guest-name-fields" class="form-grid-2">
             <div>
               <label for="athlete-name-input" class="form-section-label">Ad Soyad *</label>
               <input id="athlete-name-input" class="input-field" type="text" placeholder="Örn: Ahmet Yılmaz" maxlength="60" required />
@@ -440,6 +460,10 @@
         <span class="nav-ico">📋</span>
         <span>Skor Kartım</span>
       </button>
+      <button type="button" id="nav-profile-btn" class="nav-tab-btn">
+        <span class="nav-ico">👤</span>
+        <span>Profilim</span>
+      </button>
     </div>
   </nav>
 
@@ -485,8 +509,124 @@
     </div>
   </div>
 
+  <!-- ======================================================================
+       ATHLETE PROFILE MODAL (LOGIN / REGISTER / MY PROFILE)
+       ====================================================================== -->
+  <div id="profile-modal" class="modal-backdrop hidden" role="dialog" aria-modal="true" aria-labelledby="profile-modal-title">
+    <div class="modal-card">
+      <div class="modal-header">
+        <h2 id="profile-modal-title" class="profile-title">Sporcu Profili</h2>
+        <button type="button" id="close-profile-modal" class="icon-btn" aria-label="Kapat">✕</button>
+      </div>
+
+      <div id="profile-auth-view">
+        <div class="mode-switch-bar" role="tablist">
+          <button type="button" id="profile-tab-login" class="mode-switch-btn active" role="tab" aria-selected="true">Giriş Yap</button>
+          <button type="button" id="profile-tab-register" class="mode-switch-btn" role="tab" aria-selected="false">Kayıt Ol</button>
+        </div>
+
+        <form id="profile-login-form" class="profile-form">
+          <div>
+            <label for="login-username" class="form-section-label">Kullanıcı Adı</label>
+            <input id="login-username" class="input-field" type="text" maxlength="40" autocomplete="username" autocapitalize="none" spellcheck="false" required />
+          </div>
+          <div>
+            <label for="login-password" class="form-section-label">Şifre</label>
+            <input id="login-password" class="input-field" type="password" maxlength="72" autocomplete="current-password" required />
+          </div>
+          <div id="login-error" class="profile-error hidden" role="alert"></div>
+          <button type="submit" class="btn-primary">Giriş Yap</button>
+          <p class="profile-hint">Şifreni unuttuysan yöneticinden sıfırlamasını iste.</p>
+        </form>
+
+        <form id="profile-register-form" class="profile-form hidden">
+          <div>
+            <label for="reg-name" class="form-section-label">Ad Soyad *</label>
+            <input id="reg-name" class="input-field" type="text" maxlength="60" autocomplete="name" required />
+          </div>
+          <div>
+            <label for="reg-rank" class="form-section-label">Sınıf / Bölük (İsteğe Bağlı)</label>
+            <input id="reg-rank" class="input-field" type="text" maxlength="40" />
+          </div>
+          <div>
+            <label for="reg-username" class="form-section-label">Kullanıcı Adı *</label>
+            <input id="reg-username" class="input-field" type="text" minlength="3" maxlength="24" autocomplete="username" autocapitalize="none" spellcheck="false" placeholder="Örn: ahmet.yilmaz" required />
+          </div>
+          <div>
+            <label for="reg-password" class="form-section-label">Şifre * (en az 6 karakter)</label>
+            <input id="reg-password" class="input-field" type="password" minlength="6" maxlength="72" autocomplete="new-password" required />
+          </div>
+          <div>
+            <label for="reg-password2" class="form-section-label">Şifre Tekrar *</label>
+            <input id="reg-password2" class="input-field" type="password" minlength="6" maxlength="72" autocomplete="new-password" required />
+          </div>
+          <div id="reg-code-box" class="hidden">
+            <label for="reg-code" class="form-section-label">Oturum Katılım Şifresi *</label>
+            <input id="reg-code" class="input-field" type="text" maxlength="24" />
+          </div>
+          <div id="reg-error" class="profile-error hidden" role="alert"></div>
+          <button type="submit" class="btn-primary">Profilimi Oluştur</button>
+        </form>
+      </div>
+
+      <div id="profile-detail-view" class="hidden">
+        <div id="profile-detail-name" class="profile-name">Profil yükleniyor...</div>
+        <div id="profile-detail-sub" class="profile-hint" style="margin-bottom:12px;"></div>
+        <div id="profile-kpis" class="kpi-strip"></div>
+        <p id="profile-empty" class="empty-state hidden">Henüz kayıtlı atışın yok. İlk serini kaydettiğinde istatistiklerin burada görünür.</p>
+
+        <div id="profile-stats" class="hidden">
+          <h3 class="form-section-label">İsabet Dağılımı</h3>
+          <div id="profile-distribution" style="margin-bottom:16px;"></div>
+
+          <h3 class="form-section-label">Kategorilere Göre</h3>
+          <div class="table-scroll" style="margin-bottom:16px;">
+            <table class="data-table">
+              <thead><tr><th>Kategori</th><th>Oturum</th><th>Ort.</th><th>En İyi</th></tr></thead>
+              <tbody id="profile-disciplines"></tbody>
+            </table>
+          </div>
+
+          <h3 class="form-section-label">Oturumlarım</h3>
+          <div class="table-scroll profile-sessions-scroll">
+            <table class="data-table">
+              <thead><tr><th>Tarih</th><th>Mod</th><th>Ok</th><th>Ort.</th><th>Puan</th></tr></thead>
+              <tbody id="profile-sessions"></tbody>
+            </table>
+          </div>
+        </div>
+
+        <details id="profile-settings" class="profile-settings">
+          <summary>Profil bilgilerini ve şifreyi değiştir</summary>
+          <form id="profile-edit-form" class="profile-form">
+          <div>
+            <label for="edit-name" class="form-section-label">Ad Soyad</label>
+            <input id="edit-name" class="input-field" type="text" maxlength="60" required />
+          </div>
+          <div>
+            <label for="edit-rank" class="form-section-label">Sınıf / Bölük</label>
+            <input id="edit-rank" class="input-field" type="text" maxlength="40" />
+          </div>
+          <div>
+            <label for="edit-current-password" class="form-section-label">Mevcut Şifre (yalnızca şifre değiştirirken)</label>
+            <input id="edit-current-password" class="input-field" type="password" maxlength="72" autocomplete="current-password" />
+          </div>
+          <div>
+            <label for="edit-new-password" class="form-section-label">Yeni Şifre</label>
+            <input id="edit-new-password" class="input-field" type="password" minlength="6" maxlength="72" autocomplete="new-password" />
+          </div>
+            <div id="edit-error" class="profile-error hidden" role="alert"></div>
+            <button type="submit" class="btn-primary">Değişiklikleri Kaydet</button>
+          </form>
+        </details>
+        <button type="button" id="profile-logout-btn" class="btn-secondary" style="width:100%;">Profilden Çıkış Yap</button>
+      </div>
+    </div>
+  </div>
+
   <script src="/socket.io/socket.io.js"></script>
   <script src="/js/sound-engine.js"></script>
+  <script src="/js/profile.js"></script>
   <script src="/js/app.js"></script>
 </body>
 </html>

@@ -100,7 +100,30 @@
       <button type="button" class="filter-tab" data-adm-tab="analytics">📈 Sporcu Analiz &amp; 30+ Gün Geçmiş</button>
       <button type="button" class="filter-tab" data-adm-tab="drive">☁️ Google Drive Bulut Hafıza &amp; Excel</button>
       <button type="button" class="filter-tab" data-adm-tab="sessions">🗂️ Oturum, Kilit &amp; Arşivler</button>
+      <button type="button" class="filter-tab" data-adm-tab="profiles">👤 Sporcu Profilleri</button>
     </div>
+
+    <!-- ====================================================================
+         ADMIN TAB: REGISTERED ATHLETE PROFILES
+         ==================================================================== -->
+    <section id="adm-pane-profiles" class="panel-card hidden">
+      <div style="display:flex; align-items:center; justify-content:space-between; flex-wrap:wrap; gap:10px; margin-bottom:12px;">
+        <div>
+          <h2 style="margin:0 0 4px; font-family:var(--font-display); font-size:1.15rem; color:var(--gold-300);">Kayıtlı Sporcu Profilleri</h2>
+          <div style="font-size:0.8rem; color:var(--text-secondary);">Sporcular kendileri kaydolur. Atış kayıtları silinse de profiller ve oturum özetleri kalır.</div>
+        </div>
+        <button type="button" id="profiles-refresh-btn" class="btn-secondary">🔄 Yenile</button>
+      </div>
+      <div id="profiles-drive-warning" class="wa-rule-note hidden" role="status" style="margin-bottom:12px;"></div>
+      <div class="table-scroll">
+        <table class="data-table">
+          <thead>
+            <tr><th>Sporcu</th><th>Kullanıcı Adı</th><th>Oturum</th><th>Toplam Ok</th><th>Ok Ort.</th><th>Son Atış</th><th>Kayıt</th><th>İşlemler</th></tr>
+          </thead>
+          <tbody id="profiles-tbody"></tbody>
+        </table>
+      </div>
+    </section>
 
     <!-- ====================================================================
          ADMIN TAB 1: LIVE RANKINGS, INSPECTOR & QR

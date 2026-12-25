@@ -6,9 +6,10 @@ const fs = require('fs');
 const os = require('os');
 const crypto = require('crypto');
 const QRCode = require('qrcode');
+const { createProfileStore, mountProfileRoutes } = require('./lib/profiles');
 
 const PORT = Number(process.env.PORT) || 3000;
-const DATA_DIR = path.join(__dirname, 'data');
+const DATA_DIR = process.env.DATA_DIR || path.join(__dirname, 'data');
 const DB_FILE = path.join(DATA_DIR, 'archery-db.json');
 
 if (!fs.existsSync(DATA_DIR)) {
@@ -212,11 +213,13 @@ function createDefaultState() {
     athletes: {}, // athleteId -> AthleteRecord (active scoreboard)
     history: {},  // recordId -> Persistent HistoryRecord (kept 30+ days until Admin deletes)
     archives: [], // historical archived sessions
+    profiles: {}, // profileId -> registered athlete account + session summaries (never auto-deleted)
     syncLogs: [], // last 25 Google Drive sync logs
   };
 }
 
 let state = createDefaultState();
+let localDbLoaded = false; // false on a fresh disk (e.g. after a Render restart)
 
 function normalizeNameKey(name) {
   return String(name || '')
@@ -224,6 +227,19 @@ function normalizeNameKey(name) {
     .replace(/\s+/g, ' ')
     .toLocaleLowerCase('tr-TR');
 }
+
+// Registered athlete accounts. New sign-ups wait for the boot restore on a fresh disk,
+// otherwise a username that already exists in the Drive backup could be taken twice.
+const profileStore = createProfileStore({
+  getState: () => state,
+  isReady: () => driveBootRestoreDone || localDbLoaded,
+  persist: () => {
+    saveDatabaseNow();
+    if (state.settings.driveAutoSync) scheduleDriveAutoSync('profile_changed');
+    else if (state.settings.driveWebhookUrl) syncToGoogleDrive('profile_changed').catch(() => {});
+  },
+  normalizeNameKey,
+});
 
 // ============================================================================
 // ADMIN PIN SECURITY (salted scrypt hash — persisted locally AND in Drive backup
@@ -298,8 +314,11 @@ function upsertHistoryFromAthlete(athlete, status = 'active', sessionTitleOverri
     createdAt: athlete.createdAt || existing?.createdAt || new Date().toISOString(),
     updatedAt: athlete.updatedAt || new Date().toISOString(),
   };
+  const profileId = athlete.profileId || existing?.profileId;
+  if (profileId) rec.profileId = profileId;
   recomputeAthleteStats(rec);
   state.history[rec.id] = rec;
+  profileStore.recordSession(rec);
   return rec;
 }
 
@@ -339,7 +358,9 @@ function loadDatabase() {
         history: parsed.history && typeof parsed.history === 'object' ? parsed.history : {},
         archives: Array.isArray(parsed.archives) ? parsed.archives : [],
         syncLogs: Array.isArray(parsed.syncLogs) ? parsed.syncLogs : [],
+        profiles: parsed.profiles && typeof parsed.profiles === 'object' ? parsed.profiles : {},
       };
+      localDbLoaded = true;
       // Ensure persistent token secret exists
       if (!state.settings.tokenSecret) {
         state.settings.tokenSecret = crypto.randomBytes(24).toString('hex');
@@ -737,6 +758,7 @@ function buildCloudSnapshot(triggerReason = 'auto') {
       athletes: state.athletes,
       history: state.history,
       archives: state.archives,
+      profiles: state.profiles,
     },
   };
 }
@@ -773,6 +795,17 @@ async function syncToGoogleDrive(triggerReason = 'manual', options = {}) {
     driveSyncPending = true;
     driveSyncPendingReason = triggerReason;
     return { ok: true, queued: true, message: 'Açılış geri yüklemesi bekleniyor; senkronizasyon sıraya alındı.' };
+  }
+  // A manual/forced sync before the restore must read the backup first, never replace it blindly
+  if (!driveBootRestoreDone) {
+    const restored = await restoreFromGoogleDrive({ merge: true, silent: true });
+    if (!restored.ok && !restored.noBackup) {
+      return {
+        ok: false,
+        error: `Drive'daki mevcut yedek okunamadığı için üzerine yazılmadı: ${restored.error}`,
+      };
+    }
+    driveBootRestoreDone = true;
   }
 
   // Sequential queue: never drop shots while another Drive sync is in flight!
@@ -906,7 +939,8 @@ async function restoreFromGoogleDrive(options = {}) {
     clearTimeout(timeout);
     const data = await resp.json();
     if (!resp.ok || !data.ok || !data.backupState) {
-      return { ok: false, error: data.error || 'Drive üzerinde geri yüklenecek yedek bulunamadı.' };
+      const noBackup = resp.ok && (data.ok ? !data.backupState : /yedek dosyası bulunamadı/i.test(data.error || ''));
+      return { ok: false, noBackup, error: data.error || 'Drive üzerinde geri yüklenecek yedek bulunamadı.' };
     }
 
     const b = data.backupState;
@@ -941,6 +975,9 @@ async function restoreFromGoogleDrive(options = {}) {
         if (sec.tokenSecret) state.settings.tokenSecret = sec.tokenSecret;
       }
     }
+
+    // Profiles are always merged, so a restore can never drop a registered account
+    profileStore.mergeFrom(b.profiles);
 
     const cloudAthletes = b.athletes && typeof b.athletes === 'object' ? b.athletes : {};
     if (merge) {
@@ -979,6 +1016,7 @@ async function restoreFromGoogleDrive(options = {}) {
     }
 
     backfillHistoryFromState();
+    driveBootRestoreDone = true;
     state.settings.lastDriveSyncAt = data.syncedAt || new Date().toISOString();
     state.settings.lastDriveSyncStatus = 'Başarılı';
 
@@ -995,30 +1033,39 @@ async function restoreFromGoogleDrive(options = {}) {
       restoredAthletes: Object.keys(state.athletes).length,
       restoredHistory: Object.keys(state.history).length,
       restoredArchives: state.archives.length,
+      restoredProfiles: Object.keys(state.profiles || {}).length,
     };
   } catch (err) {
     return { ok: false, error: err.message };
   }
 }
 
+let driveBootRestoreRun = 0;
+
+// Keeps retrying until the backup is read (or Drive confirms there is none). Auto-sync stays
+// queued meanwhile, so an empty post-restart state can never overwrite the real backup.
 async function bootAutoRestoreFromDrive() {
-  if (!state.settings.driveWebhookUrl) {
-    driveBootRestoreDone = true;
-    return;
-  }
-  console.log('[DRIVE] Sunucu başlangıcında Google Drive bulut yedeği otomatik kontrol ediliyor...');
-  for (let attempt = 1; attempt <= 2; attempt++) {
+  const run = ++driveBootRestoreRun;
+  driveBootRestoreDone = false;
+  const retryDelaysMs = [2500, 10000, 30000, 60000, 300000];
+  for (let attempt = 1; state.settings.driveWebhookUrl && !driveBootRestoreDone; attempt++) {
+    console.log(`[DRIVE] Google Drive bulut yedeği kontrol ediliyor (deneme ${attempt})...`);
     const res = await restoreFromGoogleDrive({ merge: true, silent: true });
+    if (run !== driveBootRestoreRun) return; // a newer run (changed Drive URL) took over
     if (res.ok) {
       console.log(
-        `[DRIVE] Otomatik geri yükleme başarılı: ${res.restoredAthletes} aktif, ${res.restoredHistory} geçmiş kayıt.`
+        `[DRIVE] Otomatik geri yükleme başarılı: ${res.restoredAthletes} aktif, ${res.restoredHistory} geçmiş kayıt, ${res.restoredProfiles} profil.`
       );
       break;
     }
-    console.log(`[DRIVE] Açılış geri yükleme deneme ${attempt}/2: ${res.error}`);
-    if (attempt < 2) await new Promise((r) => setTimeout(r, 2500));
+    console.log(`[DRIVE] Geri yükleme yapılamadı: ${res.error}`);
+    if (res.noBackup) break;
+    const delay = retryDelaysMs[Math.min(attempt, retryDelaysMs.length) - 1];
+    await new Promise((r) => setTimeout(r, delay));
+    if (run !== driveBootRestoreRun) return;
   }
   driveBootRestoreDone = true;
+  broadcastAdminMeta();
   if (driveSyncPending) {
     const reason = driveSyncPendingReason || 'post_boot_flush';
     driveSyncPending = false;
@@ -1422,7 +1469,9 @@ app.put('/api/admin/settings', requireAdmin, (req, res) => {
   if (typeof publicUrl === 'string') {
     state.settings.publicUrl = publicUrl.trim() ? normalizePublicUrl(publicUrl) : '';
   }
+  let driveUrlChanged = false;
   if (typeof driveWebhookUrl === 'string') {
+    driveUrlChanged = driveWebhookUrl.trim() !== state.settings.driveWebhookUrl;
     state.settings.driveWebhookUrl = driveWebhookUrl.trim();
   }
   if (typeof driveAutoSync === 'boolean') {
@@ -1430,6 +1479,8 @@ app.put('/api/admin/settings', requireAdmin, (req, res) => {
   }
 
   saveDatabaseNow();
+  // A newly connected Drive may already hold a backup: merge it in before anything is written there
+  if (driveUrlChanged) bootAutoRestoreFromDrive().catch(() => {});
   broadcastLeaderboards();
   broadcastAdminMeta();
   io.emit('config:update', {
@@ -1462,6 +1513,7 @@ app.delete('/api/admin/athletes/:id', requireAdmin, (req, res) => {
   const deleteHistory = req.query.deleteHistory === 'true' || req.query.permanent === 'true';
   if (deleteHistory) {
     delete state.history[id];
+    profileStore.forgetSession(id);
   } else if (ath.arrowsShot > 0) {
     // Preserve scored sessions in permanent Admin history vault unless explicitly deleted there
     upsertHistoryFromAthlete(ath, 'archived', state.settings.sessionTitle);
@@ -1906,6 +1958,7 @@ app.delete('/api/admin/history/:id', requireAdmin, (req, res) => {
     return res.status(404).json({ ok: false, error: 'Geçmiş kaydı bulunamadı.' });
   }
   if (state.history && state.history[id]) delete state.history[id];
+  profileStore.forgetSession(id);
   if (state.athletes && state.athletes[id]) {
     delete state.athletes[id];
     io.emit('athlete:removed', { athleteId: id });
@@ -2236,6 +2289,7 @@ app.post('/api/admin/import/json', requireAdmin, (req, res) => {
   if (!backup || typeof backup.athletes !== 'object') {
     return res.status(400).json({ ok: false, error: 'Geçersiz yedek JSON formatı.' });
   }
+  profileStore.mergeFrom(backup.profiles);
   state.athletes = backup.athletes;
   for (const ath of Object.values(state.athletes)) {
     recomputeAthleteStats(ath);
@@ -2259,6 +2313,23 @@ app.post('/api/admin/import/json', requireAdmin, (req, res) => {
     count: Object.keys(state.athletes).length,
     historyCount: Object.keys(state.history || {}).length,
   });
+});
+
+// Registered athlete profiles: sign-up, login, own profile & admin management
+mountProfileRoutes(app, {
+  store: profileStore,
+  requireAdmin,
+  matchesJoinCode,
+  onChange: () => {
+    broadcastLeaderboards();
+    broadcastAdminMeta();
+  },
+  getAdminInfo: () => ({
+    driveConnected: Boolean(state.settings.driveWebhookUrl),
+    driveUrlFromEnv: Boolean(process.env.GDRIVE_WEBHOOK_URL),
+    isCloudHost: Boolean(process.env.RENDER || process.env.RENDER_EXTERNAL_URL),
+    ready: driveBootRestoreDone || localDbLoaded,
+  }),
 });
 
 // Serve Admin Page
@@ -2289,8 +2360,27 @@ io.on('connection', (socket) => {
   // Athlete joins or resumes
   socket.on('athlete:join', (payload = {}, ack) => {
     try {
-      const rawName = String(payload.name || '').trim().replace(/\s+/g, ' ');
-      const rankTitle = String(payload.rankTitle || '').trim().slice(0, 40);
+      // A profile token ties the scorecard to a registered account; without one the athlete is a guest
+      let profile = null;
+      if (payload.profileToken) {
+        const resolved = profileStore.resolveToken(payload.profileToken);
+        if (!resolved.profile) {
+          if (typeof ack === 'function') {
+            ack(
+              resolved.notReady
+                ? { ok: false, notReady: true, error: profileStore.NOT_READY_ERROR }
+                : { ok: false, profileInvalid: true, error: 'Profil oturumunuz sona erdi. Lütfen yeniden giriş yapın.' }
+            );
+          }
+          return;
+        }
+        profile = resolved.profile;
+      }
+      const profileId = profile ? profile.id : null;
+      const canUse = (a) => (a.profileId || null) === profileId;
+
+      const rawName = profile ? profile.name : String(payload.name || '').trim().replace(/\s+/g, ' ');
+      const rankTitle = profile ? profile.rankTitle || '' : String(payload.rankTitle || '').trim().slice(0, 40);
       const mode = payload.mode === 'training' ? 'training' : 'competition';
       const disciplineId = DISCIPLINES[payload.disciplineId] ? payload.disciplineId : null;
       const requestedId = typeof payload.athleteId === 'string' ? payload.athleteId.trim() : '';
@@ -2317,6 +2407,7 @@ io.on('connection', (socket) => {
       const isResumingExistingId = Boolean(
         requestedId &&
           state.athletes[requestedId] &&
+          (canUse(state.athletes[requestedId]) || !state.athletes[requestedId].profileId) &&
           state.athletes[requestedId].mode === mode &&
           state.athletes[requestedId].disciplineId === disciplineId
       );
@@ -2333,26 +2424,34 @@ io.on('connection', (socket) => {
 
       let athlete = null;
 
+      const sameBoard = (a) => a.mode === mode && a.disciplineId === disciplineId;
+      const requested = requestedId ? state.athletes[requestedId] : null;
+
       // 1. Resume by existing athleteId if same mode & discipline
-      if (requestedId && state.athletes[requestedId]) {
-        const existing = state.athletes[requestedId];
-        if (existing.mode === mode && existing.disciplineId === disciplineId) {
-          athlete = existing;
-          athlete.name = rawName.slice(0, 60);
-          if (rankTitle) athlete.rankTitle = rankTitle;
-          athlete.updatedAt = new Date().toISOString();
-        }
+      if (requested && sameBoard(requested) && canUse(requested)) {
+        athlete = requested;
+        athlete.name = rawName.slice(0, 60);
+        if (rankTitle) athlete.rankTitle = rankTitle;
+        athlete.updatedAt = new Date().toISOString();
       }
 
-      // 2. Or match same name (case-insensitive TR) in same mode & discipline
+      // 2. Or match by account (profiles) / same name among guests (case-insensitive TR)
       if (!athlete) {
-        const normalizedTarget = rawName.toLocaleLowerCase('tr-TR');
+        const targetKey = normalizeNameKey(rawName);
         athlete = Object.values(state.athletes).find(
-          (a) =>
-            a.mode === mode &&
-            a.disciplineId === disciplineId &&
-            a.name.toLocaleLowerCase('tr-TR') === normalizedTarget
+          (a) => sameBoard(a) && canUse(a) && (profile || normalizeNameKey(a.name) === targetKey)
         );
+      }
+
+      // 2b. Signing in mid-session moves this device's guest scorecard into the profile
+      if (!athlete && profile && requested && sameBoard(requested) && !requested.profileId) {
+        if (requested.id === boundAthleteId || normalizeNameKey(requested.name) === normalizeNameKey(rawName)) {
+          athlete = requested;
+          athlete.profileId = profile.id;
+          athlete.name = profile.name;
+          athlete.rankTitle = rankTitle;
+          athlete.updatedAt = new Date().toISOString();
+        }
       }
 
       // 3. Create new athlete record
@@ -2382,6 +2481,7 @@ io.on('connection', (socket) => {
           createdAt: new Date().toISOString(),
           updatedAt: new Date().toISOString(),
         };
+        if (profileId) athlete.profileId = profileId;
         state.athletes[id] = athlete;
       }
 
@@ -2671,7 +2771,5 @@ server.listen(PORT, '0.0.0.0', () => {
   console.log(`====================================================================`);
 
   // Automatically restore latest cloud vault from Google Drive on every boot (zero data loss on Render restarts!)
-  bootAutoRestoreFromDrive().catch(() => {
-    driveBootRestoreDone = true;
-  });
+  bootAutoRestoreFromDrive().catch((err) => console.error('[DRIVE] Açılış geri yükleme hatası:', err.message));
 });
