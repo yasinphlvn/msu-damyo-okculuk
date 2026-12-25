@@ -9,6 +9,7 @@ const QRCode = require('qrcode');
 const { createProfileStore, mountProfileRoutes } = require('./lib/profiles');
 const scoreGuard = require('./lib/score-guard');
 const { createDriveArchive, canonicalJson, recordTime } = require('./lib/drive-archive');
+const { createMatchEngine, mergeBrackets } = require('./lib/matches');
 
 const PORT = Number(process.env.PORT) || 3000;
 const DATA_DIR = process.env.DATA_DIR || path.join(__dirname, 'data');
@@ -215,6 +216,7 @@ function createDefaultState() {
     athletes: {}, // athleteId -> AthleteRecord (active scoreboard)
     history: {},  // recordId -> Persistent HistoryRecord (moved to the Drive archive 24h after the last shot)
     archives: [], // historical archived sessions
+    brackets: {}, // bracketId -> elimination bracket (kept until Admin deletes it)
     profiles: {}, // profileId -> registered athlete account + session summaries (never auto-deleted)
     syncLogs: [], // last 25 Google Drive sync logs
   };
@@ -233,6 +235,7 @@ function normalizeNameKey(name) {
 // Registered athlete accounts. New sign-ups wait for the boot restore on a fresh disk,
 // otherwise a username that already exists in the Drive backup could be taken twice.
 const profileStore = createProfileStore({
+  disciplines: DISCIPLINES,
   getState: () => state,
   isReady: () => driveBootRestoreDone || localDbLoaded,
   persist: () => {
@@ -363,6 +366,7 @@ function loadDatabase() {
         archives: Array.isArray(parsed.archives) ? parsed.archives : [],
         syncLogs: Array.isArray(parsed.syncLogs) ? parsed.syncLogs : [],
         profiles: parsed.profiles && typeof parsed.profiles === 'object' ? parsed.profiles : {},
+        brackets: parsed.brackets && typeof parsed.brackets === 'object' ? parsed.brackets : {},
       };
       localDbLoaded = true;
       // Ensure persistent token secret exists
@@ -493,6 +497,7 @@ function recomputeAthleteStats(athlete) {
       xs: m.xs,
       recordedAt: end.recordedAt || new Date().toISOString(),
       editedAt: end.editedAt || null,
+      ...(end.clientEndId ? { clientEndId: end.clientEndId } : {}),
     };
   });
 
@@ -768,6 +773,7 @@ function buildCloudSnapshot(triggerReason = 'auto') {
       history: state.history,
       archives: state.archives,
       profiles: state.profiles,
+      brackets: state.brackets,
     },
   };
 }
@@ -987,6 +993,8 @@ async function restoreFromGoogleDrive(options = {}) {
 
     // Profiles are always merged, so a restore can never drop a registered account
     profileStore.mergeFrom(b.profiles);
+    state.brackets = mergeBrackets(state.brackets, b.brackets);
+    broadcastBrackets();
 
     const cloudAthletes = b.athletes && typeof b.athletes === 'object' ? b.athletes : {};
     if (merge) {
@@ -1347,6 +1355,29 @@ function requireAdmin(req, res, next) {
 function broadcastLeaderboards() {
   const data = buildAllLeaderboards();
   io.emit('leaderboards:update', data);
+}
+
+const matchEngine = createMatchEngine({
+  points: (arrow) => ARROW_SCORE_MAP[arrow] ?? 0,
+  normalizeArrow,
+  sortArrows: sortArrowsWA,
+  disciplines: DISCIPLINES,
+});
+
+function listBrackets() {
+  return Object.values(state.brackets)
+    .sort((a, b) => new Date(b.createdAt) - new Date(a.createdAt))
+    .map(matchEngine.view);
+}
+
+function broadcastBrackets() {
+  io.emit('brackets:update', listBrackets());
+}
+
+function bracketsChanged(reason) {
+  saveDatabaseNow();
+  broadcastBrackets();
+  scheduleDriveAutoSync(reason);
 }
 
 function broadcastAdminMeta() {
@@ -2484,6 +2515,55 @@ app.get('/api/admin/export/json', requireAdmin, (req, res) => {
   res.send(JSON.stringify(payload, null, 2));
 });
 
+// Elimination brackets
+app.get('/api/brackets', (req, res) => {
+  res.json({ ok: true, brackets: listBrackets() });
+});
+
+function bracketRoute(handler) {
+  return (req, res) => {
+    try {
+      const bracket = req.params.id ? state.brackets[req.params.id] : null;
+      if (req.params.id && !bracket) return res.status(404).json({ ok: false, error: 'Eleme tablosu bulunamadı.' });
+      const extra = handler(req, bracket) || {};
+      bracketsChanged('bracket_changed');
+      return res.json({ ok: true, ...extra });
+    } catch (err) {
+      if (!err.status) console.error('[BRACKET]', err.message);
+      return res.status(err.status || 500).json({ ok: false, error: err.status ? err.message : 'Eleme işlemi tamamlanamadı.' });
+    }
+  };
+}
+
+app.post('/api/admin/brackets', requireAdmin, bracketRoute((req) => {
+  const { disciplineId, size, firstTarget } = req.body || {};
+  const ranked = DISCIPLINES[disciplineId]
+    ? buildRankedList('competition', disciplineId).filter((r) => r.arrowsShot > 0)
+    : [];
+  const cut = Number(size);
+  const bracket = matchEngine.create({
+    disciplineId,
+    ranked,
+    size: cut,
+    firstTarget: Math.max(1, Math.min(200, Math.floor(Number(firstTarget)) || 1)),
+    title: state.settings.sessionTitle,
+  });
+  state.brackets[bracket.id] = bracket;
+  return { id: bracket.id, tieAtCut: ranked.length > cut && ranked[cut - 1].rank === ranked[cut].rank };
+}));
+
+app.put('/api/admin/brackets/:id/matches/:matchId', requireAdmin, bracketRoute((req, bracket) => {
+  matchEngine.correct(bracket, req.params.matchId, req.body || {});
+}));
+
+app.post('/api/admin/brackets/:id/matches/:matchId/winner', requireAdmin, bracketRoute((req, bracket) => {
+  matchEngine.decide(bracket, req.params.matchId, req.body?.side);
+}));
+
+app.delete('/api/admin/brackets/:id', requireAdmin, bracketRoute((req) => {
+  delete state.brackets[req.params.id];
+}));
+
 // JSON backup import
 app.post('/api/admin/import/json', requireAdmin, (req, res) => {
   const backup = req.body?.backupState || req.body;
@@ -2491,6 +2571,8 @@ app.post('/api/admin/import/json', requireAdmin, (req, res) => {
     return res.status(400).json({ ok: false, error: 'Geçersiz yedek JSON formatı.' });
   }
   profileStore.mergeFrom(backup.profiles);
+  state.brackets = mergeBrackets(state.brackets, backup.brackets);
+  broadcastBrackets();
   state.athletes = backup.athletes;
   for (const ath of Object.values(state.athletes)) {
     recomputeAthleteStats(ath);
@@ -2559,6 +2641,7 @@ io.on('connection', (socket) => {
 
   // Send immediate live snapshot to any new connection
   socket.emit('leaderboards:update', buildAllLeaderboards());
+  socket.emit('brackets:update', listBrackets());
 
   socket.on('admin:subscribe', ({ token } = {}, ack) => {
     if (!isValidAdminToken(token)) {
@@ -2752,6 +2835,26 @@ io.on('connection', (socket) => {
     }
   });
 
+  // An athlete enters the arrows of their own side in an elimination match
+  socket.on('match:submit', (payload = {}, ack) => {
+    const reply = typeof ack === 'function' ? ack : () => {};
+    try {
+      const bracket = state.brackets[payload.bracketId];
+      if (!bracket) return reply({ ok: false, error: 'Eleme tablosu bulunamadı.' });
+      const match = matchEngine.findMatch(bracket, payload.matchId);
+      const side = ['a', 'b'].find((s) => {
+        const athlete = state.athletes[match[s]?.athleteId];
+        return athlete && editorOf(athlete, payload) === 'athlete';
+      });
+      if (!side) return reply({ ok: false, error: 'Bu maça yalnızca maçın sporcuları puan girebilir.' });
+      matchEngine.submit(bracket, match.id, side, payload);
+      bracketsChanged('match_score');
+      return reply({ ok: true });
+    } catch (err) {
+      return reply({ ok: false, error: err.status ? err.message : 'Maç puanı kaydedilemedi.' });
+    }
+  });
+
   // Submit a new end (series)
   socket.on('score:submitEnd', (payload = {}, ack) => {
     try {
@@ -2763,6 +2866,16 @@ io.on('connection', (socket) => {
       }
       if (!editorOf(athlete, payload)) {
         if (typeof ack === 'function') ack({ ok: false, error: NOT_OWNER_ERROR });
+        return;
+      }
+
+      // The phone resends an end when the reply got lost: never count it twice
+      const clientEndId = typeof payload.clientEndId === 'string' ? payload.clientEndId.slice(0, 64) : '';
+      const saved = clientEndId && athlete.ends.find((end) => end.clientEndId === clientEndId);
+      if (saved) {
+        if (typeof ack === 'function') {
+          ack({ ok: true, duplicate: true, athlete, rankInfo: getAthleteRankInfo(athlete.id), lastEnd: saved });
+        }
         return;
       }
 
@@ -2812,6 +2925,7 @@ io.on('connection', (socket) => {
         arrows: sortArrowsWA(normalized),
         recordedAt: new Date().toISOString(),
         editedAt: null,
+        ...(clientEndId ? { clientEndId } : {}),
       });
       athlete.updatedAt = new Date().toISOString();
       recomputeAthleteStats(athlete);

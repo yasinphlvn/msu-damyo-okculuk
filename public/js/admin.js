@@ -81,6 +81,7 @@
     paneDrive: $('adm-pane-drive'),
     paneSessions: $('adm-pane-sessions'),
     paneProfiles: $('adm-pane-profiles'),
+    paneBrackets: $('adm-pane-brackets'),
     profilesTbody: $('profiles-tbody'),
     profilesDriveWarning: $('profiles-drive-warning'),
     profilesRefreshBtn: $('profiles-refresh-btn'),
@@ -286,6 +287,7 @@
     els.paneDrive.classList.toggle('hidden', tabName !== 'drive');
     els.paneSessions.classList.toggle('hidden', tabName !== 'sessions');
     els.paneProfiles.classList.toggle('hidden', tabName !== 'profiles');
+    els.paneBrackets.classList.toggle('hidden', tabName !== 'brackets');
     if (tabName === 'profiles') loadProfiles();
     if (tabName === 'analytics') {
       loadAnalyticsAndHistory();
@@ -551,6 +553,11 @@
     document.querySelectorAll('.proj-mode-btn').forEach((btn) => {
       btn.classList.toggle('active', btn.dataset.projMode === Admin.projMode);
     });
+
+    const showBrackets = Admin.projMode === 'brackets';
+    els.projectorGrid.classList.toggle('hidden', showBrackets);
+    $('projector-brackets').classList.toggle('hidden', !showBrackets);
+    if (showBrackets) return;
 
     const medals = ['🥇', '🥈', '🥉'];
     els.projectorGrid.innerHTML = disciplineOrder
@@ -887,6 +894,8 @@
         renderLiveTable();
         renderProjector();
       });
+      Admin.socket.on('brackets:update', (brackets) => window.ArcheryAdminBrackets.update(brackets));
+      window.ArcheryAdminBrackets.setDisciplines(Admin.config.disciplineOrder, Admin.config.disciplines);
       Admin.socket.on('admin:meta', (meta) => {
         const prevOnline = Admin.meta?.settings?.runtimePublicUrl || '';
         const nextOnline = meta?.settings?.runtimePublicUrl || '';
@@ -934,8 +943,9 @@
       els.profilesDriveWarning.textContent = warning;
       els.profilesDriveWarning.classList.toggle('hidden', !warning);
 
+      window.ArcheryCoach.update(data.profiles);
       if (data.profiles.length === 0) {
-        els.profilesTbody.innerHTML = '<tr><td colspan="8" class="empty-state">Henüz kayıtlı profil yok.</td></tr>';
+        els.profilesTbody.innerHTML = '<tr><td colspan="10" class="empty-state">Henüz kayıtlı profil yok.</td></tr>';
         return;
       }
       els.profilesTbody.innerHTML = data.profiles
@@ -947,9 +957,12 @@
             <td class="mono">${p.totals.sessions}</td>
             <td class="mono">${p.totals.arrows}</td>
             <td class="mono">${p.totals.averagePerArrow.toFixed(2)}</td>
+            <td class="mono" style="white-space:nowrap;">${window.ArcheryCoach.trendText(p)}</td>
+            <td style="font-size:0.76rem; white-space:nowrap;">${window.ArcheryCoach.goalText(p)}</td>
             <td class="mono" style="font-size:0.74rem;">${p.lastShotAt ? formatDateTimeTR(p.lastShotAt) : '—'}</td>
-            <td class="mono" style="font-size:0.74rem;">${formatDateTR(p.createdAt)}</td>
+            <td><input type="checkbox" data-profile-compare="${escapeHtml(p.id)}" aria-label="${escapeHtml(p.name)} karşılaştır" ${window.ArcheryCoach.isPicked(p.id) ? 'checked' : ''} style="width:20px; height:20px;" /></td>
             <td style="white-space:nowrap;">
+              <button type="button" class="btn-secondary" data-profile-goals="${escapeHtml(p.id)}" style="padding:5px 10px; font-size:0.76rem;">🎯 Hedef / Not</button>
               <button type="button" class="btn-secondary" data-profile-reset="${escapeHtml(p.id)}" data-name="${escapeHtml(p.name)}" style="padding:5px 10px; font-size:0.76rem;">Şifre Sıfırla</button>
               <button type="button" class="btn-secondary" data-profile-delete="${escapeHtml(p.id)}" data-name="${escapeHtml(p.name)}" style="padding:5px 10px; font-size:0.76rem; color:#fda4af;">Sil</button>
             </td>
@@ -987,6 +1000,24 @@
   function bindEvents() {
     els.profilesRefreshBtn.addEventListener('click', loadProfiles);
     els.profilesTbody.addEventListener('click', handleProfileAction);
+    els.profilesTbody.addEventListener('click', (e) => {
+      const goals = e.target.closest('[data-profile-goals]');
+      if (goals) window.ArcheryCoach.openGoals(goals.dataset.profileGoals);
+    });
+    els.profilesTbody.addEventListener('change', (e) => {
+      const box = e.target.closest('[data-profile-compare]');
+      if (box) window.ArcheryCoach.toggleCompare(box.dataset.profileCompare, box.checked, box);
+    });
+    const getDiscipline = (id) => Admin.config?.disciplines?.[id];
+    window.ArcheryCoach.init({
+      adminFetch,
+      showToast,
+      escapeHtml,
+      getDiscipline,
+      getDisciplines: () => Admin.config.disciplineOrder.map(getDiscipline),
+      reload: loadProfiles,
+    });
+    window.ArcheryAdminBrackets.init({ adminFetch, showToast, getDiscipline, formatDateTime: formatDateTimeTR });
 
     // Gate Login
     els.gateLoginForm.addEventListener('submit', async (e) => {

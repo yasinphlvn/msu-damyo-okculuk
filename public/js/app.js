@@ -11,6 +11,8 @@
   const ADMIN_TOKEN_KEY = 'msu_damyo_admin_token';
   const PROFILE_TOKEN_KEY = 'msu_damyo_profile_token_v1';
   const DEVICE_KEY = 'msu_damyo_device_key_v1';
+  const PENDING_KEY = 'msu_damyo_pending_ends_v1';
+  const DRAFT_KEY = 'msu_damyo_draft_arrows_v1';
 
   // Safe storage wrapper for iOS/Android QR in-app browsers & Private Mode
   const memStore = {};
@@ -53,6 +55,18 @@
       safeStore.set(DEVICE_KEY, key);
     }
     return key;
+  }
+
+  function randomId() {
+    return Array.from(window.crypto.getRandomValues(new Uint8Array(12)), (b) => b.toString(16).padStart(2, '0')).join('');
+  }
+
+  function readJson(key, fallback) {
+    try {
+      return JSON.parse(safeStore.get(key)) || fallback;
+    } catch {
+      return fallback;
+    }
   }
 
   // Sent with every join and score change
@@ -490,18 +504,143 @@
     renderLeaderboard();
   }
 
+  // ==========================================================================
+  // UNSENT ENDS: every end is kept on the phone until the server confirms it
+  // ==========================================================================
+  const Pending = { items: readJson(PENDING_KEY, []), inFlight: false };
+
+  const pendingHere = () => Pending.items.filter((p) => p.athleteId === App.athlete?.id);
+
+  function savePending() {
+    safeStore.set(PENDING_KEY, JSON.stringify(Pending.items));
+    renderPendingBar();
+  }
+
+  function saveDraft() {
+    if (!App.athlete || App.editingEndNumber !== null) return;
+    safeStore.set(DRAFT_KEY, JSON.stringify({ athleteId: App.athlete.id, arrows: App.currentArrows }));
+  }
+
+  function renderPendingBar() {
+    const bar = $('pending-bar');
+    const here = pendingHere();
+    const elsewhere = Pending.items.length - here.length;
+    const failed = here.find((p) => p.error);
+    const offline = !App.socket?.connected;
+    let text = '';
+    let buttons = '';
+    if (failed) {
+      text = `${here.length} seri kaydedilemedi: ${failed.error}`;
+      buttons = '<button type="button" class="btn-secondary" data-pending="retry">Tekrar Dene</button><button type="button" class="btn-secondary" data-pending="drop">Sil</button>';
+    } else if (here.length && offline) {
+      text = `📴 Bağlantı yok. ${here.length} seri telefonunda saklanıyor; bağlantı gelince kendiliğinden gönderilecek.`;
+    } else if (offline && App.athlete) {
+      text = '📴 Bağlantı yok. Puan girmeye devam edebilirsin; serilerin telefonunda saklanır.';
+    } else if (elsewhere && App.athlete) {
+      text = `Önceki skor kartından gönderilememiş ${elsewhere} seri var.`;
+      buttons = '<button type="button" class="btn-secondary" data-pending="adopt">Bu Karta Ekle</button><button type="button" class="btn-secondary" data-pending="discard">Sil</button>';
+    }
+    bar.classList.toggle('hidden', !text);
+    bar.innerHTML = text ? `<span>${escapeHtml(text)}</span>${buttons}` : '';
+  }
+
+  function handlePendingAction(action) {
+    const id = App.athlete?.id;
+    if (action === 'retry') {
+      pendingHere().forEach((p) => delete p.error);
+    } else if (action === 'drop') {
+      if (!confirm('Kaydedilemeyen seriler telefondan silinsin mi?')) return;
+      Pending.items = Pending.items.filter((p) => p.athleteId !== id);
+    } else if (action === 'adopt') {
+      const count = getCurrentDiscipline().arrowsPerEnd;
+      if (Pending.items.some((p) => p.athleteId !== id && p.arrows.length !== count)) {
+        showToast('Bu seriler farklı bir kategoriye ait, bu karta eklenemez.', 'error');
+        return;
+      }
+      Pending.items.forEach((p) => {
+        p.athleteId = id;
+        delete p.error;
+      });
+    } else {
+      if (!confirm('Önceki karttan kalan seriler telefondan silinsin mi?')) return;
+      Pending.items = Pending.items.filter((p) => p.athleteId === id);
+    }
+    savePending();
+    renderCurrentEndSlots();
+    flushPending();
+  }
+
+  function flushPending() {
+    const next = pendingHere()[0];
+    if (!next || next.error || Pending.inFlight || !App.socket?.connected) return;
+    Pending.inFlight = true;
+    App.socket.timeout(10000).emit(
+      'score:submitEnd',
+      { athleteId: next.athleteId, arrows: next.arrows, clientEndId: next.clientEndId, ...ownershipProof() },
+      (err, res) => {
+        Pending.inFlight = false;
+        // No answer: the same id is sent again later and the server never counts it twice
+        if (err || !res) {
+          renderPendingBar();
+          return;
+        }
+        if (!res.ok) {
+          next.error = res.error || 'Sunucu kabul etmedi.';
+          savePending();
+          renderCurrentEndSlots();
+          return;
+        }
+        Pending.items = Pending.items.filter((p) => p !== next);
+        savePending();
+        if (App.athlete?.id === res.athlete.id) onEndSaved(res);
+        flushPending();
+      }
+    );
+  }
+
+  function onEndSaved(res) {
+    App.athlete = res.athlete;
+    App.rankInfo = res.rankInfo;
+    if (res.isPerfectEnd) {
+      window.ArcherySound.playEndSaved(true);
+      FX.burst('PERFECT');
+      FX.showBanner('fx-perfect', '🏆 MÜKEMMEL SERİ!', `${res.lastEnd.endTotal} / ${res.lastEnd.endTotal} TAM PUAN`);
+    } else {
+      window.ArcherySound.playEndSaved(false);
+      if (res.rankImproved) {
+        setTimeout(() => window.ArcherySound.playRankUp(), 380);
+        showToast(`📈 Sıralamada yükseldin! Yeni sıran: #${res.rankInfo.rank}`, 'success');
+      } else {
+        showToast(`Seri #${res.lastEnd.endNumber} kaydedildi (${res.lastEnd.endTotal} puan).`, 'success');
+      }
+    }
+    renderAthleteWorkspace();
+    renderTargetMarkers();
+  }
+
+  // Edits refer to end numbers, so they wait until everything on the phone has been sent
+  function canChangeSavedEnds() {
+    if (App.socket?.connected && pendingHere().length === 0) return true;
+    showToast('Düzeltme için bağlantının gelmesini ve bekleyen serilerin gönderilmesini bekleyin.', 'error');
+    return false;
+  }
+
   function renderCurrentEndSlots() {
     const ath = App.athlete;
     const disc = getCurrentDiscipline();
     if (!ath || !disc) return;
 
     const isEditing = App.editingEndNumber !== null;
-    const endNum = isEditing ? App.editingEndNumber : ath.endsCompleted + 1;
-    const isRoundDone = !isEditing && ath.isComplete;
+    const shotEnds = ath.endsCompleted + pendingHere().length;
+    const endLimit = ath.mode === 'competition' ? disc.officialEnds : ath.trainingTargetEnds || Infinity;
+    const endNum = isEditing ? App.editingEndNumber : shotEnds + 1;
+    const isRoundDone = !isEditing && (ath.isComplete || shotEnds >= endLimit);
+    saveDraft();
+    renderPendingBar();
     const isLocked = ath.mode === 'competition' && Boolean(App.leaderboards?.competitionLocked);
 
     if (isRoundDone) {
-      els.currentEndTitle.textContent = `✅ Tur Tamamlandı (${ath.endsCompleted} Seri)`;
+      els.currentEndTitle.textContent = `✅ Tur Tamamlandı (${shotEnds} Seri)`;
       els.currentEndSub.textContent = 'Tebrikler! Skor kartından önceki serileri inceleyebilir veya canlı sıralamaya bakabilirsiniz.';
     } else if (isEditing) {
       els.currentEndTitle.textContent = `✏️ Seri #${endNum} Düzenleniyor`;
@@ -637,6 +776,14 @@
     document.querySelectorAll('.lb-mode-btn').forEach((btn) => {
       btn.classList.toggle('active', btn.dataset.lbMode === App.lbMode);
     });
+
+    $('lb-brackets').innerHTML =
+      App.lbMode === 'competition'
+        ? window.ArcheryMatch.forDiscipline(App.lbDiscipline)
+            .slice(0, 1)
+            .map((b) => `<h3 class="form-section-label">⚔️ Eleme Maçları</h3>${window.BracketView.bracketHtml(b)}`)
+            .join('')
+        : '';
 
     // Discipline filter tabs with live counts
     const modeCounts = App.leaderboards.counts?.[App.lbMode] || {};
@@ -951,10 +1098,18 @@
           App.joinCodeVerified = true;
           safeStore.set(JOIN_CODE_KEY, fullPayload.joinCode);
         }
+        const sameCard = App.athlete?.id === res.athlete.id;
         App.athlete = res.athlete;
         App.rankInfo = res.rankInfo;
-        App.currentArrows = [];
-        App.editingEndNumber = null;
+        // A dropped connection must not lose the arrows being entered
+        if (!sameCard) {
+          const draft = readJson(DRAFT_KEY, {});
+          App.currentArrows =
+            draft.athleteId === res.athlete.id && Array.isArray(draft.arrows)
+              ? draft.arrows.slice(0, res.discipline.arrowsPerEnd)
+              : [];
+          App.editingEndNumber = null;
+        }
         App.lbMode = res.athlete.mode;
         App.lbDiscipline = res.athlete.disciplineId;
         saveLocalSession(res.athlete);
@@ -963,9 +1118,11 @@
         els.athleteView.classList.remove('hidden');
         els.athleteBottomNav.classList.remove('hidden');
 
-        switchAthleteTab('scoring');
+        if (!sameCard) switchAthleteTab('scoring');
         renderAthleteWorkspace();
         renderTargetMarkers();
+        window.ArcheryMatch.render();
+        flushPending();
 
         if (!silent) {
           window.ArcherySound.playEndSaved(false);
@@ -1030,9 +1187,9 @@
     const disc = getCurrentDiscipline();
     if (!ath || !disc || App.currentArrows.length !== disc.arrowsPerEnd) return;
 
-    els.submitEndBtn.disabled = true;
-
     if (App.editingEndNumber !== null) {
+      if (!canChangeSavedEnds()) return;
+      els.submitEndBtn.disabled = true;
       const endNum = App.editingEndNumber;
       App.socket.emit(
         'score:updateEnd',
@@ -1056,38 +1213,13 @@
       return;
     }
 
-    App.socket.emit(
-      'score:submitEnd',
-      { athleteId: ath.id, arrows: App.currentArrows, ...ownershipProof() },
-      (res) => {
-        if (!res || !res.ok) {
-          showToast(res?.error || 'Seri kaydedilemedi.', 'error');
-          renderCurrentEndSlots();
-          return;
-        }
-
-        App.athlete = res.athlete;
-        App.rankInfo = res.rankInfo;
-        App.currentArrows = [];
-
-        if (res.isPerfectEnd) {
-          window.ArcherySound.playEndSaved(true);
-          FX.burst('PERFECT');
-          FX.showBanner('fx-perfect', '🏆 MÜKEMMEL SERİ!', `${res.lastEnd.endTotal} / ${res.lastEnd.endTotal} TAM PUAN`);
-        } else {
-          window.ArcherySound.playEndSaved(false);
-          if (res.rankImproved) {
-            setTimeout(() => window.ArcherySound.playRankUp(), 380);
-            showToast(`📈 Sıralamada yükseldin! Yeni sıran: #${res.rankInfo.rank}`, 'success');
-          } else {
-            showToast(`Seri #${res.lastEnd.endNumber} kaydedildi (${res.lastEnd.endTotal} puan).`, 'success');
-          }
-        }
-
-        renderAthleteWorkspace();
-        renderTargetMarkers();
-      }
-    );
+    Pending.items.push({ clientEndId: randomId(), athleteId: ath.id, arrows: App.currentArrows });
+    App.currentArrows = [];
+    savePending();
+    renderCurrentEndSlots();
+    renderTargetMarkers();
+    if (App.socket.connected) flushPending();
+    else showToast('Bağlantı yok. Seri telefonunda saklandı, bağlantı gelince gönderilecek.');
   }
 
   // ==========================================================================
@@ -1263,7 +1395,7 @@
 
     // Delete last end
     els.deleteLastEndBtn.addEventListener('click', () => {
-      if (!App.athlete || App.athlete.ends.length === 0) return;
+      if (!App.athlete || App.athlete.ends.length === 0 || !canChangeSavedEnds()) return;
       if (!confirm(`Son seri (Seri #${App.athlete.ends.length}) silinsin mi?`)) return;
       App.socket.emit('score:deleteLastEnd', { athleteId: App.athlete.id, ...ownershipProof() }, (res) => {
         if (!res || !res.ok) {
@@ -1313,6 +1445,19 @@
         els.athleteRankInput.value = '';
         leaveWorkspace();
       },
+    });
+
+    window.ArcheryMatch.init({
+      getAthlete: () => App.athlete,
+      getSocket: () => App.socket,
+      arrowColorClass,
+      showToast,
+      ownershipProof,
+      playClick: () => window.ArcherySound.playClick(),
+    });
+    $('pending-bar').addEventListener('click', (e) => {
+      const btn = e.target.closest('[data-pending]');
+      if (btn) handlePendingAction(btn.dataset.pending);
     });
 
     // Parse URL parameters from QR code or shared invite link (?code=...&mode=...&disc=...&tab=admin)
@@ -1399,6 +1544,7 @@
       if (els.entryLiveCount) {
         els.entryLiveCount.textContent = 'Yeniden bağlanılıyor...';
       }
+      renderPendingBar();
     });
 
     App.socket.on('config:update', (cfgPatch) => {
@@ -1421,6 +1567,12 @@
         renderAthleteWorkspace();
       }
     });
+
+    App.socket.on('brackets:update', (brackets) => {
+      window.ArcheryMatch.update(brackets);
+      renderLeaderboard();
+    });
+    setInterval(flushPending, 5000);
 
     App.socket.on('athlete:removed', ({ athleteId, reason }) => {
       if (App.athlete && App.athlete.id === athleteId) {
