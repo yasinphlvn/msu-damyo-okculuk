@@ -229,6 +229,12 @@
             </div>
           </div>
 
+          <div class="wa-rule-note" style="margin-top:12px;">
+            <strong>📦 24 Saat Sonra Drive Arşivi</strong>
+            <div id="drive-archive-status" style="margin:4px 0 10px;"></div>
+            <button type="button" id="drive-archive-now-btn" class="btn-secondary" style="padding:6px 11px; font-size:0.78rem;">📦 Şimdi Arşivle</button>
+          </div>
+
           <hr style="border:none; border-top:1px solid var(--border-slate); margin:18px 0;" />
 
           <h3 style="margin:0 0 8px; font-family:var(--font-display); font-size:1rem;">📊 Anlık Excel / CSV ve Yerel Yedek</h3>
@@ -257,6 +263,10 @@
             <li><em>Yürütülecek kişi:</em> <strong>Ben</strong>, <em>Erişim:</em> <strong>Herkes</strong> seçip dağıtın.</li>
             <li>Çıkan <code>https://script.google.com/macros/s/.../exec</code> linkini sol tarafa yapıştırıp kaydedin!</li>
           </ol>
+
+          <p style="margin:0 0 12px; font-size:0.82rem; color:var(--text-secondary);">
+            <strong>Daha önce kurduysanız:</strong> kodu aynı projeye yapıştırıp kaydedin, sonra <strong>Dağıt → Dağıtımları yönet → ✏️ → Sürüm: Yeni sürüm → Dağıt</strong> yolunu izleyin. Link değişmez.
+          </p>
 
           <button type="button" id="copy-apps-script-btn" class="btn-primary" style="margin-bottom:10px; padding:10px; text-transform:none;">📋 Google Apps Script Kodunu Kopyala</button>
           <textarea id="apps-script-preview" class="code-box" readonly>Yükleniyor...</textarea>
@@ -339,11 +349,12 @@
         <div style="display:flex; align-items:center; justify-content:space-between; flex-wrap:wrap; gap:10px; margin-bottom:12px;">
           <div>
             <h2 style="margin:0 0 4px; font-family:var(--font-display); font-size:1.18rem; color:var(--gold-300);">
-              📈 Yöneticiye Özel Sporcu Analizi &amp; 30+ Gün Kalıcı Atış Kasası
+              📈 Yöneticiye Özel Sporcu Analizi &amp; Kalıcı Atış Kasası
             </h2>
             <div style="font-size:0.8rem; color:var(--text-secondary);">
-              Tüm atış kayıtları siz açıkça silmedikçe Google Drive bulut senkronizasyonuyla kalıcı saklanır ve her cihazdan erişilebilir.
+              Son atışından 24 saat geçen kayıtlar Google Drive arşivine taşınır. Buradaki analizler ve listeler arşivdeki kayıtları da içerir.
             </div>
+            <div id="anl-archive-warning" class="hidden" style="margin-top:6px; font-size:0.8rem; color:#fbbf24;"></div>
           </div>
           <div style="display:flex; gap:8px; flex-wrap:wrap;">
             <button type="button" id="anl-refresh-btn" class="btn-secondary" style="padding:8px 13px; font-size:0.8rem;">🔄 Yenile</button>
@@ -394,7 +405,7 @@
           </div>
           <div class="kpi-tile">
             <div class="kpi-label">Saklama Politikası</div>
-            <div class="kpi-value" style="font-size:0.88rem; color:#6ee7b7;">🔒 Silinene Dek Kalıcı</div>
+            <div class="kpi-value" style="font-size:0.88rem; color:#6ee7b7;">📦 24 Saat → Drive</div>
           </div>
         </div>
 

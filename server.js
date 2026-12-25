@@ -8,6 +8,7 @@ const crypto = require('crypto');
 const QRCode = require('qrcode');
 const { createProfileStore, mountProfileRoutes } = require('./lib/profiles');
 const scoreGuard = require('./lib/score-guard');
+const { createDriveArchive, canonicalJson, recordTime } = require('./lib/drive-archive');
 
 const PORT = Number(process.env.PORT) || 3000;
 const DATA_DIR = process.env.DATA_DIR || path.join(__dirname, 'data');
@@ -212,7 +213,7 @@ function createDefaultState() {
       lastDriveSyncStatus: null,
     },
     athletes: {}, // athleteId -> AthleteRecord (active scoreboard)
-    history: {},  // recordId -> Persistent HistoryRecord (kept 30+ days until Admin deletes)
+    history: {},  // recordId -> Persistent HistoryRecord (moved to the Drive archive 24h after the last shot)
     archives: [], // historical archived sessions
     profiles: {}, // profileId -> registered athlete account + session summaries (never auto-deleted)
     syncLogs: [], // last 25 Google Drive sync logs
@@ -678,6 +679,40 @@ let driveRetryTimer = null;
 let driveRetryCount = 0;
 let driveBootRestoreDone = false;
 
+// activeRank: live rank of an athlete on the scoreboard, or null for an archived record
+function buildSheetRow(rec, activeRank = null) {
+  const disc = DISCIPLINES[rec.disciplineId] || DISCIPLINES.recurve_indoor;
+  const tsRef = rec.updatedAt || rec.createdAt;
+  const endsSummary = (rec.ends || [])
+    .map((e) => `S${e.endNumber}:[${e.arrows.join(',')}]=(${e.endTotal}) [${formatDateTimeTR(e.recordedAt)}]`)
+    .join(' | ');
+  const isActive = activeRank !== null;
+  return {
+    sessionTitle: `${rec.sessionTitle || state.settings.sessionTitle}${isActive ? '' : ' [Arşiv]'}`,
+    dateOnly: formatDateTR(tsRef),
+    timeOnly: formatTimeTR(tsRef),
+    date: formatDateTimeTR(tsRef),
+    createdAtFormatted: formatDateTimeTR(rec.createdAt),
+    updatedAtFormatted: formatDateTimeTR(tsRef),
+    mode: rec.mode === 'competition' ? 'Müsabaka' : 'Antrenman',
+    discipline: disc.name,
+    distance: disc.distance,
+    rank: isActive ? activeRank : 'Arşiv',
+    name: rec.name,
+    rankTitle: rec.rankTitle || '',
+    totalScore: rec.totalScore || 0,
+    firstHalf: rec.firstHalfScore || 0,
+    secondHalf: rec.secondHalfScore || 0,
+    tensAndXs: rec.tensAndXs || 0,
+    xs: rec.xs || 0,
+    arrowsShot: rec.arrowsShot || 0,
+    endsCompleted: rec.endsCompleted || 0,
+    averagePerArrow: rec.averagePerArrow || 0,
+    bestEnd: rec.bestEndScore || 0,
+    endsSummary,
+  };
+}
+
 function buildCloudSnapshot(triggerReason = 'auto') {
   backfillHistoryFromState();
   const snapshot = buildAllLeaderboards();
@@ -698,38 +733,9 @@ function buildCloudSnapshot(triggerReason = 'auto') {
     (a, b) => new Date(b.updatedAt || b.createdAt || 0) - new Date(a.updatedAt || a.createdAt || 0)
   );
 
-  const rows = allHistory.map((rec) => {
-    const disc = DISCIPLINES[rec.disciplineId] || DISCIPLINES.recurve_indoor;
-    const tsRef = rec.updatedAt || rec.createdAt;
-    const endsSummary = (rec.ends || [])
-      .map((e) => `S${e.endNumber}:[${e.arrows.join(',')}]=(${e.endTotal}) [${formatDateTimeTR(e.recordedAt)}]`)
-      .join(' | ');
-    const isActive = Boolean(state.athletes[rec.id]);
-    return {
-      sessionTitle: `${rec.sessionTitle || state.settings.sessionTitle}${isActive ? '' : ' [Arşiv]'}`,
-      dateOnly: formatDateTR(tsRef),
-      timeOnly: formatTimeTR(tsRef),
-      date: formatDateTimeTR(tsRef),
-      createdAtFormatted: formatDateTimeTR(rec.createdAt),
-      updatedAtFormatted: formatDateTimeTR(tsRef),
-      mode: rec.mode === 'competition' ? 'Müsabaka' : 'Antrenman',
-      discipline: disc.name,
-      distance: disc.distance,
-      rank: isActive ? (liveRankMap.get(rec.id) || '-') : 'Arşiv',
-      name: rec.name,
-      rankTitle: rec.rankTitle || '',
-      totalScore: rec.totalScore || 0,
-      firstHalf: rec.firstHalfScore || 0,
-      secondHalf: rec.secondHalfScore || 0,
-      tensAndXs: rec.tensAndXs || 0,
-      xs: rec.xs || 0,
-      arrowsShot: rec.arrowsShot || 0,
-      endsCompleted: rec.endsCompleted || 0,
-      averagePerArrow: rec.averagePerArrow || 0,
-      bestEnd: rec.bestEndScore || 0,
-      endsSummary,
-    };
-  });
+  const rows = allHistory.map((rec) =>
+    buildSheetRow(rec, state.athletes[rec.id] ? liveRankMap.get(rec.id) || '-' : null)
+  );
 
   return {
     app: 'MSU_DAMYO_OKCULUK_YG_APEX',
@@ -1086,6 +1092,114 @@ function scheduleDriveAutoSync(reason = 'score_update') {
 }
 
 // ============================================================================
+// 24-HOUR DRIVE ARCHIVE: stale shots move to Drive and leave the app only after
+// their Drive copy has been read back and verified. Profiles are never touched.
+// ============================================================================
+const ARCHIVE_AFTER_MS = 24 * 60 * 60 * 1000;
+const ARCHIVE_CHECK_MS = 60 * 1000;
+const ARCHIVE_RETRY_MS = 10 * 60 * 1000;
+
+const driveArchive = createDriveArchive({ getUrl: () => state.settings.driveWebhookUrl });
+let archiveInFlight = null;
+let archiveNextAttemptAt = 0;
+const archiveStatus = { lastArchivedAt: null, lastArchivedCount: 0, error: null, needsScriptUpdate: false };
+
+function isStaleRecord(rec) {
+  const ts = recordTime(rec);
+  return ts > 0 && Date.now() - ts >= ARCHIVE_AFTER_MS;
+}
+
+function toArchiveRecord(rec) {
+  return JSON.parse(JSON.stringify({ ...rec, status: 'archived' }));
+}
+
+function dropRecordsFromState(ids) {
+  for (const id of ids) {
+    delete state.history[id];
+    if (state.athletes[id]) {
+      delete state.athletes[id];
+      io.emit('athlete:removed', { athleteId: id, reason: 'auto_archive' });
+    }
+    for (const arch of state.archives) {
+      if (arch.athletes) delete arch.athletes[id];
+    }
+  }
+  state.archives = state.archives.filter((arch) => Object.keys(arch.athletes || {}).length > 0);
+  saveDatabaseNow();
+  broadcastLeaderboards();
+  broadcastAdminMeta();
+}
+
+async function archiveStaleRecords() {
+  backfillHistoryFromState();
+  const stale = Object.values(state.history).filter(isStaleRecord);
+  if (stale.length === 0) return { ok: true, archivedCount: 0 };
+
+  const shot = stale.filter((rec) => rec.arrowsShot > 0);
+  const sent = new Map(shot.map((rec) => [rec.id, toArchiveRecord(rec)]));
+  const items = [...sent.values()].map((record) => ({ record, row: buildSheetRow(record) }));
+
+  let archivedCount = 0;
+  let error = null;
+  try {
+    await driveArchive.store(items, (verifiedIds) => {
+      // Skip anything edited while the upload was running
+      const unchanged = verifiedIds.filter(
+        (id) => state.history[id] && canonicalJson(toArchiveRecord(state.history[id])) === canonicalJson(sent.get(id))
+      );
+      if (unchanged.length === 0) return;
+      dropRecordsFromState(unchanged);
+      archivedCount += unchanged.length;
+    });
+    // Joined but never shot: there is nothing to archive
+    const empty = stale.filter((rec) => {
+      const current = state.history[rec.id];
+      return rec.arrowsShot === 0 && current && current.arrowsShot === 0 && isStaleRecord(current);
+    });
+    if (empty.length > 0) dropRecordsFromState(empty.map((rec) => rec.id));
+  } catch (err) {
+    error = err;
+  }
+
+  if (archivedCount > 0) {
+    archiveStatus.lastArchivedAt = new Date().toISOString();
+    archiveStatus.lastArchivedCount = archivedCount;
+    appendSyncLog({
+      trigger: 'auto_archive',
+      ok: true,
+      message: `${archivedCount} kayıt Drive arşivinde doğrulandı ve uygulamadan silindi`,
+    });
+    scheduleDriveAutoSync('auto_archive');
+  }
+  if (error && error.message !== archiveStatus.error) {
+    appendSyncLog({ trigger: 'auto_archive', ok: false, message: error.message });
+  }
+  archiveStatus.error = error ? error.message : null;
+  archiveStatus.needsScriptUpdate = error?.code === 'SCRIPT_OUTDATED';
+  scheduleSave();
+  broadcastAdminMeta();
+  return error ? { ok: false, archivedCount, error: error.message } : { ok: true, archivedCount };
+}
+
+async function runDriveArchive() {
+  if (!state.settings.driveWebhookUrl) return { ok: false, error: 'Google Drive bağlı değil; hiçbir kayıt silinmedi.' };
+  if (!driveBootRestoreDone) return { ok: false, error: 'Açılış geri yüklemesi bekleniyor.' };
+  if (!archiveInFlight) {
+    archiveInFlight = archiveStaleRecords().finally(() => {
+      archiveInFlight = null;
+    });
+  }
+  const result = await archiveInFlight;
+  archiveNextAttemptAt = result.ok ? 0 : Date.now() + ARCHIVE_RETRY_MS;
+  return result;
+}
+
+setInterval(() => {
+  if (Date.now() < archiveNextAttemptAt || !state.settings.driveWebhookUrl || !driveBootRestoreDone) return;
+  runDriveArchive().catch((err) => console.error('[ARCHIVE]', err.message));
+}, ARCHIVE_CHECK_MS).unref();
+
+// ============================================================================
 // EXPRESS + SOCKET.IO SERVER
 // ============================================================================
 const app = express();
@@ -1258,6 +1372,10 @@ function getAdminMetaPayload() {
       driveSyncInFlight,
       driveSyncPending,
       driveBootRestoreDone,
+    },
+    driveArchive: {
+      ...archiveStatus,
+      waitingCount: Object.values(state.history || {}).filter(isStaleRecord).length,
     },
     historyCount: Object.keys(state.history || {}).length,
     archives: state.archives.map((a) => ({
@@ -1627,17 +1745,31 @@ app.get('/api/admin/archives/:id', requireAdmin, (req, res) => {
 });
 
 // ============================================================================
-// ADMIN-ONLY 30+ DAY PERSISTENT HISTORY VAULT & PER-ATHLETE ANALYTICS
+// ADMIN-ONLY PERSISTENT HISTORY (app + Drive archive) & PER-ATHLETE ANALYTICS
 // (Strictly protected by requireAdmin — never accessible to athletes)
 // ============================================================================
-function filterHistoryRecords({ days = '30', mode = 'all', discipline = 'all', q = '' } = {}) {
+// Express 4 does not catch rejected async handlers
+const asyncRoute = (handler) => (req, res, next) => handler(req, res, next).catch(next);
+
+/**
+ * Single read path for past shots: records still in the app merged with the Drive archive.
+ * Returns { records, total, archive }. archive.ok === false means Drive could not be read, so
+ * records older than 24 hours may be missing.
+ */
+async function filterHistoryRecords({ days = '30', mode = 'all', discipline = 'all', q = '' } = {}) {
+  const archive = await driveArchive.readAll();
   backfillHistoryFromState();
+  const merged = new Map(archive.records.map((rec) => [rec.id, rec]));
+  for (const rec of Object.values(state.history)) {
+    const archived = merged.get(rec.id);
+    if (!archived || recordTime(rec) >= recordTime(archived)) merged.set(rec.id, rec);
+  }
   const nowMs = Date.now();
   const daysNum = String(days).toLowerCase() === 'all' ? 0 : Math.max(0, Number(days) || 30);
   const cutoffMs = daysNum > 0 ? nowMs - daysNum * 24 * 60 * 60 * 1000 : 0;
   const query = String(q || '').trim().toLocaleLowerCase('tr-TR');
 
-  const records = Object.values(state.history || {})
+  const records = [...merged.values()]
     .filter((rec) => {
       const ts = new Date(rec.updatedAt || rec.createdAt || 0).getTime();
       if (cutoffMs > 0 && ts < cutoffMs) return false;
@@ -1651,7 +1783,11 @@ function filterHistoryRecords({ days = '30', mode = 'all', discipline = 'all', q
     })
     .sort((a, b) => new Date(b.updatedAt || b.createdAt || 0) - new Date(a.updatedAt || a.createdAt || 0));
 
-  return records;
+  return { records, total: merged.size, archive: { ok: archive.ok, error: archive.error || null } };
+}
+
+function sendArchiveUnavailable(res, archive) {
+  return res.status(502).json({ ok: false, error: `Drive arşivi okunamadı, liste eksik olurdu: ${archive.error}` });
 }
 
 function buildIndividualAthleteReport(records) {
@@ -1930,9 +2066,9 @@ function buildIndividualAthleteReport(records) {
   };
 }
 
-app.get('/api/admin/history', requireAdmin, (req, res) => {
+app.get('/api/admin/history', requireAdmin, asyncRoute(async (req, res) => {
   const { days = '30', mode = 'all', discipline = 'all', q = '' } = req.query;
-  const records = filterHistoryRecords({ days, mode, discipline, q });
+  const { records, total, archive } = await filterHistoryRecords({ days, mode, discipline, q });
   const uniqueAthletes = new Set(records.map((r) => r.nameKey || normalizeNameKey(r.name)));
   const totalArrows = records.reduce((acc, r) => acc + (r.arrowsShot || 0), 0);
 
@@ -1972,20 +2108,33 @@ app.get('/api/admin/history', requireAdmin, (req, res) => {
 
   res.json({
     ok: true,
+    archive,
     filter: { days, mode, discipline, q },
     summary: {
       totalRecords: items.length,
-      totalVaultRecords: Object.keys(state.history || {}).length,
+      totalVaultRecords: total,
       uniqueAthletes: uniqueAthletes.size,
       totalArrows,
     },
     records: items,
   });
-});
+}));
 
-app.delete('/api/admin/history/:id', requireAdmin, (req, res) => {
+app.delete('/api/admin/history/:id', requireAdmin, asyncRoute(async (req, res) => {
   const id = req.params.id;
-  const existed = Boolean(state.history?.[id] || state.athletes?.[id]);
+  const archive = await driveArchive.readAll();
+  if (!archive.ok && !state.history[id] && !state.athletes[id]) {
+    return res.status(502).json({ ok: false, error: `Drive arşivi okunamadığı için kayıt silinmedi: ${archive.error}` });
+  }
+  const archivedRec = archive.records.find((rec) => rec.id === id);
+  if (archivedRec) {
+    try {
+      await driveArchive.remove(archivedRec);
+    } catch (err) {
+      return res.status(502).json({ ok: false, error: `Kayıt Drive arşivinden silinemedi: ${err.message}` });
+    }
+  }
+  const existed = Boolean(archivedRec || state.history?.[id] || state.athletes?.[id]);
   if (!existed) {
     return res.status(404).json({ ok: false, error: 'Geçmiş kaydı bulunamadı.' });
   }
@@ -2006,11 +2155,11 @@ app.delete('/api/admin/history/:id', requireAdmin, (req, res) => {
   broadcastAdminMeta();
   scheduleDriveAutoSync('history_deleted');
   res.json({ ok: true, remainingHistory: Object.keys(state.history || {}).length });
-});
+}));
 
-app.get('/api/admin/analytics/athletes', requireAdmin, (req, res) => {
+app.get('/api/admin/analytics/athletes', requireAdmin, asyncRoute(async (req, res) => {
   const { days = '30', mode = 'all', discipline = 'all', q = '' } = req.query;
-  const records = filterHistoryRecords({ days, mode, discipline, q });
+  const { records, archive } = await filterHistoryRecords({ days, mode, discipline, q });
 
   const grouped = new Map();
   for (const rec of records) {
@@ -2054,29 +2203,32 @@ app.get('/api/admin/analytics/athletes', requireAdmin, (req, res) => {
 
   res.json({
     ok: true,
+    archive,
     filter: { days, mode, discipline, q },
     count: athletes.length,
     athletes,
   });
-});
+}));
 
-app.get('/api/admin/analytics/athlete/:nameKey', requireAdmin, (req, res) => {
+app.get('/api/admin/analytics/athlete/:nameKey', requireAdmin, asyncRoute(async (req, res) => {
   const { days = 'all', mode = 'all', discipline = 'all' } = req.query;
   const targetKey = normalizeNameKey(decodeURIComponent(req.params.nameKey || ''));
-  const allFiltered = filterHistoryRecords({ days, mode, discipline });
+  const { records: allFiltered, archive } = await filterHistoryRecords({ days, mode, discipline });
   const athleteRecs = allFiltered.filter((r) => (r.nameKey || normalizeNameKey(r.name)) === targetKey);
 
   if (athleteRecs.length === 0) {
+    if (!archive.ok) return sendArchiveUnavailable(res, archive);
     return res.status(404).json({ ok: false, error: 'Seçilen sporcu için kayıt bulunamadı.' });
   }
 
   const report = buildIndividualAthleteReport(athleteRecs);
-  res.json({ ok: true, report });
-});
+  res.json({ ok: true, report, archive });
+}));
 
-app.get('/api/admin/export/history-csv', requireAdmin, (req, res) => {
+app.get('/api/admin/export/history-csv', requireAdmin, asyncRoute(async (req, res) => {
   const { days = '30', mode = 'all', discipline = 'all', q = '' } = req.query;
-  const records = filterHistoryRecords({ days, mode, discipline, q });
+  const { records, archive } = await filterHistoryRecords({ days, mode, discipline, q });
+  if (!archive.ok) return sendArchiveUnavailable(res, archive);
 
   const headers = [
     'Durum',
@@ -2147,12 +2299,13 @@ app.get('/api/admin/export/history-csv', requireAdmin, (req, res) => {
   res.setHeader('Content-Type', 'text/csv; charset=utf-8');
   res.setHeader('Content-Disposition', `attachment; filename="MSU_DAMYO_Gecmis_${days}Gun_${stamp}.csv"`);
   res.send('\uFEFF' + lines.join('\r\n'));
-});
+}));
 
-app.get('/api/admin/export/athlete-csv/:nameKey', requireAdmin, (req, res) => {
+app.get('/api/admin/export/athlete-csv/:nameKey', requireAdmin, asyncRoute(async (req, res) => {
   const { days = 'all' } = req.query;
   const targetKey = normalizeNameKey(decodeURIComponent(req.params.nameKey || ''));
-  const allFiltered = filterHistoryRecords({ days });
+  const { records: allFiltered, archive } = await filterHistoryRecords({ days });
+  if (!archive.ok) return sendArchiveUnavailable(res, archive);
   const athleteRecs = allFiltered.filter((r) => (r.nameKey || normalizeNameKey(r.name)) === targetKey);
   if (athleteRecs.length === 0) {
     return res.status(404).json({ ok: false, error: 'Sporcu kaydı bulunamadı.' });
@@ -2207,12 +2360,18 @@ app.get('/api/admin/export/athlete-csv/:nameKey', requireAdmin, (req, res) => {
   res.setHeader('Content-Type', 'text/csv; charset=utf-8');
   res.setHeader('Content-Disposition', `attachment; filename="Analiz_${safeName}_${stamp}.csv"`);
   res.send('\uFEFF' + lines.join('\r\n'));
-});
+}));
 
 app.post('/api/admin/drive/sync', requireAdmin, async (req, res) => {
   const result = await syncToGoogleDrive(req.body?.reason || 'manual', { force: true });
   res.status(result.ok ? 200 : 400).json(result);
 });
+
+// Runs the 24-hour archive check now (e.g. right after updating the Apps Script)
+app.post('/api/admin/drive/archive', requireAdmin, asyncRoute(async (req, res) => {
+  const result = await runDriveArchive();
+  res.status(result.ok ? 200 : 400).json(result);
+}));
 
 app.post('/api/admin/drive/restore', requireAdmin, async (req, res) => {
   const result = await restoreFromGoogleDrive({ merge: req.body?.merge === true });
