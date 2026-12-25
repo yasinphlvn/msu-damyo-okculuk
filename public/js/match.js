@@ -31,6 +31,21 @@
       .map((a) => `<span class="arrow-pill ${Match.opts.arrowColorClass(a)}">${V.escapeHtml(a)}</span>`)
       .join('');
 
+  /** Ok yuvaları ve tuş takımı; düello ekranı da kullanır. */
+  function entryHtml({ arrows, count, sending, sendLabel }) {
+    return `
+        <div class="arrow-slots cols-${count === 1 ? 1 : 3}">
+          ${Array.from({ length: count }, (_, i) => `<div class="arrow-slot ${arrows[i] ? `filled ${Match.opts.arrowColorClass(arrows[i])}` : ''}">${arrows[i] || '•'}</div>`).join('')}
+        </div>
+        <div class="keypad-grid match-keys">
+          ${KEYS.map((k) => `<button type="button" class="key-btn ${RINGS[k]}" data-match-key="${k}" ${arrows.length >= count ? 'disabled' : ''}>${k}</button>`).join('')}
+        </div>
+        <div class="keypad-actions">
+          <button type="button" class="btn-secondary" data-match-undo ${arrows.length ? '' : 'disabled'}>⌫ Geri Al</button>
+          <button type="button" class="btn-primary" data-match-send ${arrows.length === count && !sending ? '' : 'disabled'}>${sendLabel}</button>
+        </div>`;
+  }
+
   function render() {
     const panel = $('match-panel');
     const current = myMatch();
@@ -80,21 +95,7 @@
       </div>
       ${rows}
       <p class="match-info" role="status">${info}</p>
-      ${
-        canEnter
-          ? `
-        <div class="arrow-slots cols-${count === 1 ? 1 : 3}">
-          ${Array.from({ length: count }, (_, i) => `<div class="arrow-slot ${Match.arrows[i] ? `filled ${Match.opts.arrowColorClass(Match.arrows[i])}` : ''}">${Match.arrows[i] || '•'}</div>`).join('')}
-        </div>
-        <div class="keypad-grid match-keys">
-          ${KEYS.map((k) => `<button type="button" class="key-btn ${RINGS[k]}" data-match-key="${k}" ${Match.arrows.length >= count ? 'disabled' : ''}>${k}</button>`).join('')}
-        </div>
-        <div class="keypad-actions">
-          <button type="button" class="btn-secondary" data-match-undo ${Match.arrows.length ? '' : 'disabled'}>⌫ Geri Al</button>
-          <button type="button" class="btn-primary" data-match-send ${Match.arrows.length === count && !Match.sending ? '' : 'disabled'}>✓ ${shootOff ? 'OKU' : 'SETİ'} KAYDET</button>
-        </div>`
-          : ''
-      }`;
+      ${canEnter ? entryHtml({ arrows: Match.arrows, count, sending: Match.sending, sendLabel: `✓ ${shootOff ? 'OKU' : 'SETİ'} KAYDET` }) : ''}`;
   }
 
   function send() {
@@ -135,6 +136,7 @@
 
   window.ArcheryMatch = {
     init,
+    entryHtml,
     render,
     update(brackets) {
       Match.brackets = brackets;

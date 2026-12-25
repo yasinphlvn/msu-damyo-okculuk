@@ -15,6 +15,7 @@
   <link href="https://fonts.googleapis.com/css2?family=Chakra+Petch:wght@500;600;700&family=Cinzel:wght@600;700&family=Inter:wght@400;500;600;700;800&family=JetBrains+Mono:wght@600;700;800&display=swap" rel="stylesheet" />
   <link rel="icon" type="image/svg+xml" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 64 64'%3E%3Ccircle cx='32' cy='32' r='30' fill='%23071224' stroke='%23D4AF37' stroke-width='4'/%3E%3Ccircle cx='32' cy='32' r='16' fill='%23C8102E'/%3E%3Ccircle cx='32' cy='32' r='8' fill='%23FACC15'/%3E%3C/svg%3E" />
   <link rel="stylesheet" href="/css/style.css" />
+  <link rel="stylesheet" href="/css/duel.css" />
 </head>
 <body>
   <!-- ======================================================================
@@ -405,6 +406,9 @@
         </div>
       </section>
 
+      <!-- DUEL TAB -->
+      <section id="pane-duel" class="hidden"></section>
+
       <!-- TAB 3: PERSONAL SCORECARD & ANALYTICS -->
       <section id="pane-scorecard" class="hidden">
         <div class="scoring-layout">
@@ -459,6 +463,10 @@
       <button type="button" class="nav-tab-btn" data-tab="leaderboard">
         <span class="nav-ico">🏆</span>
         <span>Sıralama</span>
+      </button>
+      <button type="button" class="nav-tab-btn" data-tab="duel">
+        <span class="nav-ico">⚔️<i id="nav-duel-dot" class="nav-dot hidden"></i></span>
+        <span>Düello</span>
       </button>
       <button type="button" class="nav-tab-btn" data-tab="scorecard">
         <span class="nav-ico">📋</span>
@@ -632,11 +640,37 @@
     </div>
   </div>
 
+  <!-- ======================================================================
+       DUEL: INCOMING CHALLENGE + ARENA
+       ====================================================================== -->
+  <div id="duel-challenge" class="duel-challenge hidden" role="alertdialog" aria-modal="true" aria-labelledby="duel-challenge-title"></div>
+  <div id="duel-arena" class="duel-arena hidden" role="dialog" aria-modal="true" aria-label="Düello Arenası">
+    <div class="duel-stage">
+      <div class="duel-top">
+        <button type="button" class="btn-secondary" data-duel="minimize">▾ Küçült</button>
+        <strong id="duel-round" class="duel-round"></strong>
+        <button type="button" id="duel-leave" class="btn-secondary" data-duel="leave">Pes Et</button>
+      </div>
+      <div id="duel-score" class="duel-score"></div>
+      <div id="duel-tug" class="duel-tug" aria-hidden="true"><i></i></div>
+      <div class="duel-targets">
+        <div class="duel-target"><div id="duel-target-me"></div><small id="duel-me-status"></small></div>
+        <div class="duel-target foe"><div id="duel-target-foe"></div><small id="duel-foe-status" role="status"></small></div>
+      </div>
+      <div id="duel-history" class="duel-history"></div>
+      <div id="duel-entry" class="duel-entry"></div>
+    </div>
+    <div id="duel-stamp" class="duel-stamp" role="status"></div>
+    <div id="duel-intro" class="duel-intro hidden"></div>
+    <div id="duel-result" class="duel-result hidden"></div>
+  </div>
+
   <script src="/socket.io/socket.io.js"></script>
   <script src="/js/sound-engine.js"></script>
   <script src="/js/profile.js"></script>
   <script src="/js/bracket-view.js"></script>
   <script src="/js/match.js"></script>
+  <script src="/js/duel.js"></script>
   <script src="/js/app.js"></script>
 </body>
 </html>

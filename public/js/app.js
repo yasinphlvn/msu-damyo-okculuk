@@ -177,6 +177,7 @@
     paneScoring: $('pane-scoring'),
     paneLeaderboard: $('pane-leaderboard'),
     paneScorecard: $('pane-scorecard'),
+    paneDuel: $('pane-duel'),
 
     currentEndTitle: $('current-end-title'),
     currentEndSub: $('current-end-sub'),
@@ -502,6 +503,7 @@
     renderMiniTop3();
     renderScorecard();
     renderLeaderboard();
+    window.ArcheryDuel.render();
   }
 
   // ==========================================================================
@@ -705,17 +707,20 @@
     els.submitEndBtn.textContent = isEditing ? `✓ SERİ #${endNum} GÜNCELLE` : `✓ SERİ #${endNum} KAYDET`;
   }
 
+  /** Okun 220x220 hedef üzerindeki yeri; sıraya göre dağıtılır ki noktalar üst üste binmesin */
+  function arrowPosition(val, idx) {
+    const [rMin, rMax] = RING_RADII[val] || [90, 96];
+    const angle = ((idx * 137.5 + (ARROW_SCORE_MAP[val] || 0) * 29) * Math.PI) / 180;
+    const radius = rMin + (rMax - rMin) * 0.55;
+    return { x: 110 + Math.cos(angle) * radius, y: 110 + Math.sin(angle) * radius };
+  }
+
   function renderTargetMarkers(flashVal = null) {
     const markersGroup = els.targetImpactMarkers;
     markersGroup.innerHTML = '';
 
     App.currentArrows.forEach((val, idx) => {
-      const [rMin, rMax] = RING_RADII[val] || [90, 96];
-      // Deterministic spread angle per arrow index so dots don't stack
-      const angle = ((idx * 137.5 + (ARROW_SCORE_MAP[val] || 0) * 29) * Math.PI) / 180;
-      const radius = rMin + (rMax - rMin) * 0.55;
-      const cx = 110 + Math.cos(angle) * radius;
-      const cy = 110 + Math.sin(angle) * radius;
+      const { x: cx, y: cy } = arrowPosition(val, idx);
 
       const dot = document.createElementNS('http://www.w3.org/2000/svg', 'circle');
       dot.setAttribute('cx', cx.toFixed(1));
@@ -982,6 +987,7 @@
     els.paneScoring.classList.toggle('hidden', tab !== 'scoring');
     els.paneLeaderboard.classList.toggle('hidden', tab !== 'leaderboard');
     els.paneScorecard.classList.toggle('hidden', tab !== 'scorecard');
+    els.paneDuel.classList.toggle('hidden', tab !== 'duel');
 
     els.athleteBottomNav.querySelectorAll('.nav-tab-btn').forEach((btn) => {
       btn.classList.toggle('active', btn.dataset.tab === tab);
@@ -989,6 +995,7 @@
 
     if (tab === 'leaderboard') renderLeaderboard();
     if (tab === 'scorecard') renderScorecard();
+    if (tab === 'duel') window.ArcheryDuel.render();
   }
 
   // ==========================================================================
@@ -1122,6 +1129,7 @@
         renderAthleteWorkspace();
         renderTargetMarkers();
         window.ArcheryMatch.render();
+        window.ArcheryDuel.onJoined(res.athlete);
         flushPending();
 
         if (!silent) {
@@ -1147,6 +1155,7 @@
     App.athlete = null;
     App.currentArrows = [];
     App.editingEndNumber = null;
+    window.ArcheryDuel.reset();
     els.athleteView.classList.add('hidden');
     els.athleteBottomNav.classList.add('hidden');
     els.entryView.classList.remove('hidden');
@@ -1455,17 +1464,33 @@
       ownershipProof,
       playClick: () => window.ArcherySound.playClick(),
     });
+    window.ArcheryDuel.init({
+      getAthlete: () => App.athlete,
+      getSocket: () => App.socket,
+      getLeaderboards: () => App.leaderboards,
+      arrowColorClass,
+      arrowPosition,
+      showToast,
+      ownershipProof,
+      burst: (type) => FX.burst(type),
+      playClick: () => window.ArcherySound.playClick(),
+    });
     $('pending-bar').addEventListener('click', (e) => {
       const btn = e.target.closest('[data-pending]');
       if (btn) handlePendingAction(btn.dataset.pending);
     });
 
-    // Parse URL parameters from QR code or shared invite link (?code=...&mode=...&disc=...&tab=admin)
+    // Parse URL parameters from QR code or shared invite link (?code=...&mode=...&disc=...&tab=admin&duel=...)
     const params = new URLSearchParams(window.location.search);
     const urlCode = (params.get('code') || params.get('sifre') || params.get('pin') || '').trim().toUpperCase();
     const urlMode = params.get('mode');
     const urlDisc = params.get('disc');
     const urlTab = params.get('tab');
+    if (params.get('duel')) {
+      window.ArcheryDuel.setLinkOpponent(params.get('duel'));
+      params.delete('duel'); // sayfa yenilenince yeniden meydan okumasın
+      window.history.replaceState(null, '', `?${params}`);
+    }
 
     if (urlMode === 'training' || urlMode === 'competition') {
       App.selectedMode = urlMode;
@@ -1572,12 +1597,14 @@
       window.ArcheryMatch.update(brackets);
       renderLeaderboard();
     });
+    window.ArcheryDuel.listen(App.socket);
     setInterval(flushPending, 5000);
 
     App.socket.on('athlete:removed', ({ athleteId, reason }) => {
       if (App.athlete && App.athlete.id === athleteId) {
         safeStore.remove(STORAGE_KEY);
         App.athlete = null;
+        window.ArcheryDuel.reset();
         els.athleteView.classList.add('hidden');
         els.athleteBottomNav.classList.add('hidden');
         els.entryView.classList.remove('hidden');
