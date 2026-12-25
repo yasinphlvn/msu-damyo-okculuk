@@ -147,6 +147,25 @@
     closeInspectorBtn: $('close-inspector-btn'),
     closeInspectorBtn2: $('close-inspector-btn-2'),
 
+    panePdf: $('adm-pane-pdf'),
+    pdfDaysSelect: $('pdf-days-select'),
+    pdfModeSelect: $('pdf-mode-select'),
+    pdfDiscSelect: $('pdf-disc-select'),
+    pdfSearchInput: $('pdf-search-input'),
+    pdfOptSummary: $('pdf-opt-summary'),
+    pdfOptAnalysis: $('pdf-opt-analysis'),
+    pdfOptEnds: $('pdf-opt-ends'),
+    pdfOptHistory: $('pdf-opt-history'),
+    pdfSelectAll: $('pdf-select-all'),
+    pdfSelectedCount: $('pdf-selected-count'),
+    pdfAthletesTbody: $('pdf-athletes-tbody'),
+    pdfCreateBtn: $('pdf-create-btn'),
+    reportView: $('report-view'),
+    reportViewTitle: $('report-view-title'),
+    reportSaveBtn: $('report-save-btn'),
+    reportCloseBtn: $('report-close-btn'),
+    reportPages: $('report-pages'),
+
     anlModal: $('athlete-analytics-modal'),
     anlModalName: $('anl-modal-name'),
     anlModalSub: $('anl-modal-sub'),
@@ -254,10 +273,14 @@
     });
     els.paneLive.classList.toggle('hidden', tabName !== 'live');
     if (els.paneAnalytics) els.paneAnalytics.classList.toggle('hidden', tabName !== 'analytics');
+    if (els.panePdf) els.panePdf.classList.toggle('hidden', tabName !== 'pdf');
     els.paneDrive.classList.toggle('hidden', tabName !== 'drive');
     els.paneSessions.classList.toggle('hidden', tabName !== 'sessions');
     if (tabName === 'analytics') {
       loadAnalyticsAndHistory();
+    }
+    if (tabName === 'pdf') {
+      loadPdfAthletes();
     }
   }
 
@@ -1193,9 +1216,11 @@
     }
     if (els.anlModalPrintBtn) {
       els.anlModalPrintBtn.addEventListener('click', () => {
-        if (Admin.activeReport) printAthleteReport(Admin.activeReport);
+        if (Admin.activeReport) openSingleReport(Admin.activeReport);
       });
     }
+
+    bindPdfEvents();
 
     // Projector Broadcast Mode
     els.openProjectorBtn.addEventListener('click', () => {
@@ -1267,6 +1292,41 @@
     }
   }
 
+  // Table rows shared by the panel and the PDF report
+  function athleteRowHtml(a, actionCell = '') {
+    const trendHtml =
+      a.trendDelta > 0
+        ? `<span style="color:#34d399; font-weight:700;">📈 +${a.trendDelta}</span>`
+        : a.trendDelta < 0
+          ? `<span style="color:#fb7185; font-weight:700;">📉 ${a.trendDelta}</span>`
+          : '<span style="color:var(--text-muted);">—</span>';
+    const fatHtml =
+      a.fatigueDelta < -0.3
+        ? `<span style="color:#fbbf24;">Yorgunluk (${a.fatigueDelta})</span>`
+        : a.fatigueDelta > 0.25
+          ? `<span style="color:#34d399;">Güçlenme (+${a.fatigueDelta})</span>`
+          : `<span style="color:var(--text-secondary);">Dengeli (${a.fatigueDelta >= 0 ? '+' : ''}${a.fatigueDelta})</span>`;
+    const consColor = a.consistencyScore >= 80 ? '#34d399' : a.consistencyScore >= 60 ? '#fbbf24' : '#fb7185';
+    return `
+      <tr>
+        <td>
+          <strong>${escapeHtml(a.name)}</strong>
+          ${a.rankTitle ? `<div style="font-size:0.72rem; color:var(--text-muted);">${escapeHtml(a.rankTitle)}</div>` : ''}
+          <div style="font-size:0.7rem; color:var(--gold-300); margin-top:2px;">${escapeHtml((a.disciplinesUsed || []).join(' • '))}</div>
+        </td>
+        <td class="mono">${a.sessionCount} <span style="font-size:0.7rem; color:var(--text-muted);">(M:${a.competitionSessions}/A:${a.trainingSessions})</span></td>
+        <td class="mono">${a.totalArrows}</td>
+        <td class="mono" style="font-size:0.98rem; font-weight:800; color:var(--gold-300);">${a.averagePerArrow.toFixed(2)}</td>
+        <td class="mono" style="font-weight:700;">${a.bestSessionScore}</td>
+        <td class="mono">%${a.goldRate} <span style="font-size:0.7rem; color:var(--text-muted);">(10+X:%${a.tenRate})</span></td>
+        <td class="mono" style="color:${consColor}; font-weight:700;">%${a.consistencyScore} <span style="font-size:0.7rem; color:var(--text-muted);">σ=${a.endStdDev}</span></td>
+        <td style="font-size:0.74rem;">${fatHtml}<div style="margin-top:2px;">${trendHtml}</div></td>
+        <td class="mono" style="font-size:0.73rem; white-space:nowrap;">${escapeHtml(a.lastShotAtTR)}</td>
+        ${actionCell}
+      </tr>
+    `;
+  }
+
   function renderAnalyticsAthletesTable(athletes) {
     if (!els.anlAthletesTbody) return;
     if (!athletes.length) {
@@ -1275,46 +1335,48 @@
     }
 
     els.anlAthletesTbody.innerHTML = athletes
-      .map((a) => {
-        const trendHtml =
-          a.trendDelta > 0
-            ? `<span style="color:#34d399; font-weight:700;">📈 +${a.trendDelta}</span>`
-            : a.trendDelta < 0
-              ? `<span style="color:#fb7185; font-weight:700;">📉 ${a.trendDelta}</span>`
-              : '<span style="color:var(--text-muted);">—</span>';
-        const fatHtml =
-          a.fatigueDelta < -0.3
-            ? `<span style="color:#fbbf24;">Yorgunluk (${a.fatigueDelta})</span>`
-            : a.fatigueDelta > 0.25
-              ? `<span style="color:#34d399;">Güçlenme (+${a.fatigueDelta})</span>`
-              : `<span style="color:var(--text-secondary);">Dengeli (${a.fatigueDelta >= 0 ? '+' : ''}${a.fatigueDelta})</span>`;
-        const consColor = a.consistencyScore >= 80 ? '#34d399' : a.consistencyScore >= 60 ? '#fbbf24' : '#fb7185';
-        return `
-          <tr>
-            <td>
-              <strong>${escapeHtml(a.name)}</strong>
-              ${a.rankTitle ? `<div style="font-size:0.72rem; color:var(--text-muted);">${escapeHtml(a.rankTitle)}</div>` : ''}
-              <div style="font-size:0.7rem; color:var(--gold-300); margin-top:2px;">${escapeHtml((a.disciplinesUsed || []).join(' • '))}</div>
-            </td>
-            <td class="mono">${a.sessionCount} <span style="font-size:0.7rem; color:var(--text-muted);">(M:${a.competitionSessions}/A:${a.trainingSessions})</span></td>
-            <td class="mono">${a.totalArrows}</td>
-            <td class="mono" style="font-size:0.98rem; font-weight:800; color:var(--gold-300);">${a.averagePerArrow.toFixed(2)}</td>
-            <td class="mono" style="font-weight:700;">${a.bestSessionScore}</td>
-            <td class="mono">%${a.goldRate} <span style="font-size:0.7rem; color:var(--text-muted);">(10+X:%${a.tenRate})</span></td>
-            <td class="mono" style="color:${consColor}; font-weight:700;">%${a.consistencyScore} <span style="font-size:0.7rem; color:var(--text-muted);">σ=${a.endStdDev}</span></td>
-            <td style="font-size:0.74rem;">${fatHtml}<div style="margin-top:2px;">${trendHtml}</div></td>
-            <td class="mono" style="font-size:0.73rem; white-space:nowrap;">${escapeHtml(a.lastShotAtTR)}</td>
-            <td>
+      .map((a) =>
+        athleteRowHtml(
+          a,
+          `<td>
               <button type="button" class="btn-primary open-ath-report-btn" data-name-key="${escapeHtml(a.nameKey)}" style="width:auto; padding:6px 11px; font-size:0.75rem;">📊 Analiz Aç</button>
-            </td>
-          </tr>
-        `;
-      })
+            </td>`
+        )
+      )
       .join('');
 
     els.anlAthletesTbody.querySelectorAll('.open-ath-report-btn').forEach((btn) => {
       btn.addEventListener('click', () => openAthleteAnalytics(btn.dataset.nameKey));
     });
+  }
+
+  function historyRowHtml(r, actionCell = '') {
+    const statusBadge =
+      r.status === 'active'
+        ? '<span class="badge" style="background:rgba(16,185,129,0.18); color:#6ee7b7; border:1px solid rgba(16,185,129,0.4);">● Aktif</span>'
+        : '<span class="badge" style="background:rgba(148,163,184,0.14); color:#cbd5e1; border:1px solid rgba(148,163,184,0.3);">📦 Kalıcı Arşiv</span>';
+    return `
+      <tr>
+        <td class="mono" style="font-size:0.74rem; white-space:nowrap;">
+          <div>${escapeHtml(r.dateOnly)}</div>
+          <div style="color:var(--gold-300);">${escapeHtml(r.timeOnly)}</div>
+        </td>
+        <td>${statusBadge}</td>
+        <td>
+          <strong>${escapeHtml(r.name)}</strong>
+          ${r.rankTitle ? `<div style="font-size:0.72rem; color:var(--text-muted);">${escapeHtml(r.rankTitle)}</div>` : ''}
+        </td>
+        <td>
+          <span class="badge ${r.mode === 'competition' ? 'badge-comp' : 'badge-train'}">${r.mode === 'competition' ? 'Müsabaka' : 'Antrenman'}</span>
+          <div style="font-size:0.72rem; color:var(--text-secondary); margin-top:2px;">${escapeHtml(r.disciplineShort)} (${escapeHtml(r.distance)})</div>
+        </td>
+        <td class="mono">${r.endsCompleted} (${r.arrowsShot} ok)</td>
+        <td class="mono">${r.tensAndXs} / ${r.xs}</td>
+        <td class="mono">${Number(r.averagePerArrow || 0).toFixed(2)}</td>
+        <td class="mono" style="font-size:1rem; font-weight:800; color:var(--gold-300);">${r.totalScore}</td>
+        ${actionCell}
+      </tr>
+    `;
   }
 
   function renderPersistentHistoryTable(records) {
@@ -1325,37 +1387,15 @@
     }
 
     els.anlHistoryTbody.innerHTML = records
-      .map((r) => {
-        const statusBadge =
-          r.status === 'active'
-            ? '<span class="badge" style="background:rgba(16,185,129,0.18); color:#6ee7b7; border:1px solid rgba(16,185,129,0.4);">● Aktif</span>'
-            : '<span class="badge" style="background:rgba(148,163,184,0.14); color:#cbd5e1; border:1px solid rgba(148,163,184,0.3);">📦 Kalıcı Arşiv</span>';
-        return `
-          <tr>
-            <td class="mono" style="font-size:0.74rem; white-space:nowrap;">
-              <div>${escapeHtml(r.dateOnly)}</div>
-              <div style="color:var(--gold-300);">${escapeHtml(r.timeOnly)}</div>
-            </td>
-            <td>${statusBadge}</td>
-            <td>
-              <strong>${escapeHtml(r.name)}</strong>
-              ${r.rankTitle ? `<div style="font-size:0.72rem; color:var(--text-muted);">${escapeHtml(r.rankTitle)}</div>` : ''}
-            </td>
-            <td>
-              <span class="badge ${r.mode === 'competition' ? 'badge-comp' : 'badge-train'}">${r.mode === 'competition' ? 'Müsabaka' : 'Antrenman'}</span>
-              <div style="font-size:0.72rem; color:var(--text-secondary); margin-top:2px;">${escapeHtml(r.disciplineShort)} (${escapeHtml(r.distance)})</div>
-            </td>
-            <td class="mono">${r.endsCompleted} (${r.arrowsShot} ok)</td>
-            <td class="mono">${r.tensAndXs} / ${r.xs}</td>
-            <td class="mono">${Number(r.averagePerArrow || 0).toFixed(2)}</td>
-            <td class="mono" style="font-size:1rem; font-weight:800; color:var(--gold-300);">${r.totalScore}</td>
-            <td style="white-space:nowrap;">
+      .map((r) =>
+        historyRowHtml(
+          r,
+          `<td style="white-space:nowrap;">
               <button type="button" class="btn-secondary hist-report-btn" data-name-key="${escapeHtml(r.nameKey)}" style="padding:5px 8px; font-size:0.73rem;">📊 Analiz</button>
               <button type="button" class="btn-secondary hist-delete-btn" data-id="${escapeHtml(r.id)}" data-name="${escapeHtml(r.name)}" style="padding:5px 8px; font-size:0.73rem; border-color:rgba(225,38,69,0.45); color:#fda4af;">🗑️ Sil</button>
-            </td>
-          </tr>
-        `;
-      })
+            </td>`
+        )
+      )
       .join('');
 
     els.anlHistoryTbody.querySelectorAll('.hist-report-btn').forEach((btn) => {
@@ -1478,169 +1518,174 @@
     `;
   }
 
+  // Analysis sections shared by the on-screen modal and the PDF report, so both always match
+  function reportSubtitle(rep) {
+    return `İlk Kayıt: ${rep.firstShotAtTR} • Son Atış: ${rep.lastShotAtTR} • Toplam ${rep.sessionCount} Oturum (${rep.competitionSessions} Müsabaka / ${rep.trainingSessions} Antrenman)`;
+  }
+
+  function reportKpisHtml(rep) {
+    const trendSign = rep.trendDelta > 0 ? `+${rep.trendDelta}` : `${rep.trendDelta}`;
+    const fatSign = rep.fatigueDelta > 0 ? `+${rep.fatigueDelta}` : `${rep.fatigueDelta}`;
+    return `
+      <div class="kpi-tile primary">
+        <div class="kpi-label">Genel Ok Ort.</div>
+        <div class="kpi-value">${rep.averagePerArrow.toFixed(2)}</div>
+        <div style="font-size:0.72rem; color:${rep.trendDelta >= 0 ? '#6ee7b7' : '#fda4af'};">Trend: ${trendSign}</div>
+      </div>
+      <div class="kpi-tile">
+        <div class="kpi-label">Oturum / Ok</div>
+        <div class="kpi-value">${rep.sessionCount} / ${rep.totalArrows}</div>
+        <div style="font-size:0.72rem; color:var(--text-secondary);">${rep.totalEnds} seri toplam</div>
+      </div>
+      <div class="kpi-tile">
+        <div class="kpi-label">En İyi Skor / Seri</div>
+        <div class="kpi-value">${rep.bestSessionScore} / ${rep.bestEndScore}</div>
+        <div style="font-size:0.72rem; color:var(--text-secondary);">En iyi ort: ${rep.bestSessionAvg.toFixed(2)}</div>
+      </div>
+      <div class="kpi-tile">
+        <div class="kpi-label">İstikrar Skoru</div>
+        <div class="kpi-value" style="color:${rep.consistencyScore >= 80 ? '#34d399' : rep.consistencyScore >= 60 ? '#fbbf24' : '#fb7185'};">%${rep.consistencyScore}</div>
+        <div style="font-size:0.72rem; color:var(--text-secondary);">Standart Sapma σ=${rep.endStdDev}</div>
+      </div>
+      <div class="kpi-tile">
+        <div class="kpi-label">Altın (9-10-X)</div>
+        <div class="kpi-value" style="color:var(--gold-300);">%${rep.goldRate}</div>
+        <div style="font-size:0.72rem; color:var(--text-secondary);">10+X: %${rep.tenRate} • X: %${rep.xRate}</div>
+      </div>
+      <div class="kpi-tile">
+        <div class="kpi-label">1. → 2. Yarı</div>
+        <div class="kpi-value" style="font-size:1rem;">${rep.firstHalfAvg} → ${rep.secondHalfAvg}</div>
+        <div style="font-size:0.72rem; color:${rep.fatigueDelta < -0.3 ? '#fbbf24' : '#6ee7b7'};">Fark: ${fatSign}</div>
+      </div>
+    `;
+  }
+
+  function reportInsightsHtml(rep) {
+    return (rep.insights || []).map((line) => `<li>${escapeHtml(line)}</li>`).join('');
+  }
+
+  function reportTimelineChartHtml(rep) {
+    const scoredSessions = (rep.timeline || [])
+      .filter((t) => t.arrowsShot > 0)
+      .map((t) => ({ avg: t.averagePerArrow, lbl: t.dateOnly.slice(0, 5) }));
+    return renderSvgLineChart(scoredSessions, 'avg', 'lbl', '#facc15', 'Henüz puanlı oturum grafiği yok.');
+  }
+
+  function reportEndsChartHtml(rep) {
+    const endPoints = (rep.recentEndsCurve || []).map((e) => ({
+      avg: e.avgPerArrow,
+      lbl: `S${e.endNumber}`,
+    }));
+    return renderSvgLineChart(endPoints, 'avg', 'lbl', '#38bdf8', 'Henüz seri ritmi verisi yok.');
+  }
+
+  function reportDistributionHtml(rep) {
+    return (rep.hitDistribution || [])
+      .map(
+        (b) => `
+        <div class="dist-bar-row">
+          <span class="mono" style="font-weight:700;">${escapeHtml(b.label)}</span>
+          <div class="dist-bar-track">
+            <div class="dist-bar-fill" style="width:${Math.round(b.pct)}%; background:${b.color};"></div>
+          </div>
+          <span class="mono" style="text-align:right; color:var(--text-secondary); white-space:nowrap;">${b.count} (%${b.pct})</span>
+        </div>
+      `
+      )
+      .join('');
+  }
+
+  function reportDisciplinesHtml(rep) {
+    return (rep.disciplineBreakdown || []).length
+      ? rep.disciplineBreakdown
+          .map(
+            (d) => `
+          <div class="pulse-item" style="margin-bottom:7px;">
+            <div style="display:flex; justify-content:space-between; gap:8px;">
+              <strong style="color:var(--gold-300);">${escapeHtml(d.name)}</strong>
+              <span class="badge badge-disc">${escapeHtml(d.distance)}</span>
+            </div>
+            <div style="font-size:0.78rem; color:var(--text-secondary); margin-top:4px; display:flex; flex-wrap:wrap; gap:10px;">
+              <span>Oturum: <strong>${d.sessions}</strong></span>
+              <span>Ok: <strong>${d.arrows}</strong></span>
+              <span>Ok Ort.: <strong style="color:#fff;">${d.averagePerArrow.toFixed(2)}</strong></span>
+              <span>En İyi: <strong style="color:var(--gold-300);">${d.bestScore}</strong></span>
+              <span>10+X/X: <strong>${d.tensAndXs}/${d.xs}</strong></span>
+            </div>
+          </div>
+        `
+          )
+          .join('')
+      : '<div class="empty-state">Kategori kaydı yok.</div>';
+  }
+
+  // Chronological sessions & ends log (newest first)
+  function reportSessionsHtml(rep, { withDelete = false } = {}) {
+    return [...(rep.timeline || [])]
+      .reverse()
+      .map((s) => {
+        const endsRows =
+          s.ends && s.ends.length > 0
+            ? s.ends
+                .map((e) => {
+                  const pills = (e.arrows || []).map((a) => `<span class="arrow-pill ${arrowColorClass(a)}">${a}</span>`).join('');
+                  return `
+                    <tr>
+                      <td class="mono" style="color:var(--gold-300); font-weight:700;">S${e.endNumber}</td>
+                      <td>${pills}</td>
+                      <td class="mono" style="font-weight:700;">${e.endTotal}</td>
+                      <td class="mono" style="color:var(--gold-300); font-weight:800;">${e.runningTotal}</td>
+                      <td class="mono" style="font-size:0.72rem; color:var(--text-secondary);">${formatDateTimeTR(e.recordedAt)}</td>
+                    </tr>
+                  `;
+                })
+                .join('')
+            : '<tr><td colspan="5" class="empty-state" style="padding:10px;">Henüz seri kaydedilmemiş.</td></tr>';
+
+        return `
+          <div class="report-session" style="border:1px solid var(--border-slate); border-radius:12px; padding:11px 12px; background:rgba(4,11,22,0.55);">
+            <div class="report-session-head" style="display:flex; justify-content:space-between; align-items:center; flex-wrap:wrap; gap:8px; margin-bottom:8px;">
+              <div>
+                <span class="badge ${s.mode === 'competition' ? 'badge-comp' : 'badge-train'}">${s.mode === 'competition' ? '🏆 Müsabaka' : '🎯 Antrenman'}</span>
+                <strong style="margin-left:6px;">${escapeHtml(s.disciplineName)}</strong>
+                <div class="mono" style="font-size:0.74rem; color:var(--text-secondary); margin-top:3px;">
+                  📅 ${escapeHtml(s.dateTimeTR)} • ${escapeHtml(s.sessionTitle)}
+                </div>
+              </div>
+              <div style="display:flex; align-items:center; gap:10px;">
+                <div class="mono" style="text-align:right;">
+                  <div style="font-size:1.1rem; font-weight:800; color:var(--gold-300);">${s.totalScore} puan</div>
+                  <div style="font-size:0.72rem; color:var(--text-secondary);">Ort: ${Number(s.averagePerArrow || 0).toFixed(2)} • 10+X:${s.tensAndXs} • X:${s.xs}</div>
+                </div>
+                ${withDelete ? `<button type="button" class="btn-secondary modal-del-session-btn" data-id="${escapeHtml(s.id)}" style="padding:5px 8px; font-size:0.72rem; border-color:rgba(225,38,69,0.45); color:#fda4af;">🗑️ Sil</button>` : ''}
+              </div>
+            </div>
+            <div class="table-scroll">
+              <table class="data-table">
+                <thead><tr><th>Seri</th><th>Oklar (WA)</th><th>Seri</th><th>Toplam</th><th>Tarih / Saat</th></tr></thead>
+                <tbody>${endsRows}</tbody>
+              </table>
+            </div>
+          </div>
+        `;
+      })
+      .join('');
+  }
+
   function renderAthleteAnalyticsModal(rep) {
     Admin.activeReport = rep;
     if (els.anlModalName) {
       els.anlModalName.textContent = rep.rankTitle ? `${rep.name} (${rep.rankTitle})` : rep.name;
     }
-    if (els.anlModalSub) {
-      els.anlModalSub.textContent = `İlk Kayıt: ${rep.firstShotAtTR} • Son Atış: ${rep.lastShotAtTR} • Toplam ${rep.sessionCount} Oturum (${rep.competitionSessions} Müsabaka / ${rep.trainingSessions} Antrenman)`;
-    }
-
-    const trendSign = rep.trendDelta > 0 ? `+${rep.trendDelta}` : `${rep.trendDelta}`;
-    const fatSign = rep.fatigueDelta > 0 ? `+${rep.fatigueDelta}` : `${rep.fatigueDelta}`;
-
-    if (els.anlModalKpis) {
-      els.anlModalKpis.innerHTML = `
-        <div class="kpi-tile primary">
-          <div class="kpi-label">Genel Ok Ort.</div>
-          <div class="kpi-value">${rep.averagePerArrow.toFixed(2)}</div>
-          <div style="font-size:0.72rem; color:${rep.trendDelta >= 0 ? '#6ee7b7' : '#fda4af'};">Trend: ${trendSign}</div>
-        </div>
-        <div class="kpi-tile">
-          <div class="kpi-label">Oturum / Ok</div>
-          <div class="kpi-value">${rep.sessionCount} / ${rep.totalArrows}</div>
-          <div style="font-size:0.72rem; color:var(--text-secondary);">${rep.totalEnds} seri toplam</div>
-        </div>
-        <div class="kpi-tile">
-          <div class="kpi-label">En İyi Skor / Seri</div>
-          <div class="kpi-value">${rep.bestSessionScore} / ${rep.bestEndScore}</div>
-          <div style="font-size:0.72rem; color:var(--text-secondary);">En iyi ort: ${rep.bestSessionAvg.toFixed(2)}</div>
-        </div>
-        <div class="kpi-tile">
-          <div class="kpi-label">İstikrar Skoru</div>
-          <div class="kpi-value" style="color:${rep.consistencyScore >= 80 ? '#34d399' : rep.consistencyScore >= 60 ? '#fbbf24' : '#fb7185'};">%${rep.consistencyScore}</div>
-          <div style="font-size:0.72rem; color:var(--text-secondary);">Standart Sapma σ=${rep.endStdDev}</div>
-        </div>
-        <div class="kpi-tile">
-          <div class="kpi-label">Altın (9-10-X)</div>
-          <div class="kpi-value" style="color:var(--gold-300);">%${rep.goldRate}</div>
-          <div style="font-size:0.72rem; color:var(--text-secondary);">10+X: %${rep.tenRate} • X: %${rep.xRate}</div>
-        </div>
-        <div class="kpi-tile">
-          <div class="kpi-label">1. → 2. Yarı</div>
-          <div class="kpi-value" style="font-size:1rem;">${rep.firstHalfAvg} → ${rep.secondHalfAvg}</div>
-          <div style="font-size:0.72rem; color:${rep.fatigueDelta < -0.3 ? '#fbbf24' : '#6ee7b7'};">Fark: ${fatSign}</div>
-        </div>
-      `;
-    }
-
-    if (els.anlModalInsights) {
-      els.anlModalInsights.innerHTML = (rep.insights || [])
-        .map((line) => `<li>${escapeHtml(line)}</li>`)
-        .join('');
-    }
-
-    // Charts
-    const scoredSessions = (rep.timeline || [])
-      .filter((t) => t.arrowsShot > 0)
-      .map((t) => ({ avg: t.averagePerArrow, lbl: t.dateOnly.slice(0, 5) }));
-    if (els.anlChartTimeline) {
-      els.anlChartTimeline.innerHTML = renderSvgLineChart(scoredSessions, 'avg', 'lbl', '#facc15', 'Henüz puanlı oturum grafiği yok.');
-    }
-
-    const endPoints = (rep.recentEndsCurve || []).map((e) => ({
-      avg: e.avgPerArrow,
-      lbl: `S${e.endNumber}`,
-    }));
-    if (els.anlChartEnds) {
-      els.anlChartEnds.innerHTML = renderSvgLineChart(endPoints, 'avg', 'lbl', '#38bdf8', 'Henüz seri ritmi verisi yok.');
-    }
-
-    // Hit Distribution
-    if (els.anlModalDistribution) {
-      els.anlModalDistribution.innerHTML = (rep.hitDistribution || [])
-        .map(
-          (b) => `
-          <div class="dist-bar-row">
-            <span class="mono" style="font-weight:700;">${escapeHtml(b.label)}</span>
-            <div class="dist-bar-track">
-              <div class="dist-bar-fill" style="width:${Math.round(b.pct)}%; background:${b.color};"></div>
-            </div>
-            <span class="mono" style="text-align:right; color:var(--text-secondary); white-space:nowrap;">${b.count} (%${b.pct})</span>
-          </div>
-        `
-        )
-        .join('');
-    }
-
-    // Per-discipline breakdown
-    if (els.anlModalDisciplines) {
-      els.anlModalDisciplines.innerHTML = (rep.disciplineBreakdown || []).length
-        ? rep.disciplineBreakdown
-            .map(
-              (d) => `
-            <div class="pulse-item" style="margin-bottom:7px;">
-              <div style="display:flex; justify-content:space-between; gap:8px;">
-                <strong style="color:var(--gold-300);">${escapeHtml(d.name)}</strong>
-                <span class="badge badge-disc">${escapeHtml(d.distance)}</span>
-              </div>
-              <div style="font-size:0.78rem; color:var(--text-secondary); margin-top:4px; display:flex; flex-wrap:wrap; gap:10px;">
-                <span>Oturum: <strong>${d.sessions}</strong></span>
-                <span>Ok: <strong>${d.arrows}</strong></span>
-                <span>Ok Ort.: <strong style="color:#fff;">${d.averagePerArrow.toFixed(2)}</strong></span>
-                <span>En İyi: <strong style="color:var(--gold-300);">${d.bestScore}</strong></span>
-                <span>10+X/X: <strong>${d.tensAndXs}/${d.xs}</strong></span>
-              </div>
-            </div>
-          `
-            )
-            .join('')
-        : '<div class="empty-state">Kategori kaydı yok.</div>';
-    }
-
-    // Chronological Sessions & Ends Log (newest first)
+    if (els.anlModalSub) els.anlModalSub.textContent = reportSubtitle(rep);
+    if (els.anlModalKpis) els.anlModalKpis.innerHTML = reportKpisHtml(rep);
+    if (els.anlModalInsights) els.anlModalInsights.innerHTML = reportInsightsHtml(rep);
+    if (els.anlChartTimeline) els.anlChartTimeline.innerHTML = reportTimelineChartHtml(rep);
+    if (els.anlChartEnds) els.anlChartEnds.innerHTML = reportEndsChartHtml(rep);
+    if (els.anlModalDistribution) els.anlModalDistribution.innerHTML = reportDistributionHtml(rep);
+    if (els.anlModalDisciplines) els.anlModalDisciplines.innerHTML = reportDisciplinesHtml(rep);
     if (els.anlModalSessions) {
-      const reversed = [...(rep.timeline || [])].reverse();
-      els.anlModalSessions.innerHTML = reversed
-        .map((s) => {
-          const endsRows =
-            s.ends && s.ends.length > 0
-              ? s.ends
-                  .map((e) => {
-                    const pills = (e.arrows || []).map((a) => `<span class="arrow-pill ${arrowColorClass(a)}">${a}</span>`).join('');
-                    return `
-                      <tr>
-                        <td class="mono" style="color:var(--gold-300); font-weight:700;">S${e.endNumber}</td>
-                        <td>${pills}</td>
-                        <td class="mono" style="font-weight:700;">${e.endTotal}</td>
-                        <td class="mono" style="color:var(--gold-300); font-weight:800;">${e.runningTotal}</td>
-                        <td class="mono" style="font-size:0.72rem; color:var(--text-secondary);">${formatDateTimeTR(e.recordedAt)}</td>
-                      </tr>
-                    `;
-                  })
-                  .join('')
-              : '<tr><td colspan="5" class="empty-state" style="padding:10px;">Henüz seri kaydedilmemiş.</td></tr>';
-
-          return `
-            <div style="border:1px solid var(--border-slate); border-radius:12px; padding:11px 12px; background:rgba(4,11,22,0.55);">
-              <div style="display:flex; justify-content:space-between; align-items:center; flex-wrap:wrap; gap:8px; margin-bottom:8px;">
-                <div>
-                  <span class="badge ${s.mode === 'competition' ? 'badge-comp' : 'badge-train'}">${s.mode === 'competition' ? '🏆 Müsabaka' : '🎯 Antrenman'}</span>
-                  <strong style="margin-left:6px;">${escapeHtml(s.disciplineName)}</strong>
-                  <div class="mono" style="font-size:0.74rem; color:var(--text-secondary); margin-top:3px;">
-                    📅 ${escapeHtml(s.dateTimeTR)} • ${escapeHtml(s.sessionTitle)}
-                  </div>
-                </div>
-                <div style="display:flex; align-items:center; gap:10px;">
-                  <div class="mono" style="text-align:right;">
-                    <div style="font-size:1.1rem; font-weight:800; color:var(--gold-300);">${s.totalScore} puan</div>
-                    <div style="font-size:0.72rem; color:var(--text-secondary);">Ort: ${Number(s.averagePerArrow || 0).toFixed(2)} • 10+X:${s.tensAndXs} • X:${s.xs}</div>
-                  </div>
-                  <button type="button" class="btn-secondary modal-del-session-btn" data-id="${escapeHtml(s.id)}" style="padding:5px 8px; font-size:0.72rem; border-color:rgba(225,38,69,0.45); color:#fda4af;">🗑️ Sil</button>
-                </div>
-              </div>
-              <div class="table-scroll">
-                <table class="data-table">
-                  <thead><tr><th>Seri</th><th>Oklar (WA)</th><th>Seri</th><th>Toplam</th><th>Tarih / Saat</th></tr></thead>
-                  <tbody>${endsRows}</tbody>
-                </table>
-              </div>
-            </div>
-          `;
-        })
-        .join('');
-
+      els.anlModalSessions.innerHTML = reportSessionsHtml(rep, { withDelete: true });
       els.anlModalSessions.querySelectorAll('.modal-del-session-btn').forEach((btn) => {
         btn.addEventListener('click', () => deleteHistoryRecord(btn.dataset.id, rep.name));
       });
@@ -1649,62 +1694,261 @@
     if (els.anlModal) els.anlModal.classList.remove('hidden');
   }
 
-  function printAthleteReport(rep) {
-    const win = window.open('', '_blank', 'width=900,height=750');
-    if (!win) {
-      showToast('Yazdırma penceresi tarayıcı tarafından engellendi; açılır pencerelere izin verin.', 'error');
+  // ==========================================================================
+  // COLOUR PDF REPORTS (BULK & SINGLE ATHLETE)
+  // ==========================================================================
+  const pdfState = { athletes: [], excluded: new Set(), loadId: 0 };
+
+  function getPdfQueryString() {
+    return new URLSearchParams({
+      days: els.pdfDaysSelect?.value || '30',
+      mode: els.pdfModeSelect?.value || 'all',
+      discipline: els.pdfDiscSelect?.value || 'all',
+      q: els.pdfSearchInput?.value?.trim() || '',
+    }).toString();
+  }
+
+  function selectedPdfKeys() {
+    return pdfState.athletes.map((a) => a.nameKey).filter((key) => !pdfState.excluded.has(key));
+  }
+
+  function updatePdfSelection() {
+    const total = pdfState.athletes.length;
+    const selected = selectedPdfKeys().length;
+    els.pdfSelectedCount.textContent = `${selected} / ${total} sporcu seçili`;
+    els.pdfSelectAll.checked = total > 0 && selected === total;
+    els.pdfSelectAll.indeterminate = selected > 0 && selected < total;
+    els.pdfCreateBtn.disabled = selected === 0;
+  }
+
+  function renderPdfAthletes() {
+    els.pdfAthletesTbody.innerHTML = pdfState.athletes.length
+      ? pdfState.athletes
+          .map(
+            (a) => `
+          <tr>
+            <td><input type="checkbox" class="pdf-athlete-chk" data-name-key="${escapeHtml(a.nameKey)}" aria-label="${escapeHtml(a.name)}" ${pdfState.excluded.has(a.nameKey) ? '' : 'checked'} /></td>
+            <td><strong>${escapeHtml(a.name)}</strong>${a.rankTitle ? `<div style="font-size:0.72rem; color:var(--text-muted);">${escapeHtml(a.rankTitle)}</div>` : ''}</td>
+            <td class="mono">${a.sessionCount}</td>
+            <td class="mono">${a.totalArrows}</td>
+            <td class="mono" style="font-weight:800; color:var(--gold-300);">${a.averagePerArrow.toFixed(2)}</td>
+            <td class="mono" style="font-size:0.73rem;">${escapeHtml(a.lastShotAtTR)}</td>
+          </tr>
+        `
+          )
+          .join('')
+      : '<tr><td colspan="6" class="empty-state">Seçilen tarih aralığı ve filtrede sporcu kaydı bulunmuyor.</td></tr>';
+    updatePdfSelection();
+  }
+
+  async function loadPdfAthletes() {
+    if (!Admin.token) return;
+    const loadId = ++pdfState.loadId;
+    els.pdfCreateBtn.disabled = true;
+    try {
+      const resp = await adminFetch(`/api/admin/analytics/athletes?${getPdfQueryString()}`);
+      const data = await resp.json();
+      if (!data.ok) throw new Error('Sporcu listesi alınamadı.');
+      if (loadId !== pdfState.loadId) return; // a newer filter is already loading
+      pdfState.athletes = data.athletes || [];
+      renderPdfAthletes();
+    } catch (err) {
+      if (loadId !== pdfState.loadId) return;
+      showToast(err.message || 'Sporcu listesi alınamadı.', 'error');
+      updatePdfSelection();
+    }
+  }
+
+  function selectedOptionText(select) {
+    return (select?.selectedOptions?.[0]?.textContent || '').replace(/^📅\s*/, '').trim();
+  }
+
+  function reportBannerHtml(title, subtitle) {
+    return `
+      <header class="report-banner">
+        <div class="report-org">MSÜ DENİZ ASTSUBAY MYO OKÇULUK TAKIMI • Y·G APEX™ (DR. YASİN GÖKŞİN)</div>
+        <h1>${escapeHtml(title)}</h1>
+        <div class="report-sub">${escapeHtml(subtitle)}</div>
+      </header>
+    `;
+  }
+
+  function athleteReportHtml(rep, { analysis = true, ends = true } = {}) {
+    const panel = (label, body, cls = '') => `
+      <div class="panel-card report-panel ${cls}">
+        <div class="form-section-label">${label}</div>
+        ${body}
+      </div>
+    `;
+    return `
+      <section class="report-section">
+        ${reportBannerHtml(rep.rankTitle ? `${rep.name} (${rep.rankTitle})` : rep.name, reportSubtitle(rep))}
+        ${
+          analysis
+            ? `
+          <div class="report-kpis">${reportKpisHtml(rep)}</div>
+          <div class="report-insights">
+            <div class="form-section-label">🧠 Y·G APEX™ Spor Bilimleri Otomatik Değerlendirme</div>
+            <ul>${reportInsightsHtml(rep)}</ul>
+          </div>
+          <div class="report-grid-2">
+            ${panel('📈 Oturumlara Göre Ok Ortalaması Gelişimi', reportTimelineChartHtml(rep))}
+            ${panel('🎯 Son Oturum Seri Ritmi &amp; Yorgunluk Eğrisi', reportEndsChartHtml(rep))}
+            ${panel('🎯 WA Halka İsabet Dağılımı (Tüm Oklar)', reportDistributionHtml(rep))}
+            ${panel('🏹 Kategori Bazlı Performans Özeti', reportDisciplinesHtml(rep))}
+          </div>`
+            : ''
+        }
+        ${ends ? `<div class="form-section-label report-heading">📋 Tüm Oturum &amp; Seri Kayıtları</div><div class="report-sessions">${reportSessionsHtml(rep)}</div>` : ''}
+      </section>
+    `;
+  }
+
+  function teamSummaryHtml(reports, filterText) {
+    const sum = (key) => reports.reduce((acc, r) => acc + (r[key] || 0), 0);
+    const arrows = sum('totalArrows');
+    const average = arrows > 0 ? (sum('totalScore') / arrows).toFixed(2) : '0.00';
+    const tile = (label, value, primary = false) =>
+      `<div class="kpi-tile ${primary ? 'primary' : ''}"><div class="kpi-label">${label}</div><div class="kpi-value">${value}</div></div>`;
+    return `
+      <section class="report-section">
+        ${reportBannerHtml('Toplu Sporcu Analiz Raporu', `${filterText} • Rapor Tarihi: ${formatDateTimeTR()}`)}
+        <div class="report-kpis cols-4">
+          ${tile('Kayıtlı Atış Oturumu', sum('sessionCount'), true)}
+          ${tile('Farklı Sporcu', reports.length)}
+          ${tile('Toplam Kaydedilen Ok', arrows)}
+          ${tile('Takım Ok Ort.', average)}
+        </div>
+        <div class="form-section-label report-heading">🎯 Bireysel Sporcu Analizleri</div>
+        <div class="table-scroll">
+          <table class="data-table report-wide-table">
+            <thead><tr><th>Sporcu</th><th>Oturum</th><th>Ok</th><th>Ok Ort.</th><th>En İyi</th><th>Altın %</th><th>İstikrar</th><th>Yorgunluk / Trend</th><th>Son Atış</th></tr></thead>
+            <tbody>${reports
+              .map((r) => athleteRowHtml({ ...r, disciplinesUsed: r.disciplineBreakdown.map((d) => d.shortName) }))
+              .join('')}</tbody>
+          </table>
+        </div>
+      </section>
+    `;
+  }
+
+  function historyReportHtml(records) {
+    return `
+      <section class="report-section">
+        ${reportBannerHtml('Tüm Atış Kayıtları', `${records.length} oturum • Rapor Tarihi: ${formatDateTimeTR()}`)}
+        <div class="table-scroll">
+          <table class="data-table report-wide-table">
+            <thead><tr><th>Tarih / Saat</th><th>Durum</th><th>Sporcu</th><th>Mod &amp; Kategori</th><th>Seri</th><th>10+X / X</th><th>Ort.</th><th>Toplam</th></tr></thead>
+            <tbody>${records.map((r) => historyRowHtml(r)).join('')}</tbody>
+          </table>
+        </div>
+      </section>
+    `;
+  }
+
+  async function printReport() {
+    // Browsers use the page title as the suggested PDF file name
+    const previousTitle = document.title;
+    if (document.fonts?.ready) await document.fonts.ready;
+    if (els.reportView.classList.contains('hidden')) return;
+    window.addEventListener('afterprint', () => (document.title = previousTitle), { once: true });
+    document.title = Admin.reportFileName;
+    window.print();
+  }
+
+  function openReportView(title, fileName, html) {
+    Admin.reportFileName = `${fileName}_${formatDateTR().replace(/\./g, '-')}`;
+    els.reportViewTitle.textContent = title;
+    els.reportPages.innerHTML = html;
+    els.reportView.classList.remove('hidden');
+    els.reportView.scrollTop = 0;
+    document.body.classList.add('report-open');
+    requestAnimationFrame(() => printReport());
+  }
+
+  function closeReportView() {
+    els.reportView.classList.add('hidden');
+    els.reportPages.innerHTML = '';
+    document.body.classList.remove('report-open');
+  }
+
+  function openSingleReport(rep) {
+    openReportView(`PDF Önizleme: ${rep.name}`, `Analiz_${rep.name.trim().replace(/\s+/g, '_')}`, athleteReportHtml(rep));
+  }
+
+  async function createBulkPdf() {
+    const parts = {
+      summary: els.pdfOptSummary.checked,
+      analysis: els.pdfOptAnalysis.checked,
+      ends: els.pdfOptEnds.checked,
+      history: els.pdfOptHistory.checked,
+    };
+    if (!Object.values(parts).some(Boolean)) {
+      showToast('PDF içeriğinden en az bir bölüm seçin.', 'error');
       return;
     }
-    const sessionsHtml = [...(rep.timeline || [])]
-      .reverse()
-      .map(
-        (s) => `
-      <div style="border:1px solid #cbd5e1; border-radius:8px; padding:10px; margin-bottom:12px; page-break-inside:avoid;">
-        <div style="display:flex; justify-content:space-between; font-weight:700; margin-bottom:6px;">
-          <span>${escapeHtml(s.dateTimeTR)} — ${s.mode === 'competition' ? 'Müsabaka' : 'Antrenman'} (${escapeHtml(s.disciplineName)})</span>
-          <span>Toplam: ${s.totalScore} | Ort: ${Number(s.averagePerArrow || 0).toFixed(2)} | 10+X: ${s.tensAndXs} | X: ${s.xs}</span>
-        </div>
-        <table style="width:100%; border-collapse:collapse; font-size:12px;">
-          <thead><tr style="background:#f1f5f9;"><th style="border:1px solid #cbd5e1; padding:4px;">Seri</th><th style="border:1px solid #cbd5e1; padding:4px;">Oklar</th><th style="border:1px solid #cbd5e1; padding:4px;">Seri Puanı</th><th style="border:1px solid #cbd5e1; padding:4px;">Kümülatif</th><th style="border:1px solid #cbd5e1; padding:4px;">Tarih / Saat</th></tr></thead>
-          <tbody>
-            ${(s.ends || [])
-              .map(
-                (e) =>
-                  `<tr><td style="border:1px solid #cbd5e1; padding:4px; text-align:center;">S${e.endNumber}</td><td style="border:1px solid #cbd5e1; padding:4px; text-align:center;">${escapeHtml((e.arrows || []).join(' - '))}</td><td style="border:1px solid #cbd5e1; padding:4px; text-align:center;">${e.endTotal}</td><td style="border:1px solid #cbd5e1; padding:4px; text-align:center;">${e.runningTotal}</td><td style="border:1px solid #cbd5e1; padding:4px; text-align:center;">${formatDateTimeTR(e.recordedAt)}</td></tr>`
-              )
-              .join('')}
-          </tbody>
-        </table>
-      </div>
-    `
-      )
-      .join('');
 
-    win.document.write(`<!DOCTYPE html><html lang="tr"><head><meta charset="utf-8"><title>Sporcu Analiz Raporu — ${escapeHtml(rep.name)}</title>
-      <style>body{font-family:Segoe UI,Arial,sans-serif; color:#0f172a; padding:20px;} h1{margin:0 0 4px; color:#071224;} .kpis{display:grid; grid-template-columns:repeat(3,1fr); gap:8px; margin:14px 0;} .kpi{border:1px solid #cbd5e1; border-radius:8px; padding:8px; background:#f8fafc;} .kpi small{color:#475569; display:block;} .kpi b{font-size:18px;}</style>
-      </head><body>
-      <div style="border-bottom:2px solid #071224; padding-bottom:8px; margin-bottom:12px;">
-        <div style="font-size:11px; letter-spacing:1.5px; color:#854d0e; font-weight:700;">MSÜ DENİZ ASTSUBAY MYO OKÇULUK TAKIMI • Y·G APEX™ (DR. YASİN GÖKŞİN)</div>
-        <h1>${escapeHtml(rep.name)} ${rep.rankTitle ? `(${escapeHtml(rep.rankTitle)})` : ''} — Bireysel Performans Analizi</h1>
-        <div style="font-size:12px; color:#475569;">Rapor Tarihi: ${formatDateTimeTR()} • Kayıt Aralığı: ${escapeHtml(rep.firstShotAtTR)} → ${escapeHtml(rep.lastShotAtTR)}</div>
-      </div>
-      <div class="kpis">
-        <div class="kpi"><small>Genel Ok Ortalaması</small><b>${rep.averagePerArrow.toFixed(2)}</b> (Trend: ${rep.trendDelta >= 0 ? '+' : ''}${rep.trendDelta})</div>
-        <div class="kpi"><small>Oturum / Toplam Ok</small><b>${rep.sessionCount} / ${rep.totalArrows}</b></div>
-        <div class="kpi"><small>En İyi Skor / En İyi Seri</small><b>${rep.bestSessionScore} / ${rep.bestEndScore}</b></div>
-        <div class="kpi"><small>İstikrar Skoru</small><b>%${rep.consistencyScore}</b> (σ=${rep.endStdDev})</div>
-        <div class="kpi"><small>Altın (9-10-X) / 10+X / X</small><b>%${rep.goldRate}</b> / %${rep.tenRate} / %${rep.xRate}</div>
-        <div class="kpi"><small>1. Yarı → 2. Yarı Ort.</small><b>${rep.firstHalfAvg} → ${rep.secondHalfAvg}</b> (${rep.fatigueDelta >= 0 ? '+' : ''}${rep.fatigueDelta})</div>
-      </div>
-      <div style="background:#fefce8; border:1px solid #fde047; border-radius:8px; padding:10px; margin-bottom:14px;">
-        <strong>Spor Bilimleri Değerlendirmesi:</strong>
-        <ul style="margin:6px 0 0; padding-left:18px; font-size:13px;">${(rep.insights || []).map((i) => `<li>${escapeHtml(i)}</li>`).join('')}</ul>
-      </div>
-      <h3>Oturum ve Seri Dökümü</h3>
-      ${sessionsHtml}
-      <script>window.onload = function(){ window.print(); };</script>
-      </body></html>`);
-    win.document.close();
+    const keys = new Set(selectedPdfKeys());
+    const qs = getPdfQueryString();
+    const filterText = [els.pdfDaysSelect, els.pdfModeSelect, els.pdfDiscSelect].map(selectedOptionText).join(' • ');
+    els.pdfCreateBtn.disabled = true;
+    els.pdfCreateBtn.textContent = '⏳ Hazırlanıyor...';
+    try {
+      const [repResp, histResp] = await Promise.all([
+        adminFetch(`/api/admin/analytics/reports?${qs}`),
+        adminFetch(`/api/admin/history?${qs}`),
+      ]);
+      const repData = await repResp.json();
+      const histData = await histResp.json();
+      if (!repData.ok || !histData.ok) throw new Error('Analiz verileri alınamadı.');
+
+      const reports = repData.reports.filter((r) => keys.has(r.nameKey));
+      const records = histData.records.filter((r) => keys.has(r.nameKey));
+      if (!reports.length) throw new Error('Seçilen sporcular için kayıt bulunamadı.');
+
+      const html = [
+        parts.summary ? teamSummaryHtml(reports, filterText) : '',
+        ...(parts.analysis || parts.ends ? reports.map((r) => athleteReportHtml(r, parts)) : []),
+        parts.history ? historyReportHtml(records) : '',
+      ].join('');
+      openReportView(`PDF Önizleme: ${reports.length} sporcu`, 'MSU_DAMYO_Toplu_Analiz', html);
+    } catch (err) {
+      showToast(err.message || 'PDF hazırlanamadı.', 'error');
+    } finally {
+      els.pdfCreateBtn.textContent = '📄 PDF Oluştur';
+      updatePdfSelection();
+    }
+  }
+
+  function bindPdfEvents() {
+    let searchTimer = null;
+    [els.pdfDaysSelect, els.pdfModeSelect, els.pdfDiscSelect].forEach((sel) => {
+      sel.addEventListener('change', () => loadPdfAthletes());
+    });
+    els.pdfSearchInput.addEventListener('input', () => {
+      clearTimeout(searchTimer);
+      searchTimer = setTimeout(() => loadPdfAthletes(), 220);
+    });
+    els.pdfSelectAll.addEventListener('change', () => {
+      pdfState.athletes.forEach((a) => {
+        if (els.pdfSelectAll.checked) pdfState.excluded.delete(a.nameKey);
+        else pdfState.excluded.add(a.nameKey);
+      });
+      renderPdfAthletes();
+    });
+    els.pdfAthletesTbody.addEventListener('change', (e) => {
+      const key = e.target.dataset?.nameKey;
+      if (key === undefined) return;
+      if (e.target.checked) pdfState.excluded.delete(key);
+      else pdfState.excluded.add(key);
+      updatePdfSelection();
+    });
+    els.pdfCreateBtn.addEventListener('click', () => createBulkPdf());
+    els.reportSaveBtn.addEventListener('click', () => printReport());
+    els.reportCloseBtn.addEventListener('click', closeReportView);
+    document.addEventListener('keydown', (e) => {
+      if (e.key === 'Escape' && !els.reportView.classList.contains('hidden')) closeReportView();
+    });
   }
 
   document.addEventListener('DOMContentLoaded', () => {

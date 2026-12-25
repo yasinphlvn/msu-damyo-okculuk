@@ -1923,20 +1923,31 @@ app.delete('/api/admin/history/:id', requireAdmin, (req, res) => {
   res.json({ ok: true, remainingHistory: Object.keys(state.history || {}).length });
 });
 
-app.get('/api/admin/analytics/athletes', requireAdmin, (req, res) => {
-  const { days = '30', mode = 'all', discipline = 'all', q = '' } = req.query;
-  const records = filterHistoryRecords({ days, mode, discipline, q });
-
+// One full report per athlete (best average first). Shared by the analytics table and the bulk PDF.
+function buildAthleteReports(records) {
   const grouped = new Map();
   for (const rec of records) {
     const key = rec.nameKey || normalizeNameKey(rec.name);
     if (!grouped.has(key)) grouped.set(key, []);
     grouped.get(key).push(rec);
   }
+  return Array.from(grouped.values())
+    .map(buildIndividualAthleteReport)
+    .sort((a, b) => b.averagePerArrow - a.averagePerArrow || b.totalArrows - a.totalArrows);
+}
+
+app.get('/api/admin/analytics/reports', requireAdmin, (req, res) => {
+  const { days = '30', mode = 'all', discipline = 'all', q = '' } = req.query;
+  const reports = buildAthleteReports(filterHistoryRecords({ days, mode, discipline, q }));
+  res.json({ ok: true, filter: { days, mode, discipline, q }, count: reports.length, reports });
+});
+
+app.get('/api/admin/analytics/athletes', requireAdmin, (req, res) => {
+  const { days = '30', mode = 'all', discipline = 'all', q = '' } = req.query;
+  const records = filterHistoryRecords({ days, mode, discipline, q });
 
   const athletes = [];
-  for (const [, recs] of grouped.entries()) {
-    const rep = buildIndividualAthleteReport(recs);
+  for (const rep of buildAthleteReports(records)) {
     athletes.push({
       nameKey: rep.nameKey,
       name: rep.name,
@@ -1964,8 +1975,6 @@ app.get('/api/admin/analytics/athletes', requireAdmin, (req, res) => {
       lastShotAtTR: rep.lastShotAtTR,
     });
   }
-
-  athletes.sort((a, b) => b.averagePerArrow - a.averagePerArrow || b.totalArrows - a.totalArrows);
 
   res.json({
     ok: true,

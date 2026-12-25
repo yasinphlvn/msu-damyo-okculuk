@@ -13,6 +13,7 @@
   <link href="https://fonts.googleapis.com/css2?family=Chakra+Petch:wght@500;600;700&family=Cinzel:wght@600;700&family=Inter:wght@400;500;600;700;800&family=JetBrains+Mono:wght@600;700;800&display=swap" rel="stylesheet" />
   <link rel="icon" type="image/svg+xml" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 64 64'%3E%3Ccircle cx='32' cy='32' r='30' fill='%23071224' stroke='%23D4AF37' stroke-width='4'/%3E%3Ccircle cx='32' cy='32' r='16' fill='%23C8102E'/%3E%3Ccircle cx='32' cy='32' r='8' fill='%23FACC15'/%3E%3C/svg%3E" />
   <link rel="stylesheet" href="/css/style.css" />
+  <link rel="stylesheet" href="/css/report.css" />
 </head>
 <body>
   <div id="toast-container" class="toast-container"></div>
@@ -98,6 +99,7 @@
     <div class="admin-tabs">
       <button type="button" class="filter-tab active" data-adm-tab="live">📊 Canlı Sıralama &amp; İzleme</button>
       <button type="button" class="filter-tab" data-adm-tab="analytics">📈 Sporcu Analiz &amp; 30+ Gün Geçmiş</button>
+      <button type="button" class="filter-tab" data-adm-tab="pdf">📄 Toplu PDF Analizleri</button>
       <button type="button" class="filter-tab" data-adm-tab="drive">☁️ Google Drive Bulut Hafıza &amp; Excel</button>
       <button type="button" class="filter-tab" data-adm-tab="sessions">🗂️ Oturum, Kilit &amp; Arşivler</button>
     </div>
@@ -427,6 +429,72 @@
         </div>
       </div>
     </section>
+
+    <!-- ====================================================================
+         ADMIN TAB 5: BULK COLOUR PDF OF ALL ANALYTICS
+         ==================================================================== -->
+    <section id="adm-pane-pdf" class="hidden">
+      <div class="panel-card" style="margin-bottom:14px;">
+        <h2 style="margin:0 0 4px; font-family:var(--font-display); font-size:1.18rem; color:var(--gold-300);">📄 Toplu PDF Analizleri</h2>
+        <div style="font-size:0.8rem; color:var(--text-secondary); margin-bottom:12px;">
+          Seçtiğiniz sporcuların tüm analizleri, uygulamadaki renkleri ve grafikleriyle tek PDF dosyasında toplanır.
+        </div>
+
+        <div style="display:grid; grid-template-columns:repeat(auto-fit, minmax(160px, 1fr)); gap:9px; margin-bottom:12px;">
+          <select id="pdf-days-select" class="input-field" style="padding:9px 11px; font-size:0.84rem; background:#09172e;">
+          <option value="30" selected>📅 Son 30 Gün (1 Ay)</option>
+          <option value="1">📅 Son 24 Saat (Bugün)</option>
+          <option value="7">📅 Son 7 Gün</option>
+          <option value="90">📅 Son 90 Gün (3 Ay)</option>
+          <option value="all">📅 Tüm Kayıtlar (Süresiz)</option>
+        </select>
+          <select id="pdf-mode-select" class="input-field" style="padding:9px 11px; font-size:0.84rem; background:#09172e;">
+          <option value="all">Mod: Tümü</option>
+          <option value="competition">🏆 Müsabaka</option>
+          <option value="training">🎯 Antrenman</option>
+        </select>
+          <select id="pdf-disc-select" class="input-field" style="padding:9px 11px; font-size:0.84rem; background:#09172e;">
+          <option value="all">Kategori: Tümü (4 Stil)</option>
+          <option value="recurve_indoor">Klasik Salon (18m)</option>
+          <option value="recurve_outdoor">Klasik Açık (70m)</option>
+          <option value="compound_indoor">Makaralı Salon (18m)</option>
+          <option value="compound_outdoor">Makaralı Açık (50m)</option>
+        </select>
+          <input id="pdf-search-input" class="input-field" type="search" placeholder="Sporcu / oturum ara..." style="padding:9px 11px; font-size:0.84rem;" />
+        </div>
+
+        <div class="form-section-label">PDF İçeriği</div>
+        <div class="pdf-options">
+          <label><input id="pdf-opt-summary" type="checkbox" checked /> 👥 Takım özeti ve karşılaştırma tablosu</label>
+          <label><input id="pdf-opt-analysis" type="checkbox" checked /> 📈 Bireysel analizler ve grafikler</label>
+          <label><input id="pdf-opt-ends" type="checkbox" checked /> 📋 Seri seri ok dökümü</label>
+          <label><input id="pdf-opt-history" type="checkbox" checked /> 📜 Tüm atış kayıtları tablosu</label>
+        </div>
+
+        <div style="display:flex; align-items:center; justify-content:space-between; flex-wrap:wrap; gap:10px; margin:14px 0 10px;">
+          <label class="pdf-select-all"><input id="pdf-select-all" type="checkbox" checked /> <span id="pdf-selected-count">0 / 0 sporcu seçili</span></label>
+          <button type="button" id="pdf-create-btn" class="btn-primary" style="width:auto; padding:11px 20px;">📄 PDF Oluştur</button>
+        </div>
+
+        <div class="table-scroll">
+          <table class="data-table">
+            <thead>
+              <tr>
+                <th>Seç</th>
+                <th>Sporcu</th>
+                <th>Oturum</th>
+                <th>Toplam Ok</th>
+                <th>Ok Ort.</th>
+                <th>Son Atış</th>
+              </tr>
+            </thead>
+            <tbody id="pdf-athletes-tbody">
+              <tr><td colspan="6" class="empty-state">Yükleniyor...</td></tr>
+            </tbody>
+          </table>
+        </div>
+      </div>
+    </section>
   </div>
 
   <!-- ======================================================================
@@ -575,6 +643,23 @@
       <span>★ OFFICIAL SCORING &amp; TELEMETRY BY Y·G APEX™</span>
       <span>ARCHITECTED BY DR. YASİN GÖKŞİN • SPORTS SCIENCE &amp; PRECISION SYSTEMS</span>
     </div>
+  </div>
+
+  <!-- ======================================================================
+       PDF REPORT PREVIEW (ONLY THIS IS PRINTED WHILE IT IS OPEN)
+       ====================================================================== -->
+  <div id="report-view" class="report-view hidden" role="dialog" aria-modal="true" aria-labelledby="report-view-title">
+    <div class="report-toolbar">
+      <div>
+        <div id="report-view-title" style="font-family:var(--font-display); font-weight:700; color:var(--gold-300);">PDF Önizleme</div>
+        <div style="font-size:0.76rem; color:var(--text-secondary);">Açılan pencerede hedef olarak “PDF olarak kaydet” seçin.</div>
+      </div>
+      <div style="display:flex; gap:8px;">
+        <button type="button" id="report-save-btn" class="btn-primary" style="width:auto; padding:10px 16px;">💾 PDF Kaydet / Yazdır</button>
+        <button type="button" id="report-close-btn" class="btn-secondary">Kapat</button>
+      </div>
+    </div>
+    <div id="report-pages" class="report-pages"></div>
   </div>
 
   <script src="/socket.io/socket.io.js"></script>

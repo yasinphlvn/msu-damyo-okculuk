@@ -1,0 +1,232 @@
+/* ==========================================================================
+   COLOUR PDF REPORT — on-screen preview + print layout
+   Print rules only apply while the preview is open (body.report-open).
+   ========================================================================== */
+.pdf-options {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px 18px;
+  font-size: 0.84rem;
+}
+
+.pdf-options label,
+.pdf-select-all {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  cursor: pointer;
+}
+
+.pdf-options input,
+.pdf-select-all input,
+.pdf-athlete-chk {
+  width: 18px;
+  height: 18px;
+  accent-color: var(--gold-400);
+}
+
+#pdf-create-btn:disabled {
+  opacity: 0.5;
+  cursor: not-allowed;
+}
+
+/* Admin distribution rows show "count (%pct)", wider than the athlete screen's plain count */
+.dist-bar-row {
+  grid-template-columns: 54px 1fr 100px;
+}
+
+.report-view {
+  position: fixed;
+  inset: 0;
+  z-index: 9700;
+  overflow: auto;
+  background: var(--navy-950);
+}
+
+body.report-open {
+  overflow: hidden;
+}
+
+.report-toolbar {
+  position: sticky;
+  top: 0;
+  z-index: 2;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  flex-wrap: wrap;
+  gap: 10px;
+  padding: 12px 16px;
+  background: var(--navy-900);
+  border-bottom: 1px solid var(--border-strong);
+}
+
+.report-pages {
+  max-width: 860px;
+  margin: 0 auto;
+  padding: 16px;
+}
+
+.report-section + .report-section {
+  margin-top: 34px;
+}
+
+.report-banner {
+  padding-bottom: 10px;
+  margin-bottom: 12px;
+  border-bottom: 2px solid var(--gold-500);
+}
+
+.report-banner h1 {
+  margin: 2px 0;
+  font-family: var(--font-display);
+  font-size: 1.35rem;
+  color: #fff;
+}
+
+.report-org {
+  font-size: 0.68rem;
+  font-weight: 700;
+  letter-spacing: 0.1em;
+  color: var(--gold-400);
+}
+
+.report-sub {
+  font-size: 0.78rem;
+  color: var(--text-secondary);
+}
+
+.report-kpis {
+  display: grid;
+  grid-template-columns: repeat(3, 1fr);
+  gap: 9px;
+  margin-bottom: 12px;
+}
+
+.report-kpis.cols-4 {
+  grid-template-columns: repeat(4, 1fr);
+}
+
+.report-insights {
+  padding: 11px 14px;
+  margin-bottom: 12px;
+  border-radius: 12px;
+  background: rgba(212, 175, 55, 0.09);
+  border: 1px solid rgba(212, 175, 55, 0.34);
+}
+
+.report-insights ul {
+  display: grid;
+  gap: 4px;
+  margin: 0;
+  padding-left: 18px;
+  font-size: 0.82rem;
+  color: #f1f5f9;
+}
+
+.report-grid-2 {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 12px;
+  margin-bottom: 12px;
+}
+
+.report-panel {
+  padding: 12px;
+}
+
+.report-sessions {
+  display: grid;
+  gap: 10px;
+}
+
+.report-session .data-table td,
+.report-session .data-table th {
+  padding: 5px 10px;
+}
+
+.report-wide-table {
+  font-size: 0.76rem;
+}
+
+.report-wide-table th,
+.report-wide-table td {
+  padding: 7px 7px;
+}
+
+.report-wide-table th {
+  font-size: 0.64rem;
+  letter-spacing: 0.04em;
+}
+
+@media screen and (max-width: 640px) {
+  .report-kpis,
+  .report-kpis.cols-4 { grid-template-columns: repeat(2, 1fr); }
+  .report-grid-2 { grid-template-columns: minmax(0, 1fr); }
+}
+
+@page {
+  size: A4;
+  margin: 9mm;
+  background: #040b16;
+  -webkit-print-color-adjust: exact;
+  print-color-adjust: exact;
+}
+
+@media print {
+  html:has(body.report-open),
+  body.report-open {
+    min-height: 0;
+    overflow: visible;
+    background: #040b16;
+  }
+
+  body.report-open::before,
+  body.report-open > *:not(#report-view),
+  body.report-open .report-toolbar {
+    display: none !important;
+  }
+
+  html:has(body.report-open),
+  body.report-open,
+  body.report-open * {
+    -webkit-print-color-adjust: exact;
+    print-color-adjust: exact;
+    box-shadow: none !important;
+  }
+
+  body.report-open .report-view {
+    position: static;
+    overflow: visible;
+  }
+
+  .report-pages {
+    max-width: none;
+    padding: 0;
+  }
+
+  /* Grid/flex containers paginate poorly, and clipped tables lose rows */
+  .report-sessions { display: block; }
+  .report-session { margin-bottom: 10px; }
+  .report-view .table-scroll { overflow: visible; }
+
+  .report-section + .report-section {
+    margin-top: 0;
+    break-before: page;
+  }
+
+  .report-banner,
+  .report-kpis,
+  .report-insights,
+  .report-panel,
+  .report-view tr {
+    break-inside: avoid;
+  }
+
+  .report-banner,
+  .report-heading,
+  .report-session-head,
+  .report-view thead {
+    break-after: avoid;
+  }
+}

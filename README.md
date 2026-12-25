@@ -22,6 +22,7 @@ Milli Savunma Üniversitesi Deniz Astsubay Meslek Yüksekokulu Okçuluk Takımı
   - Her stil **yalnızca kendi kategorisindeki ve kendi modundaki** sporcularla resmi WA eşitlik bozma kuralına (`Toplam Puan → 10+X → X`) göre otomatik sıralanır.
 - **🔐 Yönetici Komuta Paneli (`/admin`, Varsayılan PIN: `2026`):**
   - Tüm sporcuların canlı puanları, detaylı seri/ok inceleme, anlık atış akışı, **akıllı çoklu cihaz QR kodu (Online HTTPS + Yerel Wi-Fi otomatik algılama)**, **tam ekran QR büyütme**, **sporcu katılım şifresi / QR otomatik doğrulama**, WhatsApp/tek tık davet paylaşımı, müsabaka kilidi, arşivleme ve 4 kategoriyi aynı anda gösteren **Projeksiyon / Salon Ekranı**.
+- **📄 Toplu PDF Analizleri:** Yönetici panelindeki sekmeden dönem, mod, kategori ve sporcu seçilir; takım özeti, bireysel analizler, grafikler ve renkli ok dökümü uygulamadaki görünümüyle tek PDF'te alınır.
 - **☁️ Google Drive Otomatik Bulut Hafıza:**
   - `scripts/google-drive-sync.gs` Apps Script köprüsü ile kişisel Google Drive'ınızda otomatik **`MSU_DAMYO_Okculuk_Kayitlari`** klasörü, canlı **Google E-Tablo (Sheets)** ve tek tıkla geri yüklenebilir **JSON Bulut Yedeği** oluşturur.
 
