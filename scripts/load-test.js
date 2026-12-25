@@ -320,6 +320,7 @@ async function runTests() {
   const unauthChecks = [
     `${BASE_URL}/api/admin/history`,
     `${BASE_URL}/api/admin/analytics/athletes`,
+    `${BASE_URL}/api/admin/analytics/reports`,
     `${BASE_URL}/api/admin/analytics/athlete/deniz%20demir`,
     `${BASE_URL}/api/admin/export/history-csv`,
     `${BASE_URL}/api/admin/export/athlete-csv/deniz%20demir`,
@@ -399,6 +400,27 @@ async function runTests() {
     ? repResp.report.hitDistribution.find((b) => b.label === 'X')
     : null;
   assert.ok(xBucket && xBucket.count >= 2, 'Hit distribution must count X hits');
+
+  // Bulk PDF source: one full report per athlete, identical to the individual analysis
+  const bulkResp = await (
+    await fetch(`${BASE_URL}/api/admin/analytics/reports?days=30`, {
+      headers: { 'x-admin-token': adminToken },
+    })
+  ).json();
+  assert.strictEqual(bulkResp.ok, true);
+  assert.ok(bulkResp.count >= 45, `Expected >=45 athlete reports for bulk PDF, got ${bulkResp.count}`);
+  assert.deepStrictEqual(
+    bulkResp.reports.find((r) => r.nameKey === denizDir.nameKey),
+    repResp.report,
+    'Bulk PDF report must match the individual analysis'
+  );
+  const bulkTraining = await (
+    await fetch(`${BASE_URL}/api/admin/analytics/reports?days=30&mode=training&q=Deniz`, {
+      headers: { 'x-admin-token': adminToken },
+    })
+  ).json();
+  assert.strictEqual(bulkTraining.count, 1);
+  assert.strictEqual(bulkTraining.reports[0].competitionSessions, 0, 'Bulk PDF must respect the mode filter');
 
   // 8d. History CSV & Individual Athlete CSV exports
   const histCsvResp = await fetch(`${BASE_URL}/api/admin/export/history-csv?days=30`, {
