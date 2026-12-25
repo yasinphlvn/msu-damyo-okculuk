@@ -10,6 +10,7 @@
   const JOIN_CODE_KEY = 'msu_damyo_join_code_v1';
   const ADMIN_TOKEN_KEY = 'msu_damyo_admin_token';
   const PROFILE_TOKEN_KEY = 'msu_damyo_profile_token_v1';
+  const DEVICE_KEY = 'msu_damyo_device_key_v1';
 
   // Safe storage wrapper for iOS/Android QR in-app browsers & Private Mode
   const memStore = {};
@@ -43,6 +44,21 @@
       }
     },
   };
+
+  // Secret of this device: proves to the server that a guest scorecard was opened here
+  function getDeviceKey() {
+    let key = safeStore.get(DEVICE_KEY);
+    if (!key) {
+      key = Array.from(window.crypto.getRandomValues(new Uint8Array(24)), (b) => b.toString(16).padStart(2, '0')).join('');
+      safeStore.set(DEVICE_KEY, key);
+    }
+    return key;
+  }
+
+  // Sent with every join and score change
+  function ownershipProof() {
+    return { deviceKey: getDeviceKey(), profileToken: window.ArcheryProfile.getToken() || undefined };
+  }
 
   const ARROW_SCORE_MAP = {
     X: 10, '10': 10, '9': 9, '8': 8, '7': 7, '6': 6,
@@ -897,7 +913,7 @@
     const sendJoin = () => {
       const fullPayload = {
         ...payload,
-        profileToken: window.ArcheryProfile.getToken() || undefined,
+        ...ownershipProof(),
         joinCode: payload.joinCode || App.joinCode || (els.athleteJoinCodeInput ? els.athleteJoinCodeInput.value.trim().toUpperCase() : ''),
       };
       App.socket.emit('athlete:join', fullPayload, (res) => {
@@ -912,6 +928,12 @@
           if (res?.profileInvalid) {
             leaveWorkspace();
             window.ArcheryProfile.invalidate();
+            showToast(res.error, 'error');
+            return;
+          }
+          // The card was moved to another device
+          if (res?.cardOwned && silent) {
+            leaveWorkspace();
             showToast(res.error, 'error');
             return;
           }
@@ -1014,7 +1036,7 @@
       const endNum = App.editingEndNumber;
       App.socket.emit(
         'score:updateEnd',
-        { athleteId: ath.id, endNumber: endNum, arrows: App.currentArrows },
+        { athleteId: ath.id, endNumber: endNum, arrows: App.currentArrows, ...ownershipProof() },
         (res) => {
           if (!res || !res.ok) {
             showToast(res?.error || 'Seri güncellenemedi.', 'error');
@@ -1036,7 +1058,7 @@
 
     App.socket.emit(
       'score:submitEnd',
-      { athleteId: ath.id, arrows: App.currentArrows },
+      { athleteId: ath.id, arrows: App.currentArrows, ...ownershipProof() },
       (res) => {
         if (!res || !res.ok) {
           showToast(res?.error || 'Seri kaydedilemedi.', 'error');
@@ -1243,7 +1265,7 @@
     els.deleteLastEndBtn.addEventListener('click', () => {
       if (!App.athlete || App.athlete.ends.length === 0) return;
       if (!confirm(`Son seri (Seri #${App.athlete.ends.length}) silinsin mi?`)) return;
-      App.socket.emit('score:deleteLastEnd', { athleteId: App.athlete.id }, (res) => {
+      App.socket.emit('score:deleteLastEnd', { athleteId: App.athlete.id, ...ownershipProof() }, (res) => {
         if (!res || !res.ok) {
           showToast(res?.error || 'Seri silinemedi.', 'error');
           return;

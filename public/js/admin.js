@@ -146,6 +146,8 @@
     inspSubtitle: $('insp-subtitle'),
     inspSummaryKpis: $('insp-summary-kpis'),
     inspEndsTbody: $('insp-ends-tbody'),
+    inspCorrections: $('insp-corrections'),
+    inspReleaseBtn: $('insp-release-device-btn'),
     inspDeleteBtn: $('insp-delete-athlete-btn'),
     inspOpenAnalyticsBtn: $('insp-open-analytics-btn'),
     closeInspectorBtn: $('close-inspector-btn'),
@@ -539,6 +541,27 @@
   // ==========================================================================
   // ATHLETE SCORECARD INSPECTOR
   // ==========================================================================
+  function renderCorrections(corrections) {
+    const pills = (arrows) => arrows.map((a) => `<span class="arrow-pill ${arrowColorClass(a)}">${escapeHtml(a)}</span>`).join('');
+    els.inspCorrections.classList.toggle('hidden', corrections.length === 0);
+    els.inspCorrections.innerHTML = `
+      <div style="font-weight:700; color:var(--gold-300); margin-bottom:6px;">Puan Düzeltmeleri (${corrections.length})</div>
+      ${[...corrections]
+        .reverse()
+        .map(
+          (c) => `
+        <div style="display:flex; flex-wrap:wrap; align-items:center; gap:6px; padding:5px 0; font-size:0.78rem; border-top:1px solid var(--border-subtle);">
+          <span class="mono" style="color:var(--text-secondary);">${formatDateTimeTR(c.at)}</span>
+          <strong>Seri ${Number(c.endNumber)} ${c.action === 'delete' ? 'silindi' : 'düzeltildi'}</strong>
+          <span>${pills(c.before)}</span>
+          ${c.after ? `<span>→</span><span>${pills(c.after)}</span>` : ''}
+          ${c.by === 'admin' ? '<span>(yönetici)</span>' : ''}
+        </div>`
+        )
+        .join('')}
+    `;
+  }
+
   async function openInspector(athleteId) {
     try {
       const resp = await fetch(`/api/athletes/${encodeURIComponent(athleteId)}`);
@@ -582,6 +605,9 @@
           })
           .join('');
       }
+
+      renderCorrections(ath.corrections || []);
+      els.inspReleaseBtn.classList.toggle('hidden', !ath.deviceLocked);
 
       els.inspectorModal.classList.remove('hidden');
     } catch {
@@ -1200,6 +1226,22 @@
         if (key) openAthleteAnalytics(key);
       });
     }
+    els.inspReleaseBtn.addEventListener('click', async () => {
+      if (!Admin.inspectingId) return;
+      if (!confirm('Bu ada ait skor kartını, aynı adla katılan ilk cihaz devralacak. Sporcu yeni cihazıyla hazır mı?')) return;
+      try {
+        const resp = await adminFetch(`/api/admin/athletes/${encodeURIComponent(Admin.inspectingId)}/release-device`, {
+          method: 'POST',
+        });
+        const data = await resp.json();
+        if (!data.ok) throw new Error(data.error);
+        els.inspReleaseBtn.classList.add('hidden');
+        showToast('İzin verildi. Sporcu yeni cihazda aynı ad, mod ve kategoriyle katılabilir.', 'success');
+      } catch (err) {
+        showToast(err.message || 'İzin verilemedi.', 'error');
+      }
+    });
+
     els.inspDeleteBtn.addEventListener('click', async () => {
       if (!Admin.inspectingId) return;
       if (!confirm('Bu sporcu aktif tablodan kaldırılsın mı? (Puanlı atışları 30+ günlük kalıcı geçmiş kasasında korunur; tamamen silmek için Analiz & Geçmiş sekmesinden Kalıcı Sil kullanabilirsiniz.)')) return;
