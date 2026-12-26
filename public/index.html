@@ -131,6 +131,11 @@
         <p>Telefonunuzdan anında katılın, World Archery uluslararası kurallarına göre seri puanlarınızı girin ve kendi yay stilinizde canlı sıralamayı takip edin.</p>
       </section>
 
+      <button type="button" id="entry-duel-btn" class="entry-duel">
+        <span class="entry-duel-icon" aria-hidden="true">⚔️</span>
+        <span><strong>Düello Modu</strong><small id="entry-duel-hint" role="status">Rakibine meydan oku, okların canlı çarpışsın!</small></span>
+      </button>
+
       <section class="entry-card">
         <div class="mode-switch-bar" role="tablist">
           <button type="button" id="tab-athlete-entry" class="mode-switch-btn active" role="tab" aria-selected="true">🎯 Sporcu Girişi</button>
@@ -666,6 +671,7 @@
   </div>
 
   <script src="/socket.io/socket.io.js"></script>
+  <script src="/js/app-update.js"></script>
   <script src="/js/sound-engine.js"></script>
   <script src="/js/profile.js"></script>
   <script src="/js/bracket-view.js"></script>
