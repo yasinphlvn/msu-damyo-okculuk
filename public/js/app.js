@@ -1685,6 +1685,16 @@
       }
     });
 
+    // An end entered on the paired watch
+    App.socket.on('athlete:sync', ({ athlete, rankInfo }) => {
+      if (App.athlete?.id !== athlete.id) return;
+      App.athlete = athlete;
+      App.rankInfo = rankInfo;
+      const end = athlete.ends[athlete.ends.length - 1];
+      showToast(`Saatten Seri #${end.endNumber} kaydedildi: ${end.endTotal} puan.`, 'success');
+      renderAthleteWorkspace();
+    });
+
     App.socket.on('brackets:update', (brackets) => {
       window.ArcheryMatch.update(brackets);
       renderLeaderboard();

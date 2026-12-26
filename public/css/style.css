@@ -809,3 +809,13 @@ button.bk-match:hover, button.bk-match:focus-visible { border-color: var(--gold-
 /* Açık sayfa eski sürümde kaldığında */
 .update-banner { position: fixed; top: calc(10px + env(safe-area-inset-top, 0px)); left: 50%; z-index: 9900; display: flex; align-items: center; gap: 14px; width: max-content; max-width: calc(100vw - 24px); padding: 9px 9px 9px 16px; transform: translateX(-50%); font-weight: 600; border-radius: 14px; background: var(--navy-800); border: 1px solid var(--gold-400); box-shadow: var(--shadow-card); }
 .update-banner .btn-primary { width: auto; padding: 9px 14px; font-size: 0.82rem; }
+
+/* Akıllı saat (Profilim > Saatim) */
+.watch-box { margin-top: 20px; }
+.watch-code { font-size: 1.5rem; letter-spacing: 0.2em; text-align: center; }
+.watch-consent { display: flex; gap: 10px; align-items: flex-start; font-size: 0.86rem; line-height: 1.45; cursor: pointer; }
+.watch-consent input { flex: none; width: 22px; height: 22px; margin: 0; accent-color: var(--gold-400); }
+.watch-consent small { display: block; margin-top: 4px; font-size: 0.78rem; color: var(--text-secondary); }
+.watch-actions { display: flex; flex-wrap: wrap; gap: 8px; margin: 10px 0 16px; }
+.watch-actions button { flex: 1 1 140px; }
+#watch-pulse-delete-btn { width: 100%; margin-top: 10px; }
