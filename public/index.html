@@ -74,8 +74,15 @@
     <div id="fx-banner-sub" class="fx-banner-sub"></div>
   </div>
 
+  <!-- Perfect end replay -->
+  <div id="cinematic" class="cinematic hidden" aria-hidden="true">
+    <div id="cinematic-3d"></div>
+    <div class="cinematic-text"><strong>Mükemmel Seri</strong><span id="cinematic-sub"></span></div>
+  </div>
+  <div id="round-summary" class="round-summary hidden" role="dialog" aria-modal="true" aria-label="Tur sonucu"></div>
+
   <!-- Broadcast wipe between screens -->
-  <div id="stinger" class="stinger" aria-hidden="true"><i></i><i></i><i></i><b>Y·G <span>APEX</span></b></div>
+  <div id="stinger" class="stinger" aria-hidden="true"><i></i><i></i><i></i><b></b></div>
 
   <!-- Toast Stack -->
   <div id="toast-container" class="toast-container"></div>
@@ -265,6 +272,7 @@
             </div>
 
             <div class="shot-stage">
+              <div id="shot-3d" class="shot-3d" aria-hidden="true"></div>
               <div class="shot-target">
               <svg id="wa-target-svg" class="target-svg" viewBox="0 0 220 220" xmlns="http://www.w3.org/2000/svg" role="img" aria-label="World Archery hedef yüzü">
                 <g id="target-camera" class="target-camera">
@@ -289,6 +297,7 @@
                 <div id="current-end-title" class="end-title">Seri 1</div>
                 <div id="current-end-sum" class="end-sum">0</div>
                 <div id="current-end-sub" class="end-sub" role="status"></div>
+                <button type="button" class="btn-secondary show-summary hidden" id="round-result-btn">Sonucu Gör</button>
                 <div id="arrow-slots" class="arrow-slots cols-3"></div>
               </div>
             </div>
@@ -346,6 +355,7 @@
       <!-- TAB 3: PERSONAL SCORECARD & ANALYTICS -->
       <section id="pane-scorecard" class="hidden">
         <div id="player-card" class="player-card-wrap"></div>
+        <button type="button" id="open-summary-btn" class="btn-primary show-summary"><svg class="ico" aria-hidden="true"><use href="/img/icons.svg#chart"/></svg> Sonuç Ekranı ve Paylaş</button>
         <div class="scoring-layout">
           <div class="panel-card">
             <div style="display:flex; align-items:center; justify-content:space-between; flex-wrap:wrap; gap:8px; margin-bottom:12px;">
@@ -608,6 +618,7 @@
   <script src="/js/bracket-view.js"></script>
   <script src="/js/match.js"></script>
   <script src="/js/duel.js"></script>
+  <script src="/js/round-summary.js"></script>
   <script src="/js/app.js"></script>
 </body>
 </html>

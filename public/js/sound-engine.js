@@ -205,7 +205,7 @@
     }
 
     // Authentic Arrow Shot: bowstring twang + flight whoosh + straw target THWACK
-    playArrowShot(scoreVal) {
+    playArrowShot(scoreVal, flightSec = 0.095) {
       const ctx = this.ensureContext();
       if (!ctx) return;
       const now = ctx.currentTime;
@@ -247,8 +247,8 @@
       whoosh.start(now + 0.01);
       whoosh.stop(now + 0.14);
 
-      // C. Target impact THWACK at t + 0.095s
-      const impT = now + 0.095;
+      // C. Target impact THWACK when the arrow lands
+      const impT = now + flightSec;
       if (isMiss) {
         // Hollow miss thud
         const missOsc = ctx.createOscillator();

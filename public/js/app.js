@@ -539,6 +539,8 @@
   // ==========================================================================
   const Pending = { items: readJson(PENDING_KEY, []), inFlight: false };
 
+  const prefersReducedMotion = () => window.matchMedia('(prefers-reduced-motion: reduce)').matches;
+
   const pendingHere = () => Pending.items.filter((p) => p.athleteId === App.athlete?.id);
 
   function savePending() {
@@ -628,14 +630,83 @@
     );
   }
 
+  // ==========================================================================
+  // 3D TARGET: loads after the scorecard opens; the flat target stays as fallback
+  // ==========================================================================
+  const Stage = { scene: null, loading: false, replaying: null };
+  const FLIGHT_FALLBACK_MS = 95;
+  const HIT_COLORS = { 'ring-x': '#fff1a8', 'ring-gold': '#ffc928', 'ring-red': '#ff5a6c', 'ring-blue': '#5aa2ff', 'ring-black': '#aab6cc', 'ring-white': '#ffffff', 'ring-miss': '#8d9cb6' };
+  const toStage = (val, idx) => {
+    const { x, y } = arrowPosition(val, idx);
+    return { x: (x - 110) / 100, y: (110 - y) / 100 };
+  };
+
+  function dropStage() {
+    Stage.scene?.dispose();
+    Stage.scene = null;
+    Stage.replaying?.();
+    els.paneScoring.classList.remove('has-3d');
+  }
+
+  function showStage() {
+    Stage.scene.attach($('shot-3d'), 0.24);
+    Stage.scene.set(App.currentArrows.map(toStage));
+  }
+
+  async function loadStage() {
+    if (Stage.loading) return;
+    Stage.loading = true;
+    try {
+      const { createTargetScene } = await import('/js/scene3d.js');
+      Stage.scene = createTargetScene({ onSlow: dropStage });
+      if (!Stage.scene) return;
+      els.paneScoring.classList.add('has-3d');
+      showStage();
+    } catch (err) {
+      console.warn('3B hedef yüklenemedi, düz hedef kullanılıyor.', err);
+      dropStage();
+    }
+  }
+
+  /** Mükemmel seri: kamera saplanan okların etrafında döner. Dokununca geçilir. */
+  function playPerfectReplay(arrows, sub) {
+    const box = $('cinematic');
+    const length = 2900;
+    $('cinematic-sub').textContent = sub;
+    box.classList.remove('hidden');
+    Stage.scene.attach($('cinematic-3d'), 0, 1.5);
+    Stage.scene.cinematic(arrows.map(toStage), length);
+    return new Promise((resolve) => {
+      const finish = () => {
+        clearTimeout(timer);
+        box.removeEventListener('click', finish);
+        Stage.replaying = null;
+        box.classList.add('hidden');
+        if (Stage.scene) {
+          Stage.scene.endCinematic();
+          showStage();
+        }
+        resolve();
+      };
+      const timer = setTimeout(finish, length);
+      Stage.replaying = finish;
+      box.addEventListener('click', finish);
+    });
+  }
+
+  function openSummary() {
+    if (!App.athlete) return;
+    window.RoundSummary.open({ athlete: App.athlete, discipline: getCurrentDiscipline(), rankInfo: App.rankInfo });
+  }
+
   function onEndSaved(res) {
+    const justFinished = res.athlete.isComplete && !App.athlete.isComplete;
     App.athlete = res.athlete;
     App.rankInfo = res.rankInfo;
     const { endNumber, endTotal } = res.lastEnd;
     window.ArcherySound.playEndSaved(res.isPerfectEnd);
     if (res.isPerfectEnd) {
       FX.burst('PERFECT');
-      FX.showBanner('fx-perfect', 'Mükemmel Seri', `${endTotal} / ${endTotal} tam puan`);
       navigator.vibrate?.([60, 50, 60, 50, 160]);
     } else if (res.rankImproved) {
       setTimeout(() => window.ArcherySound.playRankUp(), 380);
@@ -645,6 +716,17 @@
     }
     renderAthleteWorkspace();
     renderTargetMarkers();
+
+    const sub = `${endTotal} / ${endTotal} tam puan`;
+    // Sporcu sonraki seriye başladıysa ekranı kapatma
+    const canReplay = res.isPerfectEnd && Stage.scene && !Stage.replaying && App.activeTab === 'scoring' && App.currentArrows.length === 0 && !prefersReducedMotion();
+    const replay = canReplay ? playPerfectReplay(res.lastEnd.arrows, sub) : null;
+    if (res.isPerfectEnd && !replay) FX.showBanner('fx-perfect', 'Mükemmel Seri', sub);
+    if (justFinished) {
+      (replay || new Promise((done) => setTimeout(done, 1500))).then(() => {
+        if (App.athlete?.isComplete) wipe(openSummary);
+      });
+    }
   }
 
   // Edits refer to end numbers, so they wait until everything on the phone has been sent
@@ -679,6 +761,7 @@
       els.currentEndSub.textContent = '';
     }
 
+    $('round-result-btn').classList.toggle('hidden', !isRoundDone || !ath.ends.length);
     els.editModeBar.classList.toggle('hidden', !isEditing);
     if (isEditing) {
       els.editModeText.textContent = `Seri ${endNum} düzenleniyor`;
@@ -687,6 +770,7 @@
     // Sum of currently entered arrows
     const currentSum = App.currentArrows.reduce((acc, a) => acc + (ARROW_SCORE_MAP[a] ?? 0), 0);
     els.currentEndSum.innerHTML = `${currentSum}<small>/${disc.arrowsPerEnd * 10}</small>`;
+    if (isRoundDone) els.currentEndSum.textContent = ath.totalScore;
 
     els.arrowSlots.className = `arrow-slots cols-${disc.arrowsPerEnd}`;
     let slotsHtml = '';
@@ -762,6 +846,11 @@
           </g>`;
       })
       .join('');
+
+    if (Stage.scene && !Stage.replaying) {
+      if (flashVal) Stage.scene.shoot(toStage(flashVal, last), { color: HIT_COLORS[arrowColorClass(flashVal)], big: ARROW_SCORE_MAP[flashVal] === 10 });
+      else Stage.scene.set(App.currentArrows.map(toStage));
+    }
 
     const ringEl = flashVal && els.waTargetSvg.querySelector(`[data-ring="${flashVal}"]`);
     if (ringEl) {
@@ -900,6 +989,7 @@
       ],
     });
     const isLocked = ath.mode === 'competition' && Boolean(App.leaderboards?.competitionLocked);
+    $('open-summary-btn').classList.toggle('hidden', ath.ends.length === 0);
     els.deleteLastEndBtn.disabled = isLocked || ath.ends.length === 0;
 
     if (ath.ends.length === 0) {
@@ -1139,9 +1229,10 @@
           els.athleteView.classList.remove('hidden');
           els.athleteBottomNav.classList.remove('hidden');
           if (!silent) window.scrollTo(0, 0);
+          loadStage();
         };
         if (silent) enter();
-        else wipe(enter);
+        else wipe(enter, res.athlete.name, `${res.athlete.mode === 'competition' ? 'Müsabaka' : 'Antrenman'}, ${res.discipline.name}`);
 
         if (!sameCard) switchAthleteTab(App.tabAfterJoin);
         App.tabAfterJoin = 'scoring';
@@ -1168,6 +1259,7 @@
   function leaveWorkspace() {
     safeStore.remove(STORAGE_KEY);
     App.athlete = null;
+    window.RoundSummary.close();
     App.currentArrows = [];
     App.editingEndNumber = null;
     window.ArcheryDuel.reset();
@@ -1192,13 +1284,18 @@
     if (!disc || App.currentArrows.length >= disc.arrowsPerEnd) return;
 
     window.ArcherySound.unlock();
-    window.ArcherySound.playArrowShot(scoreVal);
+    const flightMs = Stage.scene && !prefersReducedMotion() ? Stage.scene.flightMs : FLIGHT_FALLBACK_MS;
+    window.ArcherySound.playArrowShot(scoreVal, flightMs / 1000);
 
     App.currentArrows.push(scoreVal);
     renderCurrentEndSlots();
     renderTargetMarkers(scoreVal);
 
-    // Visual celebration on 10 or X!
+    // Celebrate when the arrow lands
+    setTimeout(() => celebrateArrow(scoreVal), flightMs);
+  }
+
+  function celebrateArrow(scoreVal) {
     if (scoreVal === 'X') {
       FX.burst('X');
       FX.showBanner('fx-x', 'Tam İsabet', 'X, hedefin tam merkezi');
@@ -1471,6 +1568,8 @@
       },
     });
 
+    window.RoundSummary.init({ showToast });
+    document.querySelectorAll('.show-summary').forEach((btn) => btn.addEventListener('click', () => wipe(openSummary)));
     window.ArcheryMatch.init({
       getAthlete: () => App.athlete,
       getSocket: () => App.socket,

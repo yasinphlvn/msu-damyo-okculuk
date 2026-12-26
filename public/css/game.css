@@ -278,3 +278,71 @@
   .menu-art::before, .menu *, .menu, .step, .hud *, .shot-stage *, .player-card::after, .from-left, .from-right, .podium-step, .row, .modal-card { animation: none !important; transition: none !important; }
   .fx-banner.show, .fx-banner.show::before, .fx-banner.show::after, .fx-banner.show > * { animation-name: bandHold; }
 }
+
+/* ---- 3B atış sahnesi ---- */
+.shot-3d { display: none; }
+.has-3d .shot-stage { position: relative; margin: 0 -14px 9px; padding: 0 14px; }
+.has-3d .shot-target { visibility: hidden; }
+.has-3d .shot-side { position: relative; padding: 8px 0; }
+.has-3d .shot-3d { display: block; position: absolute; inset: 0; overflow: hidden; }
+.has-3d .shot-3d::after { content: ''; position: absolute; inset: 0; background: linear-gradient(90deg, transparent 48%, rgba(5, 9, 20, 0.82) 72%); }
+.shot-3d canvas, .cinematic canvas { display: block; width: 100%; height: 100%; }
+.has-3d .arrow-slot:not(.filled) { background: rgba(30, 47, 77, 0.9); }
+.shot-side .show-summary { align-self: flex-start; margin: 4px 0; }
+.shot-side .show-summary:not(.hidden) ~ .arrow-slots { display: none; }
+#open-summary-btn { display: flex; width: min(290px, 78vw); margin: 0 auto 18px; }
+@media (min-width: 781px) { .has-3d .shot-stage { margin: 0 0 9px; border-radius: var(--radius-md); overflow: hidden; } }
+
+/* ---- Mükemmel seri sinematiği ---- */
+.cinematic { position: fixed; inset: 0; z-index: 7900; overflow: hidden; background: #050914; animation: cineIn 0.25s; }
+#cinematic-3d { position: absolute; inset: 0; }
+.cinematic::before, .cinematic::after { content: ''; position: absolute; z-index: 1; left: 0; right: 0; height: 9vh; background: #000; animation: cineBar 0.4s both; }
+.cinematic::before { top: 0; }
+.cinematic::after { bottom: 0; --from: 100%; }
+.cinematic-text { position: absolute; z-index: 1; left: -6%; right: -6%; bottom: 17vh; display: grid; justify-items: center; padding: 14px 10%; color: #0b0f18; background: linear-gradient(100deg, #ffc928, #fff3b8 50%, #ffc928); transform: skewX(-12deg); animation: cineText 0.5s 0.9s cubic-bezier(0.2, 0.9, 0.2, 1) both; }
+.cinematic-text > * { transform: skewX(12deg); }
+.cinematic-text strong { font-family: var(--font-display); font-style: italic; font-weight: 800; font-size: clamp(3rem, 15vw, 7rem); line-height: 0.88; text-align: center; text-transform: uppercase; }
+.cinematic-text span { margin-top: 6px; font-weight: 700; }
+@keyframes cineIn { from { opacity: 0; } }
+@keyframes cineBar { from { transform: translateY(var(--from, -100%)); } }
+@keyframes cineText { from { transform: translateX(-110%) skewX(-12deg); } }
+
+/* ---- Sporcu tanıtım geçişi ---- */
+.stinger b { grid-auto-flow: row; justify-items: center; gap: 4px; padding: 0 20px; text-align: center; }
+.stinger strong { line-height: 0.95; text-transform: uppercase; overflow-wrap: anywhere; }
+.stinger small { font-style: normal; font-weight: 600; font-size: 1.3rem; color: #c4d0e4; }
+.stinger.titled.run i { animation: stingerHold 1.85s cubic-bezier(0.7, 0, 0.3, 1) both; }
+.stinger.titled.run i:nth-child(2) { animation-delay: 0.03s; animation-duration: 1.79s; }
+.stinger.titled.run i:nth-child(3) { animation-delay: 0.06s; animation-duration: 1.73s; }
+.stinger.titled.run b { animation: stingerMark 1.4s 0.24s both; }
+@keyframes stingerHold { 0% { transform: translateX(-130%) skewX(-16deg); } 19%, 78% { transform: translateX(0) skewX(-16deg); } 100% { transform: translateX(130%) skewX(-16deg); } }
+
+/* ---- Tur sonu ---- */
+.round-summary { position: fixed; inset: 0; z-index: 7000; overflow-y: auto; background: linear-gradient(180deg, rgba(5, 9, 20, 0.35), #050914 52%), url('/img/keyart-portrait.webp') 50% 0 / 100% auto no-repeat, #050914; }
+.rs-body { display: flex; flex-direction: column; width: min(560px, 100%); min-height: 100%; margin: 0 auto; padding: calc(16vh + env(safe-area-inset-top, 0px)) 18px calc(16px + env(safe-area-inset-bottom, 0px)); }
+.rs-body > * { animation: riseIn 0.5s 0.35s both; }
+.rs-kicker { margin: 0; font-weight: 700; color: var(--gold-400); }
+.rs-body h2 { margin: 0; font-family: var(--font-display); font-style: italic; font-weight: 800; font-size: clamp(2.6rem, 12vw, 4rem); line-height: 0.92; text-transform: uppercase; overflow-wrap: anywhere; }
+.rs-sub { margin: 4px 0 0; color: #c4d0e4; }
+.rs-score { display: flex; align-items: baseline; gap: 8px; margin: 10px 0 14px; }
+.rs-score > strong { font-family: var(--font-display); font-style: italic; font-weight: 800; font-size: clamp(5.5rem, 28vw, 8.5rem); line-height: 0.82; color: var(--gold-400); font-variant-numeric: tabular-nums; }
+.rs-score > span { font-family: var(--font-display); font-weight: 600; font-size: 1.7rem; color: #c4d0e4; }
+.rs-rank { margin-left: auto; display: grid; justify-items: end; }
+.rs-rank b { font-family: var(--font-display); font-style: italic; font-weight: 800; font-size: 3.4rem; line-height: 0.9; }
+.rs-rank small { color: #c4d0e4; }
+.rs-body h3 { margin: 0 0 6px; font-size: 0.92rem; font-weight: 600; color: #c4d0e4; }
+.rs-chart { display: flex; gap: 4px; height: max(128px, 25vh); margin: 0; padding: 0; list-style: none; }
+.rs-chart li { flex: 1; max-width: 64px; display: flex; flex-direction: column; justify-content: flex-end; align-items: center; min-width: 0; font-family: var(--font-display); font-weight: 600; font-size: 0.95rem; line-height: 1.2; }
+.rs-chart i { width: 100%; height: calc((100% - 2.5em) * var(--h)); background: #2f5fae; transform-origin: bottom; animation: barUp 0.5s calc(0.5s + var(--i) * 0.04s) cubic-bezier(0.2, 0.9, 0.3, 1) both; }
+.rs-chart .best i { background: var(--gold-400); }
+.rs-chart .best b { color: var(--gold-400); }
+.rs-chart span { color: var(--text-secondary); }
+.rs-chart.dense li:not(.best) b { visibility: hidden; }
+.rs-chart.dense span { font-size: 0.8rem; }
+@keyframes barUp { from { transform: scaleY(0); } }
+.rs-stats { display: grid; grid-template-columns: repeat(4, 1fr); margin: 14px 0 18px; padding-top: 12px; border-top: 1px solid var(--border-slate); }
+.rs-stats dd { margin: 0; font-family: var(--font-display); font-weight: 700; font-size: 1.9rem; line-height: 1; }
+.rs-stats dt { font-size: 0.84rem; color: #c4d0e4; }
+.rs-actions { display: grid; grid-template-columns: 1.7fr 1fr; gap: 8px; margin-top: auto; }
+@media (min-width: 900px) { .round-summary { background: linear-gradient(90deg, rgba(5, 9, 20, 0.6), #050914 90%), url('/img/keyart-landscape.webp') center / cover; } .rs-body { padding-top: 9vh; } }
+@media (prefers-reduced-motion: reduce) { .rs-body *, .cinematic, .cinematic * { animation: none !important; } }

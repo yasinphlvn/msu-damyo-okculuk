@@ -43,18 +43,22 @@
   }
 
   /** Ekranı kaplayan geçiş; içerik ekran kapalıyken değişir. */
-  function wipe(change) {
+  function wipe(change, title = '', sub = '') {
     const el = document.getElementById('stinger');
     if (reducedMotion.matches || document.hidden) {
       change();
       return;
     }
+    el.querySelector('b').innerHTML = title
+      ? `<strong>${escapeHtml(title)}</strong><small>${escapeHtml(sub)}</small>`
+      : '<strong>Y·G <span>APEX</span></strong>';
+    el.classList.toggle('titled', Boolean(title));
     el.classList.remove('run');
     void el.offsetWidth;
     el.classList.add('run');
     window.ArcherySound.playWhoosh();
     setTimeout(change, 380);
-    setTimeout(() => el.classList.remove('run'), 1000);
+    setTimeout(() => el.classList.remove('run'), title ? 1900 : 1000);
   }
 
   /** Listeyi yeniden çizer; yeri değişen satırlar yeni yerlerine kayar. */
