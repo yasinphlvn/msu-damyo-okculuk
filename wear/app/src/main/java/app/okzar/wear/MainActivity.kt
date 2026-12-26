@@ -198,7 +198,7 @@ class MainActivity : Activity() {
                     code == null -> "Kod alınıyor. Sunucu uykudaysa bir dakika sürebilir."
                     else -> "Kodu telefonda Profilim, Saatim bölümüne yaz."
                 },
-                footer = host.removeSuffix(".onrender.com") + if (canSwitch) " ⇄" else "",
+                footer = host.removeSuffix(".onrender.com") + if (canSwitch) "\nSiteyi değiştir" else "",
             ) {
                 if (!canSwitch) return@MessageScreen
                 store.site = store.sites[(store.sites.indexOf(store.site) + 1) % store.sites.size]

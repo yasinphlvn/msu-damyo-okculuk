@@ -76,3 +76,24 @@ jobs:
         with:
           name: okzar-saat
           path: out/
+
+  # main'deki son sürüm sabit bir adresten indirilebilir:
+  # https://github.com/yasinphlvn/msu-damyo-okculuk/releases/download/saat-deneme/okzar-saat.apk
+  publish:
+    name: Kurulum dosyasını yayınla
+    needs: build
+    if: github.ref == 'refs/heads/main'
+    runs-on: ubuntu-latest
+    permissions:
+      contents: write
+    env:
+      GH_TOKEN: ${{ github.token }}
+      GH_REPO: ${{ github.repository }}
+    steps:
+      - uses: actions/download-artifact@v7
+        with:
+          name: okzar-saat
+      - run: |
+          gh release view saat-deneme >/dev/null 2>&1 || gh release create saat-deneme --prerelease \
+            --title "OKZAR saat uygulaması (deneme)" --notes "Galaxy Watch 4 ve üzeri. Kurulum adımları README'de."
+          gh release upload saat-deneme okzar-saat.apk --clobber
