@@ -50,10 +50,9 @@ class PulseSensor(context: Context, private val onChange: () -> Unit) : SensorEv
         val bpm = event.values[0].toInt()
         if (BuildConfig.DEBUG) Log.w("OKZAR", "Nabız $bpm, doğruluk ${event.accuracy}")
         val now = SystemClock.elapsedRealtime()
-        // Emülatör her ölçümü "güvenilmez" işaretler; deneme derlemesi bu yüzden onları da alır
         if (bpm <= 0 || event.accuracy == SensorManager.SENSOR_STATUS_NO_CONTACT) {
             samples.clear() // saat bilekten çıktı
-        } else if (event.accuracy > SensorManager.SENSOR_STATUS_UNRELIABLE || BuildConfig.DEBUG) {
+        } else if (event.accuracy > SensorManager.SENSOR_STATUS_UNRELIABLE) {
             samples.addLast(now to bpm)
             while (samples.first().first < now - STALE_MS) samples.removeFirst()
         }
