@@ -115,7 +115,6 @@ async function run() {
 
   size = Number(adb('shell', 'wm', 'size').toString().match(/(\d+)x\d+/)[1]);
   adb('install', '-r', '-g', apk);
-  adb('emu', 'sensor', 'set', 'heart-rate', String(BPM));
   adb('shell', 'input', 'keyevent', 'KEYCODE_WAKEUP');
   // Açılış sürerken başlatılan uygulamanın üstüne saat kadranı gelir; önce kadranı bekle
   await waitFor(/\d{1,2}:\d{2}/, 120000);
@@ -130,7 +129,11 @@ async function run() {
   console.log('✅ 1. Eşleştirme');
 
   const first = await openCard(token, 'recurve_indoor', 2);
+  await waitFor(/Seri 1 atış ekranı/);
+  // Sanal algılayıcı yalnızca açıkken değişen değeri bildirir
+  console.log('Sanal nabız:', adb('emu', 'sensor', 'set', 'heart-rate', String(BPM)).toString().trim());
   await waitFor(/Seri 1 atış ekranı.*Nabız 92/);
+  console.log(adb('logcat', '-d', 'OKZAR:V', '*:S').toString().trim());
   tap(0, 1.43);
   await sleep(500);
   screenshot('atis');
