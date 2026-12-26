@@ -117,6 +117,8 @@ async function run() {
   adb('install', '-r', '-g', apk);
   adb('emu', 'sensor', 'set', 'heart-rate', String(BPM));
   adb('shell', 'input', 'keyevent', 'KEYCODE_WAKEUP');
+  // Açılış sürerken başlatılan uygulamanın üstüne saat kadranı gelir; önce kadranı bekle
+  await waitFor(/\d{1,2}:\d{2}/, 120000);
   adb('shell', 'am', 'start', '-W', '-n', 'app.okzar.wear/.MainActivity');
 
   const [, a, b] = await waitFor(/SAATİ BAĞLA\. (\d{3}) (\d{3})/);
@@ -196,7 +198,7 @@ run()
     console.error('\n❌ Saat uygulaması testi başarısız:', err);
     try {
       console.error(adb('shell', 'dumpsys sensorservice | grep -i heart').toString());
-      console.error(adb('logcat', '-d', '-t', '150', '*:W').toString());
+      console.error(adb('logcat', '-d', 'OKZAR:V', 'AndroidRuntime:E', 'ActivityTaskManager:I', '*:S').toString().slice(-8000));
     } catch {
       // Emülatör kapandıysa günlük yok
     }
