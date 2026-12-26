@@ -6,8 +6,12 @@ import android.hardware.SensorEvent
 import android.hardware.SensorEventListener
 import android.hardware.SensorManager
 import android.os.SystemClock
+import android.util.Log
 
-/** Nabız algılayıcısı. Yalnızca atış ekranı açıkken çalışır. */
+/**
+ * Nabız algılayıcısı. Yalnızca atış ekranı açıkken çalışır. Android bu algılayıcıda
+ * yalnızca değişen değeri bildirebilir; nabız sabitken yeni ölçüm gelmemesi normaldir.
+ */
 class PulseSensor(context: Context, private val onChange: () -> Unit) : SensorEventListener {
     private val manager = context.getSystemService(SensorManager::class.java)!!
     private val sensor: Sensor? = manager.getDefaultSensor(Sensor.TYPE_HEART_RATE)
@@ -18,7 +22,7 @@ class PulseSensor(context: Context, private val onChange: () -> Unit) : SensorEv
 
     /** Şu anki nabız; bilekte değilse veya henüz ölçülmediyse null. */
     val current: Int?
-        get() = samples.lastOrNull()?.takeIf { it.first > SystemClock.elapsedRealtime() - WINDOW_MS }?.second
+        get() = samples.lastOrNull()?.takeIf { it.first > SystemClock.elapsedRealtime() - STALE_MS }?.second
 
     fun start() {
         if (running || sensor == null) return
@@ -39,15 +43,19 @@ class PulseSensor(context: Context, private val onChange: () -> Unit) : SensorEv
     fun atShot(): Int? {
         val since = SystemClock.elapsedRealtime() - WINDOW_MS
         val recent = samples.filter { it.first > since }.map { it.second }.sorted()
-        return recent.getOrNull(recent.size / 2)
+        return recent.getOrNull(recent.size / 2) ?: current
     }
 
     override fun onSensorChanged(event: SensorEvent) {
         val bpm = event.values[0].toInt()
-        if (bpm <= 0 || event.accuracy <= SensorManager.SENSOR_STATUS_UNRELIABLE) return
+        if (BuildConfig.DEBUG) Log.w("OKZAR", "Nabız $bpm, doğruluk ${event.accuracy}")
         val now = SystemClock.elapsedRealtime()
-        samples.addLast(now to bpm)
-        while (samples.first().first < now - WINDOW_MS) samples.removeFirst()
+        if (bpm <= 0 || event.accuracy <= SensorManager.SENSOR_STATUS_UNRELIABLE) {
+            samples.clear() // saat bilekten çıktı veya ölçüm güvenilmez
+        } else {
+            samples.addLast(now to bpm)
+            while (samples.first().first < now - STALE_MS) samples.removeFirst()
+        }
         onChange()
     }
 
@@ -55,5 +63,6 @@ class PulseSensor(context: Context, private val onChange: () -> Unit) : SensorEv
 
     private companion object {
         const val WINDOW_MS = 10_000L
+        const val STALE_MS = 60_000L
     }
 }

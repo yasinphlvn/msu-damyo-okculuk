@@ -128,8 +128,7 @@ async function run() {
   console.log('✅ 1. Eşleştirme');
 
   const first = await openCard(token, 'recurve_indoor', 2);
-  await waitFor(/Seri 1 atış ekranı/);
-  await sleep(6000); // nabız ölçümü birikir
+  await waitFor(/Seri 1 atış ekranı.*Nabız 92/);
   tap(0, 1.43);
   await sleep(500);
   screenshot('atis');
@@ -196,6 +195,7 @@ run()
   .catch((err) => {
     console.error('\n❌ Saat uygulaması testi başarısız:', err);
     try {
+      console.error(adb('shell', 'dumpsys sensorservice | grep -i heart').toString());
       console.error(adb('logcat', '-d', '-t', '150', '*:W').toString());
     } catch {
       // Emülatör kapandıysa günlük yok

@@ -141,12 +141,12 @@ class ShootScreen(
     var shotCount = 0
         set(value) {
             field = value
-            invalidate()
+            update()
         }
     var bpm: Int? = null
         set(value) {
             field = value
-            invalidate()
+            update()
         }
     var note = ""
         set(value) {
@@ -155,7 +155,12 @@ class ShootScreen(
         }
 
     init {
-        contentDescription = "Seri $endNumber atış ekranı"
+        update()
+    }
+
+    private fun update() {
+        contentDescription = "Seri $endNumber atış ekranı. $shotCount/$arrowsPerEnd ok. Nabız ${bpm ?: "aranıyor"}"
+        invalidate()
     }
 
     override fun onDraw(canvas: Canvas) {
