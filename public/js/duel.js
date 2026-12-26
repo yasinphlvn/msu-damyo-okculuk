@@ -37,14 +37,7 @@
     ...duel.shootOffs.map((r) => ({ ...r, label: 'Tek Ok', shootOff: true })),
   ];
   const completedRounds = (duel) => rounds(duel).filter((r) => r.me && r.opponent);
-  const initials = (name) =>
-    name
-      .split(' ')
-      .filter(Boolean)
-      .map((w) => w[0])
-      .filter((_, i, all) => i === 0 || i === all.length - 1)
-      .join('')
-      .toLocaleUpperCase('tr-TR');
+  const { initials, icon } = window.UI;
 
   /** Bekleme; dokunup geçilirse veya hareket azaltılmışsa kısalır. */
   function wait(ms) {
@@ -112,7 +105,7 @@
     const list = rivals()
       .map((r) => {
         const invited = D.state.outgoing?.athleteId === r.id;
-        const label = r.inDuel ? 'Düelloda' : invited ? 'Bekleniyor' : '⚔️ Davet Et';
+        const label = r.inDuel ? 'Düelloda' : invited ? 'Bekleniyor' : 'Davet Et';
         return `
           <li class="duel-rival">
             <span class="duel-avatar foe" aria-hidden="true">${escapeHtml(initials(r.name))}</span>
@@ -130,7 +123,7 @@
       .map(
         (d) => `
           <li class="duel-past ${d.result}">
-            <span>${d.result === 'win' ? '🏆' : '🛡️'} ${escapeHtml(d.opponent.name)}</span>
+            <span>${escapeHtml(d.opponent.name)}</span>
             <span class="mono">${d.score.me} - ${d.score.opponent}</span>
             <span>${d.forfeit ? 'Çekilme' : d.result === 'win' ? 'Galibiyet' : 'Mağlubiyet'}</span>
           </li>`
@@ -139,14 +132,14 @@
 
     pane.innerHTML = `
       <div class="panel-card duel-hero">
-        <h2>⚔️ Düello Arenası</h2>
+        <h2>${icon('swords')} Düello Arenası</h2>
         <p>Kendi kategorinden bir rakip seç, meydan oku. Oklarınız iki telefonda aynı anda açılır. Düello puanları skor kartını ve sıralamayı etkilemez.</p>
-        ${duel ? `<button type="button" class="btn-primary btn-crimson" data-duel="open">🔥 ${escapeHtml(duel.opponent.name)} ile düelloya dön</button>` : outgoingHtml()}
+        ${duel ? `<button type="button" class="btn-primary btn-crimson" data-duel="open">${escapeHtml(duel.opponent.name)} ile düelloya dön</button>` : outgoingHtml()}
       </div>
       <div class="panel-card">
         <h3 class="form-section-label">Çevrimiçi Rakipler</h3>
         ${list ? `<ul class="duel-list">${list}</ul>` : '<div class="empty-state">Kategorinde şu an çevrimiçi rakip yok. Aşağıdan bağlantı göndererek rakibini çağırabilirsin.</div>'}
-        <button type="button" class="btn-secondary duel-share" data-duel="share">📨 Bağlantıyla Rakip Çağır</button>
+        <button type="button" class="btn-secondary duel-share" data-duel="share">${icon('share')} Bağlantıyla Rakip Çağır</button>
       </div>
       ${history ? `<div class="panel-card"><h3 class="form-section-label">Son 24 Saat: ${wins} galibiyet, ${done.length - wins} mağlubiyet</h3><ul class="duel-list">${history}</ul></div>` : ''}`;
   }
@@ -189,7 +182,7 @@
         ${timerBar(next)}
         <div class="duel-challenge-actions">
           <button type="button" class="btn-secondary" data-duel="decline">Reddet</button>
-          <button type="button" class="btn-primary btn-crimson" data-duel="accept">⚔️ Kabul Et</button>
+          <button type="button" class="btn-primary btn-crimson" data-duel="accept">Kabul Et</button>
         </div>
       </div>`;
     box.querySelector('[data-duel="accept"]').focus({ preventScroll: true });
@@ -271,17 +264,17 @@
       })
       .join('');
 
-    const foeStatus = !duel.opponent.online ? '📴 Bağlantısı koptu' : round?.opponentReady ? '🔒 Oklarını kilitledi' : '🏹 Atıyor…';
+    const foeStatus = !duel.opponent.online ? '📴 Bağlantısı koptu' : round?.opponentReady ? 'Oklarını kilitledi' : 'Atıyor…';
     $('duel-foe-status').textContent = foeStatus;
     $('duel-foe-status').classList.toggle('ready', Boolean(round?.opponentReady));
-    $('duel-me-status').textContent = sent ? '🔒 Oklarını kilitledin' : '🎯 Sıra sende';
+    $('duel-me-status').textContent = sent ? 'Oklarını kilitledin' : 'Sıra sende';
 
     $('duel-leave').textContent = duel.canLeaveFreely ? 'Düelloyu Kapat' : 'Pes Et';
     $('duel-entry').innerHTML = sent
       ? `<div class="duel-waiting"><span class="duel-pulse" aria-hidden="true">${arrowSvg('foe')}</span>
           <p role="status">${duel.opponent.online ? 'Rakibin okları bekleniyor. İkinizinki aynı anda açılacak.' : 'Rakibin bağlantısı koptu. Geri gelince düello kaldığı yerden sürer.'}</p></div>`
       : `<p class="match-info">${shootOff ? 'Eşitlik! Tek ok her şeyi belirler; X, 10\'u geçer.' : '3 okunun puanını gir. Rakibin, setini kilitleyene kadar göremez.'}</p>
-        ${window.ArcheryMatch.entryHtml({ arrows: D.arrows, count, sending: D.sending, sendLabel: shootOff ? '🔥 OKU KİLİTLE' : '🔒 SETİ KİLİTLE' })}`;
+        ${window.ArcheryMatch.entryHtml({ arrows: D.arrows, count, sending: D.sending, sendLabel: shootOff ? '🔥 Oku Kilitle' : 'Seti Kilitle' })}`;
   }
 
   function stamp(text, kind) {
@@ -333,7 +326,7 @@
     $('duel-round').textContent = round.shootOff ? '🔥 Altın Ok' : round.label;
     $('duel-entry').innerHTML = '<div class="duel-waiting"><p class="duel-reveal-text" role="status">Oklar açılıyor…</p></div>';
     $('duel-me-status').textContent = '';
-    $('duel-foe-status').textContent = '🎯 Oklar geliyor';
+    $('duel-foe-status').textContent = 'Oklar geliyor';
     drawTargets(mine, []);
     await wait(700);
     for (let i = 1; i <= foe.length; i += 1) {

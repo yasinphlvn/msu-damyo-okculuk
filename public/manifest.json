@@ -4,14 +4,34 @@
   "description": "MSÜ Deniz Astsubay MYO Okçuluk Takımı canlı müsabaka, antrenman ve sıralama sistemi (Y·G APEX™)",
   "start_url": "/",
   "display": "standalone",
-  "background_color": "#071224",
-  "theme_color": "#071224",
+  "background_color": "#050914",
+  "theme_color": "#050914",
   "orientation": "portrait-primary",
   "icons": [
     {
-      "src": "/favicon.ico",
-      "sizes": "any",
-      "type": "image/svg+xml"
+      "src": "/img/icon-192.png",
+      "sizes": "192x192",
+      "type": "image/png",
+      "purpose": "any"
+    },
+    {
+      "src": "/img/icon-192.png",
+      "sizes": "192x192",
+      "type": "image/png",
+      "purpose": "maskable"
+    },
+    {
+      "src": "/img/icon-512.png",
+      "sizes": "512x512",
+      "type": "image/png",
+      "purpose": "any"
+    },
+    {
+      "src": "/img/icon-512.png",
+      "sizes": "512x512",
+      "type": "image/png",
+      "purpose": "maskable"
     }
-  ]
+  ],
+  "id": "/"
 }

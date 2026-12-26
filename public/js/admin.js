@@ -417,7 +417,7 @@
               <div style="color:var(--gold-300);">${formatTimeTR(tsRef)}</div>
             </td>
             <td>
-              <button type="button" class="btn-secondary inspect-btn" data-id="${r.id}" style="padding:5px 10px; font-size:0.75rem;">İncele</button>
+              <button type="button" class="btn-secondary inspect-btn" data-id="${r.id}" style="padding:5px 10px;">İncele</button>
             </td>
           </tr>
         `;
@@ -559,43 +559,35 @@
     $('projector-brackets').classList.toggle('hidden', !showBrackets);
     if (showBrackets) return;
 
-    const medals = ['🥇', '🥈', '🥉'];
-    els.projectorGrid.innerHTML = disciplineOrder
-      .map((discId) => {
-        const d = disciplines[discId];
-        const list = Admin.leaderboards.boards?.[Admin.projMode]?.[discId] || [];
-        const rowsHtml =
-          list.length === 0
-            ? '<div class="empty-state" style="padding:20px;">Bu kategoride henüz atış yok</div>'
-            : list
-                .slice(0, 8)
-                .map(
-                  (r, i) => `
-                  <div style="display:grid; grid-template-columns:40px 1fr 68px 66px 76px; align-items:center; gap:8px; padding:8px 10px; border-radius:9px; background:${i === 0 ? 'rgba(212,175,55,0.18)' : 'rgba(4,11,22,0.58)'}; border:1px solid ${i === 0 ? 'rgba(212,175,55,0.48)' : 'rgba(148,163,184,0.12)'}; margin-bottom:6px;">
-                    <span class="mono" style="font-weight:800; color:var(--gold-300);">${medals[i] || `#${r.rank}`}</span>
-                    <span style="font-weight:700; white-space:nowrap; overflow:hidden; text-overflow:ellipsis;">${escapeHtml(r.name)}</span>
-                    <span class="mono" style="font-size:0.8rem; color:var(--text-secondary);">S${r.endsCompleted}</span>
-                    <span class="mono" style="font-size:0.8rem; color:var(--text-secondary);">${r.tensAndXs}/${r.xs}</span>
-                    <span class="mono" style="text-align:right; font-size:1.15rem; font-weight:800; color:var(--gold-300);">${r.totalScore}</span>
-                  </div>
-                `
-                )
-                .join('');
-
-        return `
-          <div class="panel-card" style="padding:14px;">
-            <div style="display:flex; justify-content:space-between; align-items:center; margin-bottom:10px; padding-bottom:8px; border-bottom:1px solid var(--border-subtle);">
-              <div>
-                <div style="font-family:var(--font-display); font-size:1.05rem; font-weight:700; color:#fff;">${escapeHtml(d.name)}</div>
-                <div style="font-size:0.75rem; color:var(--gold-300);">${d.distance} • ${d.arrowsPerEnd} Ok/Seri • Maks ${d.maxScore}</div>
-              </div>
-              <span class="badge badge-disc">${list.length} Sporcu</span>
-            </div>
-            ${rowsHtml}
-          </div>
-        `;
-      })
-      .join('');
+    const boards = Admin.leaderboards.boards?.[Admin.projMode] || {};
+    // Boş kategoriler perdede yer kaplamasın
+    const busy = disciplineOrder.filter((id) => boards[id]?.length);
+    const shown = busy.length ? busy : disciplineOrder;
+    if (els.projectorGrid.dataset.shown !== shown.join()) {
+      els.projectorGrid.dataset.shown = shown.join();
+      els.projectorGrid.innerHTML = shown
+        .map((id) => {
+          const d = disciplines[id];
+          return `<section class="proj-board"><h3>${escapeHtml(d.name)}<small>${d.officialEnds} seri × ${d.arrowsPerEnd} ok, en çok ${d.maxScore}</small></h3><ol class="rows" data-disc="${id}"></ol></section>`;
+        })
+        .join('');
+    }
+    for (const id of shown) {
+      window.UI.renderRows(
+        els.projectorGrid.querySelector(`[data-disc="${id}"]`),
+        (boards[id] || [])
+          .slice(0, 8)
+          .map(
+            (r) => `
+            <li class="row" data-id="${escapeHtml(r.id)}">
+              <span class="row-rank">${r.rank}</span>
+              <span class="row-main"><strong>${escapeHtml(r.name)}</strong><small><span>Seri ${r.endsCompleted}</span><span>10+X ${r.tensAndXs}</span><span>X ${r.xs}</span><span>Ort ${r.averagePerArrow.toFixed(2)}</span></small></span>
+              <span class="row-score">${r.totalScore}</span>
+            </li>`
+          )
+          .join('') || '<li class="empty-state">Henüz atış yok</li>'
+      );
+    }
   }
 
   // ==========================================================================
@@ -963,9 +955,9 @@
             <td class="mono" style="font-size:0.74rem;">${p.lastShotAt ? formatDateTimeTR(p.lastShotAt) : '—'}</td>
             <td><input type="checkbox" data-profile-compare="${escapeHtml(p.id)}" aria-label="${escapeHtml(p.name)} karşılaştır" ${window.ArcheryCoach.isPicked(p.id) ? 'checked' : ''} style="width:20px; height:20px;" /></td>
             <td style="white-space:nowrap;">
-              <button type="button" class="btn-secondary" data-profile-goals="${escapeHtml(p.id)}" style="padding:5px 10px; font-size:0.76rem;">🎯 Hedef / Not</button>
-              <button type="button" class="btn-secondary" data-profile-reset="${escapeHtml(p.id)}" data-name="${escapeHtml(p.name)}" style="padding:5px 10px; font-size:0.76rem;">Şifre Sıfırla</button>
-              <button type="button" class="btn-secondary" data-profile-delete="${escapeHtml(p.id)}" data-name="${escapeHtml(p.name)}" style="padding:5px 10px; font-size:0.76rem; color:#fda4af;">Sil</button>
+              <button type="button" class="btn-secondary" data-profile-goals="${escapeHtml(p.id)}" style="padding:5px 10px;">🎯 Hedef / Not</button>
+              <button type="button" class="btn-secondary" data-profile-reset="${escapeHtml(p.id)}" data-name="${escapeHtml(p.name)}" style="padding:5px 10px;">Şifre Sıfırla</button>
+              <button type="button" class="btn-secondary" data-profile-delete="${escapeHtml(p.id)}" data-name="${escapeHtml(p.name)}" style="padding:5px 10px; color:#fda4af;">Sil</button>
             </td>
           </tr>`
         )
@@ -1546,7 +1538,7 @@
         athleteRowHtml(
           a,
           `<td>
-              <button type="button" class="btn-primary open-ath-report-btn" data-name-key="${escapeHtml(a.nameKey)}" style="width:auto; padding:6px 11px; font-size:0.75rem;">📊 Analiz Aç</button>
+              <button type="button" class="btn-primary open-ath-report-btn" data-name-key="${escapeHtml(a.nameKey)}" style="width:auto; padding:6px 11px;">📊 Analiz Aç</button>
             </td>`
         )
       )
@@ -1598,8 +1590,8 @@
         historyRowHtml(
           r,
           `<td style="white-space:nowrap;">
-              <button type="button" class="btn-secondary hist-report-btn" data-name-key="${escapeHtml(r.nameKey)}" style="padding:5px 8px; font-size:0.73rem;">📊 Analiz</button>
-              <button type="button" class="btn-secondary hist-delete-btn" data-id="${escapeHtml(r.id)}" data-name="${escapeHtml(r.name)}" style="padding:5px 8px; font-size:0.73rem; border-color:rgba(225,38,69,0.45); color:#fda4af;">🗑️ Sil</button>
+              <button type="button" class="btn-secondary hist-report-btn" data-name-key="${escapeHtml(r.nameKey)}" style="padding:5px 8px;">📊 Analiz</button>
+              <button type="button" class="btn-secondary hist-delete-btn" data-id="${escapeHtml(r.id)}" data-name="${escapeHtml(r.name)}" style="padding:5px 8px; border-color:rgba(225,38,69,0.45); color:#fda4af;">🗑️ Sil</button>
             </td>`
         )
       )
@@ -1864,7 +1856,7 @@
                   <div style="font-size:1.1rem; font-weight:800; color:var(--gold-300);">${s.totalScore} puan</div>
                   <div style="font-size:0.72rem; color:var(--text-secondary);">Ort: ${Number(s.averagePerArrow || 0).toFixed(2)} • 10+X:${s.tensAndXs} • X:${s.xs}</div>
                 </div>
-                ${withDelete ? `<button type="button" class="btn-secondary modal-del-session-btn" data-id="${escapeHtml(s.id)}" style="padding:5px 8px; font-size:0.72rem; border-color:rgba(225,38,69,0.45); color:#fda4af;">🗑️ Sil</button>` : ''}
+                ${withDelete ? `<button type="button" class="btn-secondary modal-del-session-btn" data-id="${escapeHtml(s.id)}" style="padding:5px 8px; border-color:rgba(225,38,69,0.45); color:#fda4af;">🗑️ Sil</button>` : ''}
               </div>
             </div>
             <div class="table-scroll">

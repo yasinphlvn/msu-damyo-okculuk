@@ -41,7 +41,7 @@
           ${KEYS.map((k) => `<button type="button" class="key-btn ${RINGS[k]}" data-match-key="${k}" ${arrows.length >= count ? 'disabled' : ''}>${k}</button>`).join('')}
         </div>
         <div class="keypad-actions">
-          <button type="button" class="btn-secondary" data-match-undo ${arrows.length ? '' : 'disabled'}>⌫ Geri Al</button>
+          <button type="button" class="btn-secondary" data-match-undo ${arrows.length ? '' : 'disabled'}>${window.UI.icon('undo')} Geri Al</button>
           <button type="button" class="btn-primary" data-match-send ${arrows.length === count && !sending ? '' : 'disabled'}>${sendLabel}</button>
         </div>`;
   }
@@ -85,7 +85,7 @@
 
     panel.innerHTML = `
       <div class="match-head">
-        <span>⚔️ ${V.roundName(match.round, match.id)}</span>
+        <span>${V.roundName(match.round, match.id)}</span>
         <span>Hedef ${match.targets[side === 'a' ? 0 : 1]}</span>
       </div>
       <div class="match-score">
@@ -95,7 +95,7 @@
       </div>
       ${rows}
       <p class="match-info" role="status">${info}</p>
-      ${canEnter ? entryHtml({ arrows: Match.arrows, count, sending: Match.sending, sendLabel: `✓ ${shootOff ? 'OKU' : 'SETİ'} KAYDET` }) : ''}`;
+      ${canEnter ? entryHtml({ arrows: Match.arrows, count, sending: Match.sending, sendLabel: `${shootOff ? 'Oku' : 'Seti'} Kaydet` }) : ''}`;
   }
 
   function send() {

@@ -8,15 +8,15 @@
 /* ---- Düello sekmesi ---- */
 #pane-duel { display: grid; gap: 14px; }
 #pane-duel.hidden { display: none; }
-.duel-hero { border-color: var(--border-strong); background: radial-gradient(circle at 0 0, rgba(200, 16, 46, 0.4), transparent 55%), radial-gradient(circle at 100% 100%, rgba(37, 99, 235, 0.4), transparent 55%), #071224; }
-.duel-hero h2 { margin: 0 0 6px; font-family: var(--font-display); font-size: 1.35rem; }
+.duel-hero { border: 0; background: radial-gradient(circle at 0 0, rgba(200, 16, 46, 0.4), transparent 55%), radial-gradient(circle at 100% 100%, rgba(37, 99, 235, 0.4), transparent 55%), #071224; }
+.duel-hero h2 { margin: 0 0 6px; font-family: var(--font-display); font-size: 1.9rem; font-weight: 800; font-style: italic; text-transform: uppercase; line-height: 1; }
 .duel-hero p { margin: 0; font-size: 0.86rem; color: var(--text-secondary); }
 .duel-hero .btn-primary { width: 100%; margin-top: 14px; }
 .duel-list { margin: 0; padding: 0; list-style: none; display: grid; gap: 8px; }
-.duel-rival { display: flex; align-items: center; gap: 11px; padding: 10px; border-radius: 12px; background: var(--surface-inset); border: 1px solid var(--border-slate); }
+.duel-rival { display: flex; align-items: center; gap: 11px; padding: 10px; border-radius: var(--radius-sm); background: var(--surface-inset); }
 .duel-rival-name { flex: 1; min-width: 0; overflow-wrap: anywhere; }
 .duel-rival-name small { display: block; font-size: 0.75rem; color: var(--text-secondary); }
-.duel-invite-btn { width: auto; padding: 10px 13px; font-size: 0.82rem; white-space: nowrap; }
+.duel-invite-btn { width: auto; min-height: 42px; padding: 8px 14px; font-size: 1.08rem; white-space: nowrap; }
 .duel-share { width: 100%; margin-top: 12px; }
 .duel-past { display: grid; grid-template-columns: 1fr auto 88px; gap: 10px; padding: 9px 11px; font-size: 0.84rem; border-radius: 10px; background: var(--surface-inset); border-left: 3px solid var(--sky-400); }
 .duel-past.win { border-color: var(--gold-400); }
@@ -57,7 +57,7 @@ body.duel-open { overflow: hidden; }
 @keyframes duelShake { 15% { transform: translate(-9px, 5px); } 30% { transform: translate(8px, -6px); } 45% { transform: translate(-6px, -4px); } 60% { transform: translate(5px, 4px); } 80% { transform: translate(-2px, 2px); } }
 .duel-stage { display: flex; flex-direction: column; gap: 9px; width: min(620px, 100%); height: 100%; margin: 0 auto; overflow-y: auto; padding: calc(10px + env(safe-area-inset-top, 0px)) 14px calc(14px + env(safe-area-inset-bottom, 0px)); }
 .duel-top { display: grid; grid-template-columns: 1fr auto 1fr; align-items: center; gap: 8px; }
-.duel-top .btn-secondary { justify-self: start; padding: 8px 11px; font-size: 0.78rem; }
+.duel-top .btn-secondary { justify-self: start; padding: 6px 12px; }
 .duel-top .btn-secondary:last-child { justify-self: end; }
 .duel-round { font-family: var(--font-display); font-size: 1.25rem; color: var(--gold-300); }
 .duel-score { display: grid; grid-template-columns: 1fr auto 1fr; align-items: center; gap: 8px; }
@@ -165,16 +165,10 @@ body.duel-open { overflow: hidden; }
 
 @media (max-height: 700px) and (orientation: portrait) {
   .duel-target svg { width: min(100%, 18vh); }
-  .duel-entry .key-btn { height: 40px; }
+  .duel-entry .key-btn { height: 42px; }
 }
 @media (prefers-reduced-motion: reduce) {
   .duel-arena *, .duel-arena *::before, .duel-challenge * { animation-duration: 0.01ms !important; animation-delay: 0s !important; animation-iteration-count: 1 !important; transition: none !important; }
   .duel-challenge .duel-timer i, .duel-result .duel-timer i { animation: none !important; }
   .duel-arena.shake .duel-stage, .duel-arena.shake .duel-intro { animation: none; }
 }
-
-/* ---- Giriş ekranındaki düello kartı ---- */
-.entry-duel { display: flex; align-items: center; gap: 14px; width: 100%; margin-bottom: 14px; padding: 14px 16px; text-align: left; color: #fff; border-radius: var(--radius-lg); border: 1px solid var(--gold-400); background: linear-gradient(105deg, #a30d27 0 19%, #f5de8a 19% 19.8%, #17449f 19.8%); }
-.entry-duel-icon { font-size: 2rem; }
-.entry-duel strong { display: block; font-family: var(--font-display); font-size: 1.15rem; }
-.entry-duel small { font-size: 0.82rem; }

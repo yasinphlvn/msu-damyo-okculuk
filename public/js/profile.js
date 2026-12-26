@@ -164,15 +164,21 @@
       .filter(Boolean)
       .join(' • ');
 
-    $('profile-kpis').innerHTML = [
-      ['Oturum', totals.sessions],
-      ['Toplam Ok', totals.arrows],
-      ['Ok Ort.', totals.averagePerArrow.toFixed(2)],
-      ['10 + X', totals.tensAndXs],
-      ['X (İç 10)', totals.xs],
-    ]
-      .map(([label, val]) => `<div class="kpi-tile"><div class="kpi-label">${label}</div><div class="kpi-value">${val}</div></div>`)
-      .join('');
+    const pct = (...keys) => `%${Math.round((keys.reduce((acc, k) => acc + (stats.hits[k] || 0), 0) / Math.max(1, totals.arrows)) * 100)}`;
+    $('profile-player-card').innerHTML = window.UI.playerCardHtml({
+      name: profile.name,
+      sub: [profile.rankTitle, 'Tüm oturumlar'].filter(Boolean).join(' • '),
+      arrows: totals.arrows,
+      average: totals.averagePerArrow,
+      stats: [
+        ['Ok ort.', totals.averagePerArrow.toFixed(2)],
+        ['Sarı isabet', pct('X', '10', '9')],
+        ['10+X', pct('X', '10')],
+        ['X', pct('X')],
+        ['Oturum', totals.sessions],
+        ['Toplam ok', totals.arrows],
+      ],
+    });
 
     const goals = progress.goals
       .map((g) => {
