@@ -403,6 +403,64 @@
       }
     }
 
+    // Savaş borusu ve iki davul: düello daveti geldi
+    playDuelChallenge() {
+      const ctx = this.ensureContext();
+      if (!ctx) return;
+      const now = ctx.currentTime + 0.02;
+      this._playDrum(ctx, now);
+      this._playDrum(ctx, now + 0.22);
+      [[196, 0, 0.42], [293.66, 0.36, 0.95]].forEach(([freq, at, length]) => {
+        this._playNote(ctx, freq, now + at, length, 'sawtooth', 0.07);
+        this._playNote(ctx, freq * 1.5, now + at, length, 'triangle', 0.08);
+      });
+    }
+
+    // Hızlanan davullar, sonra iki okun çarpışması (hitAfter saniye sonra)
+    playDuelClash(hitAfter) {
+      const ctx = this.ensureContext();
+      if (!ctx) return;
+      const now = ctx.currentTime;
+      [0, 0.34, 0.6, 0.8, 0.94].forEach((t) => this._playDrum(ctx, now + t));
+      const hit = now + hitAfter;
+      this._playDrum(ctx, hit, 0.5);
+      const crash = ctx.createBufferSource();
+      crash.buffer = this.noiseBuffer;
+      const filter = ctx.createBiquadFilter();
+      filter.type = 'highpass';
+      filter.frequency.value = 1800;
+      const gain = ctx.createGain();
+      gain.gain.setValueAtTime(0.24, hit);
+      gain.gain.exponentialRampToValueAtTime(0.001, hit + 0.9);
+      crash.connect(filter);
+      filter.connect(gain);
+      gain.connect(ctx.destination);
+      crash.start(hit);
+      crash.stop(hit + 0.95);
+      [146.83, 220, 293.66, 440].forEach((freq) => this._playNote(ctx, freq, hit, 1.6, 'sawtooth', 0.045));
+    }
+
+    playDuelLoss() {
+      const ctx = this.ensureContext();
+      if (!ctx) return;
+      const now = ctx.currentTime;
+      [392, 349.23, 293.66].forEach((freq, i) => this._playNote(ctx, freq, now + i * 0.22, 0.6, 'triangle', 0.1));
+    }
+
+    _playDrum(ctx, at, peakGain = 0.32) {
+      const osc = ctx.createOscillator();
+      const g = ctx.createGain();
+      osc.type = 'sine';
+      osc.frequency.setValueAtTime(130, at);
+      osc.frequency.exponentialRampToValueAtTime(44, at + 0.2);
+      g.gain.setValueAtTime(peakGain, at);
+      g.gain.exponentialRampToValueAtTime(0.001, at + 0.28);
+      osc.connect(g);
+      g.connect(ctx.destination);
+      osc.start(at);
+      osc.stop(at + 0.3);
+    }
+
     playRankUp() {
       const ctx = this.ensureContext();
       if (!ctx) return;

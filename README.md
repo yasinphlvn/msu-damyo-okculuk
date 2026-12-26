@@ -34,6 +34,7 @@ Milli Savunma Üniversitesi Deniz Astsubay Meslek Yüksekokulu Okçuluk Takımı
   - 15 dakikada aynı adresten 8, toplamda 30 hatalı PIN denemesinden sonra yönetici girişi bekletilir.
 - **📴 Bağlantı Kopunca Puan Koruma:** Girilen oklar ve gönderilemeyen seriler telefonda saklanır, bağlantı gelince birer kez gönderilir.
 - **⚔️ Eleme Maçları:** Müsabaka sıralamasından 4-32 kişilik tablo kurulur. Klasik yayda set, makaralı yayda toplam puan sistemi uygulanır. Sporcular puanlarını telefondan girer; tablo projeksiyonda canlı izlenir. Tablolar yönetici silene kadar saklanır.
+- **🔥 Düello:** Sporcu, **Düello** sekmesinden kendi kategorisindeki çevrimiçi rakibini davet eder veya bağlantı göndererek çağırır. VS girişiyle başlayan maçta oklar set tamamlanınca iki telefonda aynı anda açılır; eşitlikte tek ok atılır. Düello skor kartını ve sıralamayı etkilemez, son hareketten 24 saat sonra silinir.
 - **🎯 Hedefler, Rozetler ve Karşılaştırma:** Yönetici, kayıtlı sporcuya hedef ve not verir. Sporcu ilerlemesini ve rozetlerini **Profilim** ekranında görür. En çok 4 sporcunun 12 haftalık ortalaması karşılaştırılabilir.
 - **☁️ Google Drive Otomatik Bulut Hafıza:**
   - `scripts/google-drive-sync.gs` Apps Script köprüsü ile kişisel Google Drive'ınızda otomatik **`MSU_DAMYO_Okculuk_Kayitlari`** klasörü, canlı **Google E-Tablo (Sheets)** ve tek tıkla geri yüklenebilir **JSON Bulut Yedeği** oluşturur.

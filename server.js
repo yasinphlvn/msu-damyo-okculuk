@@ -10,6 +10,7 @@ const { createProfileStore, mountProfileRoutes } = require('./lib/profiles');
 const scoreGuard = require('./lib/score-guard');
 const { createDriveArchive, canonicalJson, recordTime } = require('./lib/drive-archive');
 const { createMatchEngine, mergeBrackets } = require('./lib/matches');
+const { createDuelManager } = require('./lib/duels');
 
 const PORT = Number(process.env.PORT) || 3000;
 const DATA_DIR = process.env.DATA_DIR || path.join(__dirname, 'data');
@@ -217,6 +218,7 @@ function createDefaultState() {
     history: {},  // recordId -> Persistent HistoryRecord (moved to the Drive archive 24h after the last shot)
     archives: [], // historical archived sessions
     brackets: {}, // bracketId -> elimination bracket (kept until Admin deletes it)
+    duels: {}, // duelId -> athlete-vs-athlete duel (deleted 24h after the last move)
     profiles: {}, // profileId -> registered athlete account + session summaries (never auto-deleted)
     syncLogs: [], // last 25 Google Drive sync logs
   };
@@ -367,6 +369,7 @@ function loadDatabase() {
         syncLogs: Array.isArray(parsed.syncLogs) ? parsed.syncLogs : [],
         profiles: parsed.profiles && typeof parsed.profiles === 'object' ? parsed.profiles : {},
         brackets: parsed.brackets && typeof parsed.brackets === 'object' ? parsed.brackets : {},
+        duels: parsed.duels && typeof parsed.duels === 'object' ? parsed.duels : {},
       };
       localDbLoaded = true;
       // Ensure persistent token secret exists
@@ -593,6 +596,7 @@ function buildRankedList(mode, disciplineId) {
       bestEndScore: athlete.bestEndScore,
       isComplete: athlete.isComplete,
       online: isAthleteOnline(athlete.id),
+      inDuel: duelManager.isDueling(athlete.id),
       lastEnd,
       updatedAt: athlete.updatedAt,
       createdAt: athlete.createdAt,
@@ -719,6 +723,7 @@ function buildSheetRow(rec, activeRank = null) {
 }
 
 function buildCloudSnapshot(triggerReason = 'auto') {
+  duelManager.prune();
   backfillHistoryFromState();
   const snapshot = buildAllLeaderboards();
 
@@ -774,6 +779,7 @@ function buildCloudSnapshot(triggerReason = 'auto') {
       archives: state.archives,
       profiles: state.profiles,
       brackets: state.brackets,
+      duels: state.duels,
     },
   };
 }
@@ -994,6 +1000,7 @@ async function restoreFromGoogleDrive(options = {}) {
     // Profiles are always merged, so a restore can never drop a registered account
     profileStore.mergeFrom(b.profiles);
     state.brackets = mergeBrackets(state.brackets, b.brackets);
+    state.duels = mergeBrackets(state.duels, b.duels);
     broadcastBrackets();
 
     const cloudAthletes = b.athletes && typeof b.athletes === 'object' ? b.athletes : {};
@@ -1379,6 +1386,30 @@ function bracketsChanged(reason) {
   broadcastBrackets();
   scheduleDriveAutoSync(reason);
 }
+
+// Every athlete gets their own view of their duels (the opponent's arrows stay hidden until the set is complete)
+const athleteRoom = (athleteId) => `athlete:${athleteId}`;
+
+function sendDuelState(athleteIds) {
+  for (const id of new Set(athleteIds)) {
+    if (isAthleteOnline(id)) io.to(athleteRoom(id)).emit('duel:state', duelManager.snapshotFor(id));
+  }
+}
+
+const duelManager = createDuelManager({
+  engine: matchEngine,
+  getDuels: () => state.duels,
+  getAthlete: (id) => state.athletes[id],
+  isOnline: isAthleteOnline,
+  onInvitesChanged: sendDuelState,
+  onDuelChanged(athleteIds) {
+    saveDatabaseNow();
+    sendDuelState(athleteIds);
+    broadcastLeaderboards();
+    scheduleDriveAutoSync('duel_changed');
+  },
+  notify: (id, message) => io.to(athleteRoom(id)).emit('duel:notice', { message }),
+});
 
 function broadcastAdminMeta() {
   io.to('admins').emit('admin:meta', getAdminMetaPayload());
@@ -2572,6 +2603,7 @@ app.post('/api/admin/import/json', requireAdmin, (req, res) => {
   }
   profileStore.mergeFrom(backup.profiles);
   state.brackets = mergeBrackets(state.brackets, backup.brackets);
+  state.duels = mergeBrackets(state.duels, backup.duels);
   broadcastBrackets();
   state.athletes = backup.athletes;
   for (const ath of Object.values(state.athletes)) {
@@ -2805,6 +2837,7 @@ io.on('connection', (socket) => {
       // Bind socket presence
       if (boundAthleteId && boundAthleteId !== athlete.id) {
         const prevSet = onlineAthletes.get(boundAthleteId);
+        socket.leave(athleteRoom(boundAthleteId));
         if (prevSet) {
           prevSet.delete(socket.id);
           if (prevSet.size === 0) onlineAthletes.delete(boundAthleteId);
@@ -2813,6 +2846,7 @@ io.on('connection', (socket) => {
       boundAthleteId = athlete.id;
       if (!onlineAthletes.has(athlete.id)) onlineAthletes.set(athlete.id, new Set());
       onlineAthletes.get(athlete.id).add(socket.id);
+      socket.join(athleteRoom(athlete.id));
 
       upsertHistoryFromAthlete(athlete, 'active', state.settings.sessionTitle);
       saveDatabaseNow();
@@ -2828,6 +2862,7 @@ io.on('connection', (socket) => {
           discipline: DISCIPLINES[athlete.disciplineId],
         });
       }
+      sendDuelState([athlete.id, duelManager.opponentOf(athlete.id)]);
     } catch (err) {
       if (typeof ack === 'function') {
         ack({ ok: false, error: 'Katılım sırasında bir hata oluştu.' });
@@ -2854,6 +2889,28 @@ io.on('connection', (socket) => {
       return reply({ ok: false, error: err.status ? err.message : 'Maç puanı kaydedilemedi.' });
     }
   });
+
+  // Athlete-vs-athlete duels: every action needs proof of owning the acting scorecard
+  function onDuelAction(event, action) {
+    socket.on(event, (payload, ack) => {
+      const reply = typeof ack === 'function' ? ack : () => {};
+      try {
+        const data = payload || {};
+        const athlete = state.athletes[data.athleteId];
+        if (!athlete || editorOf(athlete, data) !== 'athlete') return reply({ ok: false, error: NOT_OWNER_ERROR });
+        action(athlete, data);
+        return reply({ ok: true });
+      } catch (err) {
+        if (!err.status) console.error('[DUEL]', err.message);
+        return reply({ ok: false, error: err.status ? err.message : 'Düello işlemi tamamlanamadı.' });
+      }
+    });
+  }
+  onDuelAction('duel:invite', (me, data) => duelManager.invite(me, data.opponentId, { viaLink: data.viaLink === true }));
+  onDuelAction('duel:respond', (me, data) => duelManager.respond(me, data.inviteId, data.accept === true));
+  onDuelAction('duel:cancelInvite', (me) => duelManager.cancelInvite(me));
+  onDuelAction('duel:submit', (me, data) => duelManager.submit(me, data.duelId, data));
+  onDuelAction('duel:leave', (me, data) => duelManager.leave(me, data.duelId));
 
   // Submit a new end (series)
   socket.on('score:submitEnd', (payload = {}, ack) => {
@@ -3085,6 +3142,7 @@ io.on('connection', (socket) => {
         set.delete(socket.id);
         if (set.size === 0) onlineAthletes.delete(boundAthleteId);
       }
+      sendDuelState([duelManager.opponentOf(boundAthleteId)]);
       broadcastLeaderboards();
     }
   });

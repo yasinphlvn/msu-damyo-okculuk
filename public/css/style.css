@@ -1660,12 +1660,12 @@ button {
   max-width: 720px;
   margin: 0 auto;
   display: grid;
-  grid-template-columns: repeat(4, 1fr);
-  gap: 8px;
+  grid-template-columns: repeat(5, 1fr);
+  gap: 4px;
 }
 
 .nav-tab-btn {
-  padding: 9px 8px;
+  padding: 9px 2px;
   border-radius: 12px;
   color: var(--text-secondary);
   font-family: var(--font-display);
