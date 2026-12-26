@@ -114,39 +114,20 @@ button {
 }
 
 /* ==========================================================================
-   OKZAR AÇILIŞI: hedef belirir, ok kelimeyi delip altına saplanır (0,7. saniye,
-   sound-engine playBrandIntro ile eş zamanlı), slogan gelir
+   OKZAR AÇILIŞI (görüntü ve ses js/intro.js içinde)
    ========================================================================== */
-.intro-overlay { position: fixed; inset: 0; z-index: 9999; display: flex; flex-direction: column; align-items: center; justify-content: flex-end; overflow: hidden; background: #070d1c; transition: opacity 0.6s, visibility 0.6s; }
+.intro-overlay { position: fixed; inset: 0; z-index: 9999; overflow: hidden; background: #070d1c; transition: opacity 0.6s, visibility 0.6s; }
 .intro-overlay.fade-out { opacity: 0; visibility: hidden; pointer-events: none; }
-.intro-art { position: absolute; inset: 0; background: url('/img/keyart-portrait.webp') 50% 10% / cover; animation: artPush 4s cubic-bezier(0.2, 0.7, 0.3, 1) both; }
-.intro-overlay::before { content: ''; position: absolute; inset: 0; z-index: 1; background: linear-gradient(180deg, rgba(7, 13, 28, 0.35), transparent 30%, rgba(7, 13, 28, 0.8) 60%, #070d1c 78%); }
-.intro-stage { position: relative; z-index: 2; width: min(620px, 87vw); margin-bottom: max(112px, 15vh); text-align: center; animation: introHit 0.3s 0.7s linear; }
-.intro-logo { display: block; width: 100%; height: auto; overflow: visible; }
-.intro-target { transform-box: fill-box; transform-origin: 50% 50%; animation: introTarget 0.45s cubic-bezier(0.2, 1.3, 0.4, 1) both; }
-.intro-letter { animation: introLetter 0.4s 0.1s cubic-bezier(0.16, 1, 0.3, 1) both; }
-.intro-arrow { animation: introArrow 0.36s 0.34s cubic-bezier(0.5, 0, 0.9, 0.6) both; }
-.intro-slogan { margin: 22px 0 0; font-family: var(--font-display); font-weight: 600; font-size: clamp(1.7rem, 7.6vw, 2.9rem); line-height: 1; color: #fff; }
-.intro-slogan span { display: inline-block; animation: introWord 0.4s 0.95s cubic-bezier(0.16, 1, 0.3, 1) both; }
-.intro-slogan span:nth-child(2) { animation-delay: 1.2s; }
-.intro-slogan span:nth-child(3) { animation-delay: 1.45s; color: var(--gold-400); }
-@keyframes introTarget { from { opacity: 0; transform: scale(0.3); } }
-@keyframes introLetter { from { opacity: 0; transform: translateX(-40px); } }
-@keyframes introArrow { from { transform: translateX(900px); } }
-@keyframes introHit { 20% { transform: translateX(-9px); } 50% { transform: translateX(5px); } 75% { transform: translateX(-2px); } }
-@keyframes introWord { from { opacity: 0; transform: translateY(16px); } }
-@media (prefers-reduced-motion: reduce) { .intro-overlay * { animation: none; } }
-
-.intro-controls {
-  position: absolute;
-  z-index: 3;
-  bottom: 26px;
-  display: flex;
-  align-items: center;
-  gap: 12px;
-}
+#intro-canvas { position: absolute; inset: 0; width: 100%; height: 100%; }
+.intro-tap { position: absolute; top: calc(44% + 120px); left: 0; right: 0; margin: 0; text-align: center; font-family: var(--font-display); font-size: 1.6rem; font-weight: 600; color: #fff; opacity: 0; transition: opacity 0.2s; }
+.intro-overlay.waiting { cursor: pointer; }
+.intro-overlay.waiting .intro-tap { opacity: 1; }
 
 .intro-ctrl-btn {
+  position: absolute;
+  right: 18px;
+  bottom: calc(22px + env(safe-area-inset-bottom, 0px));
+  min-height: 44px;
   padding: 9px 18px;
   border-radius: 999px;
   border: 1px solid rgba(255, 255, 255, 0.24);

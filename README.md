@@ -11,7 +11,7 @@ Sporcuların kendi telefonlarından anlık bağlanarak seri puanlarını girebil
 
 ## ✨ Öne Çıkan Özellikler
 
-- **🎬 OKZAR Açılışı:** Ok, kelimenin içinden geçip O harfindeki altına saplanır; ses ve slogan eşlik eder.
+- **🎬 OKZAR Açılışı:** Nişan, bırakış ve altına saplanan oktan logo doğar; yay kirişiyle çalınan üç notalık ses imzası sloganı getirir. Telefonlar dokunmadan ses çalmadığı için ilk açılış dokunma bekler.
 - **🎯 OKZAR Tasarımı:** Gece laciverti, altın sarısı ve resmi World Archery hedef renkleri.
 - **🔊 Gerçek Zamanlı Okçuluk Ses & Animasyon Motoru:** Her ok girişinde yay kirişi + ok uçuşu + hedefe saplanma sesi; **10 puan** ve **X (İç 10)** girişlerinde alkış efekti, fanfar ve altın/kırmızı parçacık animasyonları; tam puanlı seride **Mükemmel Seri** kutlaması!
 - **🎯 4 Uluslararası World Archery Kategorisi (Ayrı Otomatik Sıralama):**

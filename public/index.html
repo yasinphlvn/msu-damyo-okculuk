@@ -24,18 +24,9 @@
        OKZAR AÇILIŞI
        ====================================================================== -->
   <div id="brand-intro" class="intro-overlay" role="dialog" aria-label="OKZAR açılışı">
-    <div class="intro-art" aria-hidden="true"></div>
-    <div class="intro-stage">
-      <svg class="intro-logo" role="img" aria-label="OKZAR" xmlns="http://www.w3.org/2000/svg" viewBox="-14 -4 548 108"><defs><mask id="intro-o" maskUnits="userSpaceOnUse" x="-10" y="-10" width="150" height="120"><rect x="-10" y="-10" width="150" height="120" fill="#fff"/><path d="M46 50L77 34.5V43H130V57H77V65.5Z" fill="#000"/></mask><mask id="intro-w" maskUnits="userSpaceOnUse" x="100" y="-10" width="450" height="120"><rect x="100" y="-10" width="450" height="120" fill="#fff"/><rect x="100" y="43" width="450" height="14" fill="#000"/></mask></defs>
-        <g transform="translate(12 0) skewX(-12)"><g mask="url(#intro-o)"><g class="intro-target"><circle cx="50" cy="50" r="50" fill="#fff"/><circle cx="50" cy="50" r="39" fill="#1b63d6"/><circle cx="50" cy="50" r="29" fill="#e01b36"/><circle cx="50" cy="50" r="17" fill="#ffc928"/></g></g><g mask="url(#intro-w)" fill="#fff" fill-rule="evenodd"><g transform="translate(112 0)"><path class="intro-letter" d="M0 0H26V36L54 0H86L50 47L88 100H56L26 60V100H0Z"/></g><g transform="translate(206 0)"><path class="intro-letter" d="M0 0H82V24L36 76H82V100H0V76L46 24H0Z"/></g><g transform="translate(292 0)"><path class="intro-letter" d="M34 0H62L96 100H68L62 80H34L28 100H0ZM40 60H56L48 32Z"/></g><g transform="translate(396 0)"><path class="intro-letter" d="M0 0H54Q86 0 86 32Q86 54 66 61L90 100H60L40 64H26V100H0ZM26 22V43H50Q58 43 58 32.5Q58 22 50 22Z"/></g></g><path class="intro-arrow" d="M54 50L72 41V47.5H488L500 36H530L518 50L530 64H500L488 52.5H72V59Z" fill="#ffc928"/></g>
-      </svg>
-      <p class="intro-slogan" lang="en"><span>Aim.</span> <span>Release.</span> <span>Rule.</span></p>
-    </div>
-
-    <div class="intro-controls">
-      <button type="button" id="intro-sound-btn" class="intro-ctrl-btn">Sesli İzle</button>
-      <button type="button" id="intro-skip-btn" class="intro-ctrl-btn">Geç ▸</button>
-    </div>
+    <canvas id="intro-canvas" aria-hidden="true"></canvas>
+    <p class="intro-tap">Başlamak için dokun</p>
+    <button type="button" id="intro-skip-btn" class="intro-ctrl-btn">Geç ▸</button>
   </div>
 
   <!-- FX Celebration Canvas & Banner (10 / X / Perfect End) -->
@@ -559,6 +550,7 @@
   <script src="/socket.io/socket.io.js"></script>
   <script src="/js/app-update.js"></script>
   <script src="/js/sound-engine.js"></script>
+  <script src="/js/intro.js"></script>
   <script src="/js/ui.js"></script>
   <script src="/js/profile.js"></script>
   <script src="/js/bracket-view.js"></script>
