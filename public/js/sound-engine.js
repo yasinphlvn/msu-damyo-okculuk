@@ -403,6 +403,31 @@
       }
     }
 
+    // Ekran geçişi: hızla geçen hava sesi ve tok bir vuruş
+    playWhoosh() {
+      const ctx = this.ensureContext();
+      if (!ctx) return;
+      const now = ctx.currentTime;
+      const air = ctx.createBufferSource();
+      air.buffer = this.noiseBuffer;
+      const filter = ctx.createBiquadFilter();
+      filter.type = 'bandpass';
+      filter.Q.value = 1.4;
+      filter.frequency.setValueAtTime(300, now);
+      filter.frequency.exponentialRampToValueAtTime(2600, now + 0.32);
+      filter.frequency.exponentialRampToValueAtTime(400, now + 0.75);
+      const gain = ctx.createGain();
+      gain.gain.setValueAtTime(0.001, now);
+      gain.gain.linearRampToValueAtTime(0.16, now + 0.3);
+      gain.gain.exponentialRampToValueAtTime(0.001, now + 0.75);
+      air.connect(filter);
+      filter.connect(gain);
+      gain.connect(ctx.destination);
+      air.start(now);
+      air.stop(now + 0.8);
+      this._playDrum(ctx, now + 0.34, 0.24);
+    }
+
     // Savaş borusu ve iki davul: düello daveti geldi
     playDuelChallenge() {
       const ctx = this.ensureContext();

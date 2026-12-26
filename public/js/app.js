@@ -124,6 +124,8 @@
   // DOM REFERENCES
   // ==========================================================================
   const $ = (id) => document.getElementById(id);
+  const { escapeHtml, icon, countTo, wipe, renderRows } = window.UI;
+  const INTRO_SEEN_KEY = 'msu_damyo_intro_seen';
 
   const els = {
     intro: $('brand-intro'),
@@ -135,19 +137,15 @@
     fxBannerSub: $('fx-banner-sub'),
     toastContainer: $('toast-container'),
 
-    brandBadgeBtn: $('brand-badge-btn'),
     openBrandModalBtn: $('open-brand-modal-btn'),
     brandModal: $('brand-modal'),
     closeBrandModal: $('close-brand-modal'),
     closeBrandModal2: $('close-brand-modal-2'),
     replayIntroBtn: $('replay-intro-btn'),
-    soundToggleBtn: $('sound-toggle-btn'),
 
     entryView: $('entry-view'),
     entrySessionTitle: $('entry-session-title'),
     entryLiveCount: $('entry-live-count'),
-    tabAthleteEntry: $('tab-athlete-entry'),
-    tabAdminEntry: $('tab-admin-entry'),
     athleteJoinForm: $('athlete-join-form'),
     adminLoginForm: $('admin-login-form'),
     joinCodeBox: $('join-code-box'),
@@ -166,11 +164,13 @@
     athNameDisplay: $('ath-name-display'),
     athModeBadge: $('ath-mode-badge'),
     athDiscBadge: $('ath-disc-badge'),
-    athRankPill: $('ath-rank-pill'),
+    athRank: $('ath-rank'),
+    athRankOf: $('ath-rank-of'),
     switchSessionBtn: $('switch-session-btn'),
 
     kpiTotal: $('kpi-total'),
     kpiEnds: $('kpi-ends'),
+    hudSegments: $('hud-segments'),
     kpiTens: $('kpi-tens'),
     kpiXs: $('kpi-xs'),
     kpiAvg: $('kpi-avg'),
@@ -195,12 +195,12 @@
 
     waTargetSvg: $('wa-target-svg'),
     targetImpactMarkers: $('target-impact-markers'),
-    targetCaption: $('target-caption'),
+    targetCamera: $('target-camera'),
     miniTop3List: $('mini-top3-list'),
 
     lbDisciplineTabs: $('lb-discipline-tabs'),
     lbPodium: $('lb-podium'),
-    lbTableBody: $('lb-table-body'),
+    lbRows: $('lb-rows'),
 
     scorecardHalvesInfo: $('scorecard-halves-info'),
     scorecardTableBody: $('scorecard-table-body'),
@@ -215,15 +215,6 @@
   // ==========================================================================
   // UTILITIES & TOASTS
   // ==========================================================================
-  function escapeHtml(str) {
-    return String(str ?? '')
-      .replace(/&/g, '&amp;')
-      .replace(/</g, '&lt;')
-      .replace(/>/g, '&gt;')
-      .replace(/"/g, '&quot;')
-      .replace(/'/g, '&#39;');
-  }
-
   function showToast(msg, type = 'info') {
     const div = document.createElement('div');
     div.className = `toast ${type}`;
@@ -231,7 +222,7 @@
     els.toastContainer.appendChild(div);
     setTimeout(() => {
       div.style.opacity = '0';
-      div.style.transform = 'translateX(20px)';
+      div.style.transform = 'translateY(-12px)';
       div.style.transition = 'all 0.25s ease';
       setTimeout(() => div.remove(), 260);
     }, 3200);
@@ -249,7 +240,47 @@
   }
 
   function updateSoundIcon() {
-    els.soundToggleBtn.textContent = window.ArcherySound.muted ? '🔇' : '🔊';
+    document.querySelectorAll('.sound-toggle').forEach((btn) => {
+      btn.innerHTML = icon(window.ArcherySound.muted ? 'sound-off' : 'sound-on');
+    });
+  }
+
+  // ==========================================================================
+  // MAIN MENU -> SETUP -> SCORING
+  // ==========================================================================
+  const STEPS = ['menu', 'setup', 'admin'];
+
+  function showStep(step) {
+    STEPS.forEach((s) => $(`step-${s}`).classList.toggle('hidden', s !== step));
+    els.entryView.dataset.step = step;
+    window.scrollTo(0, 0);
+  }
+
+  /** Telefonun geri tuşu menüye dönsün diye adım geçmişe yazılır. */
+  function openStep(step) {
+    if (window.history.state?.step) window.history.replaceState({ step }, '');
+    else window.history.pushState({ step }, '');
+    showStep(step);
+  }
+
+  function closeStep() {
+    if (window.history.state?.step) window.history.back();
+    else showStep('menu');
+  }
+
+  function selectMode(mode) {
+    App.selectedMode = mode;
+    $('setup-mode').querySelectorAll('button').forEach((b) => b.classList.toggle('active', b.dataset.mode === mode));
+    els.trainingEndsBox.classList.toggle('hidden', mode !== 'training');
+    if (App.tabAfterJoin !== 'duel') $('setup-title').textContent = mode === 'training' ? 'Antrenman' : 'Müsabaka';
+    renderDisciplineCards();
+  }
+
+  function openSetup(choice) {
+    App.tabAfterJoin = choice === 'duel' ? 'duel' : 'scoring';
+    if (choice === 'duel') $('setup-title').textContent = 'Düello';
+    selectMode(choice === 'duel' ? App.selectedMode : choice);
+    openStep('setup');
   }
 
   // ==========================================================================
@@ -417,18 +448,11 @@
         const activeCount = counts[id] || 0;
         const selected = App.selectedDiscipline === id ? 'selected' : '';
         return `
-          <button type="button" class="disc-card ${selected}" data-disc="${id}">
-            <div class="disc-top">
-              <span class="disc-bow">${escapeHtml(d.name)}</span>
-              <span class="disc-dist">${escapeHtml(d.distance)}</span>
-            </div>
-            <div class="disc-specs">
-              <span>🏹 ${d.arrowsPerEnd} Ok/Seri</span>
-              <span>📋 ${d.officialEnds} Seri (${d.maxScore} Puan)</span>
-            </div>
-            <div class="disc-count-chip">
-              ● Şu an ${activeCount} sporcu (${App.selectedMode === 'competition' ? 'Müsabaka' : 'Antrenman'})
-            </div>
+          <button type="button" class="disc-card ${selected}" data-disc="${id}" aria-pressed="${Boolean(selected)}">
+            <span class="disc-dist">${escapeHtml(d.distance)}</span>
+            <strong>${escapeHtml(d.name)}</strong>
+            <small>${d.officialEnds} seri × ${d.arrowsPerEnd} ok, en çok ${d.maxScore}</small>
+            ${activeCount ? `<small class="disc-count">${activeCount} sporcu atıyor</small>` : ''}
           </button>
         `;
       })
@@ -436,7 +460,7 @@
 
     const selectedDisc = disciplines[App.selectedDiscipline];
     if (selectedDisc) {
-      els.selectedRuleNote.textContent = `ℹ️ ${selectedDisc.ruleSummary}`;
+      els.selectedRuleNote.textContent = selectedDisc.ruleSummary;
     }
 
     els.disciplineCards.querySelectorAll('.disc-card').forEach((btn) => {
@@ -451,11 +475,16 @@
 
   function updateEntryLiveHeader() {
     if (!App.leaderboards) return;
-    els.entrySessionTitle.textContent = App.leaderboards.sessionTitle || 'MSÜ DAMYO Okçuluk — Canlı Skor';
+    const [title, ...rest] = (App.leaderboards.sessionTitle || 'MSÜ DAMYO Okçuluk').split(' — ');
+    els.entrySessionTitle.innerHTML = `${escapeHtml(title)}${rest.length ? `<small>${escapeHtml(rest.join(' — '))}</small>` : ''}`;
     const total = App.leaderboards.counts?.totalAthletes || 0;
     const online = App.leaderboards.counts?.onlineCount || 0;
     els.entryLiveCount.textContent =
-      total > 0 ? `${online} Çevrimiçi • ${total} Sporcu Kayıtlı` : 'Canlı Sistem Hazır';
+      total > 0 ? `${online} çevrimiçi, ${total} sporcu` : 'Canlı Sistem Hazır';
+    for (const mode of ['competition', 'training']) {
+      const count = App.leaderboards.counts?.[mode]?.total;
+      $(`menu-count-${mode}`).textContent = count ? `${count} sporcu` : '';
+    }
     renderDisciplineCards();
   }
 
@@ -473,24 +502,22 @@
     if (!ath || !disc) return;
 
     els.athNameDisplay.textContent = ath.rankTitle ? `${ath.name} (${ath.rankTitle})` : ath.name;
-    els.athModeBadge.textContent = ath.mode === 'competition' ? '🏆 MÜSABAKA' : '🎯 ANTRENMAN';
-    els.athModeBadge.className = `badge ${ath.mode === 'competition' ? 'badge-comp' : 'badge-train'}`;
-    els.athDiscBadge.textContent = `${disc.shortName.toLocaleUpperCase('tr-TR')} • ${disc.distance}`;
+    els.athModeBadge.textContent = ath.mode === 'competition' ? 'Müsabaka' : 'Antrenman';
+    els.athleteView.dataset.mode = ath.mode;
+    els.athDiscBadge.textContent = disc.shortName;
 
-    // Rank pill in own discipline
+    // Rank in own discipline
     const rank = App.rankInfo?.rank;
-    const totalInDisc = App.rankInfo?.totalInDiscipline || 1;
-    els.athRankPill.textContent = rank ? `🏆 #${rank} / ${totalInDisc}` : '🏆 —';
+    els.athRank.textContent = rank || '—';
+    els.athRankOf.textContent = `${App.rankInfo?.totalInDiscipline || 1} sporcu`;
 
-    // KPI tiles
-    els.kpiTotal.textContent = `${ath.totalScore}`;
-    const targetEndCount =
-      ath.mode === 'competition'
-        ? disc.officialEnds
-        : ath.trainingTargetEnds > 0
-          ? ath.trainingTargetEnds
-          : '∞';
-    els.kpiEnds.textContent = `${ath.endsCompleted}/${targetEndCount}`;
+    countTo(els.kpiTotal, ath.totalScore);
+    const targetEndCount = ath.mode === 'competition' ? disc.officialEnds : ath.trainingTargetEnds;
+    els.kpiEnds.textContent = targetEndCount ? `${ath.endsCompleted}/${targetEndCount}` : ath.endsCompleted;
+    els.hudSegments.innerHTML = Array.from(
+      { length: targetEndCount || 0 },
+      (_, i) => `<i class="${i < ath.endsCompleted ? 'done' : i === ath.endsCompleted ? 'now' : ''}"></i>`
+    ).join('');
     els.kpiTens.textContent = `${ath.tensAndXs}`;
     els.kpiXs.textContent = `${ath.xs}`;
     els.kpiAvg.textContent = Number(ath.averagePerArrow || 0).toFixed(2);
@@ -536,9 +563,9 @@
       text = `${here.length} seri kaydedilemedi: ${failed.error}`;
       buttons = '<button type="button" class="btn-secondary" data-pending="retry">Tekrar Dene</button><button type="button" class="btn-secondary" data-pending="drop">Sil</button>';
     } else if (here.length && offline) {
-      text = `📴 Bağlantı yok. ${here.length} seri telefonunda saklanıyor; bağlantı gelince kendiliğinden gönderilecek.`;
+      text = `Bağlantı yok. ${here.length} seri telefonunda saklanıyor; bağlantı gelince kendiliğinden gönderilecek.`;
     } else if (offline && App.athlete) {
-      text = '📴 Bağlantı yok. Puan girmeye devam edebilirsin; serilerin telefonunda saklanır.';
+      text = 'Bağlantı yok. Puan girmeye devam edebilirsin; serilerin telefonunda saklanır.';
     } else if (elsewhere && App.athlete) {
       text = `Önceki skor kartından gönderilememiş ${elsewhere} seri var.`;
       buttons = '<button type="button" class="btn-secondary" data-pending="adopt">Bu Karta Ekle</button><button type="button" class="btn-secondary" data-pending="discard">Sil</button>';
@@ -604,18 +631,17 @@
   function onEndSaved(res) {
     App.athlete = res.athlete;
     App.rankInfo = res.rankInfo;
+    const { endNumber, endTotal } = res.lastEnd;
+    window.ArcherySound.playEndSaved(res.isPerfectEnd);
     if (res.isPerfectEnd) {
-      window.ArcherySound.playEndSaved(true);
       FX.burst('PERFECT');
-      FX.showBanner('fx-perfect', '🏆 MÜKEMMEL SERİ!', `${res.lastEnd.endTotal} / ${res.lastEnd.endTotal} TAM PUAN`);
+      FX.showBanner('fx-perfect', 'Mükemmel Seri', `${endTotal} / ${endTotal} tam puan`);
+      navigator.vibrate?.([60, 50, 60, 50, 160]);
+    } else if (res.rankImproved) {
+      setTimeout(() => window.ArcherySound.playRankUp(), 380);
+      FX.showBanner('fx-rank', `${res.rankInfo.rank}. Sıraya Yükseldin`, `Seri ${endNumber}: ${endTotal} puan`);
     } else {
-      window.ArcherySound.playEndSaved(false);
-      if (res.rankImproved) {
-        setTimeout(() => window.ArcherySound.playRankUp(), 380);
-        showToast(`📈 Sıralamada yükseldin! Yeni sıran: #${res.rankInfo.rank}`, 'success');
-      } else {
-        showToast(`Seri #${res.lastEnd.endNumber} kaydedildi (${res.lastEnd.endTotal} puan).`, 'success');
-      }
+      FX.showBanner('fx-end', `${endTotal} Puan`, `Seri ${endNumber} kaydedildi`);
     }
     renderAthleteWorkspace();
     renderTargetMarkers();
@@ -643,24 +669,24 @@
     const isLocked = ath.mode === 'competition' && Boolean(App.leaderboards?.competitionLocked);
 
     if (isRoundDone) {
-      els.currentEndTitle.textContent = `✅ Tur Tamamlandı (${shotEnds} Seri)`;
-      els.currentEndSub.textContent = 'Tebrikler! Skor kartından önceki serileri inceleyebilir veya canlı sıralamaya bakabilirsiniz.';
+      els.currentEndTitle.textContent = 'Tur Tamamlandı';
+      els.currentEndSub.textContent = `${shotEnds} seri bitti. Skorun Kartım sekmesinde.`;
     } else if (isEditing) {
-      els.currentEndTitle.textContent = `✏️ Seri #${endNum} Düzenleniyor`;
-      els.currentEndSub.textContent = 'Yeni ok değerlerini girip kaydedin.';
+      els.currentEndTitle.textContent = `Seri ${endNum}`;
+      els.currentEndSub.textContent = 'Değiştirmek istediğin oka dokun.';
     } else {
-      els.currentEndTitle.textContent = `Seri #${endNum} — ${disc.arrowsPerEnd} Ok`;
-      els.currentEndSub.textContent = 'Her ok puanına dokunun (X/10 girişinde alkış & efekt!).';
+      els.currentEndTitle.textContent = `Seri ${endNum}`;
+      els.currentEndSub.textContent = '';
     }
 
     els.editModeBar.classList.toggle('hidden', !isEditing);
     if (isEditing) {
-      els.editModeText.textContent = `Seri #${endNum} düzenleniyor`;
+      els.editModeText.textContent = `Seri ${endNum} düzenleniyor`;
     }
 
     // Sum of currently entered arrows
     const currentSum = App.currentArrows.reduce((acc, a) => acc + (ARROW_SCORE_MAP[a] ?? 0), 0);
-    els.currentEndSum.textContent = `Seri: ${currentSum}`;
+    els.currentEndSum.innerHTML = `${currentSum}<small>/${disc.arrowsPerEnd * 10}</small>`;
 
     els.arrowSlots.className = `arrow-slots cols-${disc.arrowsPerEnd}`;
     let slotsHtml = '';
@@ -669,17 +695,13 @@
       const isNext = !val && i === App.currentArrows.length && !isRoundDone && !isLocked;
       if (val) {
         slotsHtml += `
-          <button type="button" class="arrow-slot filled ${arrowColorClass(val)}" data-slot-idx="${i}" title="Değiştirmek için tıkla">
-            <span>${val}</span>
-            <span class="arrow-slot-num">${i + 1}. OK</span>
+          <button type="button" class="arrow-slot filled ${arrowColorClass(val)}" data-slot-idx="${i}" aria-label="${i + 1}. ok: ${val}. Silmek için dokun">
+            ${val}
           </button>
         `;
       } else {
         slotsHtml += `
-          <div class="arrow-slot ${isNext ? 'active-next' : ''}">
-            <span>•</span>
-            <span class="arrow-slot-num">${i + 1}. OK</span>
-          </div>
+          <div class="arrow-slot ${isNext ? 'active-next' : ''}">${i + 1}</div>
         `;
       }
     }
@@ -705,7 +727,7 @@
     });
     els.undoArrowBtn.disabled = !canInput || App.currentArrows.length === 0;
     els.submitEndBtn.disabled = !canInput || App.currentArrows.length !== disc.arrowsPerEnd;
-    els.submitEndBtn.textContent = isEditing ? `✓ SERİ #${endNum} GÜNCELLE` : `✓ SERİ #${endNum} KAYDET`;
+    els.submitEndBtn.textContent = isEditing ? 'Düzeltmeyi Kaydet' : 'Seriyi Kaydet';
   }
 
   /** Okun 220x220 hedef üzerindeki yeri; sıraya göre dağıtılır ki noktalar üst üste binmesin */
@@ -716,39 +738,36 @@
     return { x: 110 + Math.cos(angle) * radius, y: 110 + Math.sin(angle) * radius };
   }
 
+  /** Kamera, atılan bütün okları gösterecek kadar merkeze yaklaşır. */
+  function cameraZoom() {
+    if (App.currentArrows.length === 0) return 1;
+    const lowest = Math.min(...App.currentArrows.map((a) => ARROW_SCORE_MAP[a] ?? 0));
+    return lowest >= 9 ? 3 : lowest >= 7 ? 1.9 : lowest >= 5 ? 1.35 : 1;
+  }
+
   function renderTargetMarkers(flashVal = null) {
-    const markersGroup = els.targetImpactMarkers;
-    markersGroup.innerHTML = '';
+    const zoom = cameraZoom();
+    els.targetCamera.style.transform = `scale(${zoom})`;
+    const last = App.currentArrows.length - 1;
+    els.targetImpactMarkers.innerHTML = App.currentArrows
+      .map((val, idx) => {
+        const { x, y } = arrowPosition(val, idx);
+        const landing = flashVal && idx === last;
+        return `
+          <g transform="translate(${x.toFixed(1)} ${y.toFixed(1)}) scale(${(1.3 / zoom).toFixed(2)})">
+            ${landing ? '<circle class="hit-ring" r="7"/>' : ''}
+            <g class="${landing ? 'hit-land' : ''}">
+              <circle r="5.4" fill="#fff"/><circle r="3.6" fill="${val === 'M' ? '#475569' : '#0b1020'}"/><circle r="1.3" fill="#fff"/>
+            </g>
+          </g>`;
+      })
+      .join('');
 
-    App.currentArrows.forEach((val, idx) => {
-      const { x: cx, y: cy } = arrowPosition(val, idx);
-
-      const dot = document.createElementNS('http://www.w3.org/2000/svg', 'circle');
-      dot.setAttribute('cx', cx.toFixed(1));
-      dot.setAttribute('cy', cy.toFixed(1));
-      dot.setAttribute('r', '4.3');
-      dot.setAttribute('fill', val === 'X' || val === '10' ? '#C8102E' : '#06101F');
-      dot.setAttribute('stroke', '#FFFFFF');
-      dot.setAttribute('stroke-width', '1.6');
-      markersGroup.appendChild(dot);
-    });
-
-    if (flashVal) {
-      const ringEl = els.waTargetSvg.querySelector(`[data-ring="${flashVal}"]`);
-      if (ringEl) {
-        ringEl.classList.remove('target-hit-flash');
-        void ringEl.getBoundingClientRect();
-        ringEl.classList.add('target-hit-flash');
-      }
-      const labels = {
-        X: '★ TAM MERKEZ (X — 10 PUAN)!',
-        '10': '🎯 10 PUAN — ALTIN MERKEZ!',
-        '9': 'Altın halka — 9 puan',
-        M: 'Iska (0 puan) — bir sonraki okta odaklan!',
-      };
-      els.targetCaption.textContent = labels[flashVal] || `Hedef isabeti: ${flashVal} puan`;
-    } else if (App.currentArrows.length === 0) {
-      els.targetCaption.textContent = 'Ok puanı girdiğinizde hedef halkası canlı tepki verir.';
+    const ringEl = flashVal && els.waTargetSvg.querySelector(`[data-ring="${flashVal}"]`);
+    if (ringEl) {
+      ringEl.classList.remove('target-hit-flash');
+      void ringEl.getBoundingClientRect();
+      ringEl.classList.add('target-hit-flash');
     }
   }
 
@@ -756,22 +775,34 @@
     if (!App.athlete || !App.leaderboards) return;
     const list = App.leaderboards.boards?.[App.athlete.mode]?.[App.athlete.disciplineId] || [];
     const top3 = list.slice(0, 3);
-    if (top3.length === 0) {
-      els.miniTop3List.innerHTML = '<div style="color:var(--text-muted);">Henüz puan girilmedi.</div>';
-      return;
-    }
-    const medals = ['🥇', '🥈', '🥉'];
-    els.miniTop3List.innerHTML = top3
-      .map((item, idx) => {
-        const isMe = item.id === App.athlete.id;
-        return `
-          <div style="display:flex; justify-content:space-between; align-items:center; padding:6px 9px; border-radius:8px; background:${isMe ? 'rgba(212,175,55,0.18)' : 'rgba(4,11,22,0.55)'}; border:1px solid ${isMe ? 'rgba(212,175,55,0.5)' : 'rgba(148,163,184,0.12)'};">
-            <span>${medals[idx] || `#${item.rank}`} <strong>${escapeHtml(item.name)}</strong></span>
-            <span class="mono" style="color:var(--gold-300); font-weight:700;">${item.totalScore}</span>
-          </div>
-        `;
-      })
-      .join('');
+    renderRows(
+      els.miniTop3List,
+      top3.map((r) => rowHtml(r, { compact: true })).join('') || '<li class="empty-state">Henüz puan girilmedi.</li>'
+    );
+  }
+
+  /** Sıralama satırı */
+  function rowHtml(r, { compact = false } = {}) {
+    const endCap = r.mode === 'competition' ? r.officialEnds : r.trainingTargetEnds;
+    const details = [
+      `Seri ${r.endsCompleted}${endCap ? `/${endCap}` : ''}`,
+      `10+X ${r.tensAndXs}`,
+      `X ${r.xs}`,
+      `Ort ${r.averagePerArrow.toFixed(2)}`,
+    ];
+    if (!compact && r.arrowsShot) details.push(new Date(r.updatedAt).toLocaleString('tr-TR', { day: '2-digit', month: '2-digit', hour: '2-digit', minute: '2-digit' }));
+    const pills =
+      !compact && r.lastEnd ? r.lastEnd.arrows.map((a) => `<span class="arrow-pill ${arrowColorClass(a)}">${a}</span>`).join('') : '';
+    return `
+      <li class="row ${r.id === App.athlete?.id ? 'is-me' : ''}" data-id="${escapeHtml(r.id)}">
+        <span class="row-rank">${r.rank}</span>
+        <span class="row-main">
+          <strong><i class="online-dot ${r.online ? 'on' : ''}" title="${r.online ? 'Çevrimiçi' : 'Çevrimdışı'}"></i>${escapeHtml(r.name)}${r.rankTitle && !compact ? ` <em>${escapeHtml(r.rankTitle)}</em>` : ''}</strong>
+          <small>${details.map((d) => `<span>${d}</span>`).join('')}</small>
+          ${pills ? `<span class="row-pills">${pills}</span>` : ''}
+        </span>
+        <span class="row-score">${r.totalScore}</span>
+      </li>`;
   }
 
   function renderLeaderboard() {
@@ -787,7 +818,7 @@
       App.lbMode === 'competition'
         ? window.ArcheryMatch.forDiscipline(App.lbDiscipline)
             .slice(0, 1)
-            .map((b) => `<h3 class="form-section-label">⚔️ Eleme Maçları</h3>${window.BracketView.bracketHtml(b)}`)
+            .map((b) => `<h3 class="form-section-label">Eleme Maçları</h3>${window.BracketView.bracketHtml(b)}`)
             .join('')
         : '';
 
@@ -802,7 +833,7 @@
         return `
           <button type="button" class="filter-tab ${isActive ? 'active' : ''}" data-lb-disc="${id}">
             <span>${escapeHtml(d.shortName)} (${d.distance})</span>
-            ${isMyOwn ? '<span style="color:#5eead4;">★</span>' : ''}
+            ${isMyOwn ? '<span aria-label="Senin kategorin">★</span>' : ''}
             <span class="filter-count">${cnt}</span>
           </button>
         `;
@@ -817,76 +848,28 @@
       });
     });
 
-    const formatDateTR = (iso) => {
-      const d = iso ? new Date(iso) : new Date();
-      return d.toLocaleDateString('tr-TR', { day: '2-digit', month: '2-digit', year: 'numeric' });
-    };
-    const formatTimeTR = (iso) => {
-      const d = iso ? new Date(iso) : new Date();
-      return d.toLocaleTimeString('tr-TR', { hour: '2-digit', minute: '2-digit', second: '2-digit', hour12: false });
-    };
-
     const list = App.leaderboards.boards?.[App.lbMode]?.[App.lbDiscipline] || [];
-    const medals = ['🥇', '🥈', '🥉'];
-
-    if (list.length === 0) {
-      els.lbPodium.innerHTML = '';
-      els.lbTableBody.innerHTML = `
-        <tr><td colspan="9" class="empty-state">
-          Bu kategori ve modda henüz aktif sporcu bulunmuyor.
-        </td></tr>
-      `;
-      return;
-    }
-
-    // Top 3 Podium Cards
-    els.lbPodium.innerHTML = list
+    els.lbPodium.classList.toggle('hidden', list.length === 0);
+    const podiumHtml = list
       .slice(0, 3)
-      .map((r, i) => `
-        <div class="podium-card rank-${i + 1}">
-          <div style="display:flex; align-items:center; gap:9px; min-width:0;">
-            <span class="podium-medal">${medals[i]}</span>
-            <div style="min-width:0;">
-              <div style="font-weight:700; white-space:nowrap; overflow:hidden; text-overflow:ellipsis;">${escapeHtml(r.name)}</div>
-              <div style="font-size:0.73rem; color:var(--text-secondary);">10+X: ${r.tensAndXs} • X: ${r.xs} • Ort: ${r.averagePerArrow.toFixed(2)}</div>
-            </div>
-          </div>
-          <div class="podium-score">${r.totalScore}</div>
-        </div>
-      `)
+      .map(
+        (r, i) => `
+        <div class="podium-step place-${i + 1}">
+          <span class="podium-avatar">${escapeHtml(window.UI.initials(r.name))}</span>
+          <strong>${escapeHtml(r.name)}</strong>
+          <div class="podium-block"><b>${r.totalScore}</b><span>${r.rank}</span></div>
+        </div>`
+      )
       .join('');
-
-    // Full Table
-    els.lbTableBody.innerHTML = list
-      .map((r) => {
-        const isMe = App.athlete && r.id === App.athlete.id;
-        const lastArrowsHtml = r.lastEnd
-          ? r.lastEnd.arrows.map((a) => `<span class="arrow-pill ${arrowColorClass(a)}">${a}</span>`).join('')
-          : '<span style="color:var(--text-muted);">—</span>';
-        const endCap = r.mode === 'competition' ? `/${r.officialEnds}` : r.trainingTargetEnds > 0 ? `/${r.trainingTargetEnds}` : '';
-        const tsRef = r.updatedAt || r.createdAt;
-        return `
-          <tr class="${isMe ? 'is-me' : ''}">
-            <td class="mono" style="font-weight:800; color:var(--gold-300);">#${r.rank}</td>
-            <td>
-              <span class="online-dot ${r.online ? 'on' : ''}" title="${r.online ? 'Çevrimiçi' : 'Bağlantı beklemede'}"></span>
-              <strong>${escapeHtml(r.name)}</strong>
-              ${r.rankTitle ? `<div style="font-size:0.72rem; color:var(--text-muted); margin-left:14px;">${escapeHtml(r.rankTitle)}</div>` : ''}
-            </td>
-            <td class="mono">${r.endsCompleted}${endCap}</td>
-            <td>${lastArrowsHtml}</td>
-            <td class="mono">${r.tensAndXs}</td>
-            <td class="mono">${r.xs}</td>
-            <td class="mono">${r.averagePerArrow.toFixed(2)}</td>
-            <td class="mono" style="font-size:1rem; font-weight:800; color:var(--gold-300);">${r.totalScore}</td>
-            <td class="mono" style="font-size:0.72rem; color:var(--text-secondary); white-space:nowrap;">
-              <div>${formatDateTR(tsRef)}</div>
-              <div style="color:var(--gold-300);">${formatTimeTR(tsRef)}</div>
-            </td>
-          </tr>
-        `;
-      })
-      .join('');
+    // Değişmeyen kürsü her canlı güncellemede yeniden canlanmasın
+    if (App.podiumHtml !== podiumHtml) {
+      App.podiumHtml = podiumHtml;
+      els.lbPodium.innerHTML = podiumHtml;
+    }
+    renderRows(
+      els.lbRows,
+      list.map((r) => rowHtml(r)).join('') || '<li class="empty-state">Bu kategoride henüz sporcu yok.</li>'
+    );
   }
 
   function renderScorecard() {
@@ -900,18 +883,34 @@
     };
 
     els.scorecardHalvesInfo.textContent = `1. Yarı (${disc.halfEnds} Seri): ${ath.firstHalfScore} • 2. Yarı: ${ath.secondHalfScore} • Toplam: ${ath.totalScore} • Kayıt: ${fmtDateTime(ath.createdAt)}`;
+    const shots = Math.max(1, ath.arrowsShot);
+    const pct = (n) => `%${Math.round((n / shots) * 100)}`;
+    $('player-card').innerHTML = window.UI.playerCardHtml({
+      name: ath.name,
+      sub: [ath.rankTitle, disc.shortName].filter(Boolean).join(' • '),
+      arrows: ath.arrowsShot,
+      average: ath.averagePerArrow,
+      stats: [
+        ['Ok ort.', Number(ath.averagePerArrow || 0).toFixed(2)],
+        ['Sarı isabet', pct(ath.tensAndXs + ath.nines)],
+        ['10+X', pct(ath.tensAndXs)],
+        ['X', pct(ath.xs)],
+        ['En iyi seri', ath.bestEndScore],
+        ['Iska', ath.misses],
+      ],
+    });
     const isLocked = ath.mode === 'competition' && Boolean(App.leaderboards?.competitionLocked);
     els.deleteLastEndBtn.disabled = isLocked || ath.ends.length === 0;
 
     if (ath.ends.length === 0) {
-      els.scorecardTableBody.innerHTML = '<tr><td colspan="6" class="empty-state">Henüz seri girilmedi. "Puan Girişi" sekmesinden ilk serinizi kaydedin.</td></tr>';
+      els.scorecardTableBody.innerHTML = '<tr><td colspan="6" class="empty-state">Henüz seri girilmedi. "Atış" sekmesinden ilk serinizi kaydedin.</td></tr>';
     } else {
       els.scorecardTableBody.innerHTML = ath.ends
         .map((e) => {
           const pills = e.arrows.map((a) => `<span class="arrow-pill ${arrowColorClass(a)}">${a}</span>`).join('');
           const editBtn = isLocked
             ? '<span style="font-size:0.74rem; color:var(--text-muted);">Kilitli</span>'
-            : `<button type="button" class="btn-secondary edit-end-btn" data-end="${e.endNumber}" style="padding:4px 9px; font-size:0.74rem;">Düzenle</button>`;
+            : `<button type="button" class="btn-secondary edit-end-btn" data-end="${e.endNumber}" style="padding:4px 9px;">Düzenle</button>`;
           return `
             <tr>
               <td class="mono" style="font-weight:700; color:var(--gold-300);">S${e.endNumber}</td>
@@ -983,8 +982,20 @@
     els.statMisses.textContent = ath.misses;
   }
 
+  const TAB_ORDER = ['scoring', 'leaderboard', 'duel', 'scorecard'];
+
   function switchAthleteTab(tab) {
+    if (tab !== App.activeTab) {
+      const pane = { scoring: els.paneScoring, leaderboard: els.paneLeaderboard, duel: els.paneDuel, scorecard: els.paneScorecard }[tab];
+      const forward = TAB_ORDER.indexOf(tab) > TAB_ORDER.indexOf(App.activeTab);
+      pane.classList.remove('from-left', 'from-right');
+      void pane.offsetWidth;
+      pane.classList.add(forward ? 'from-right' : 'from-left');
+      setTimeout(() => pane.classList.remove('from-left', 'from-right'), 900);
+      window.scrollTo(0, 0);
+    }
     App.activeTab = tab;
+    els.athleteView.dataset.tab = tab;
     els.paneScoring.classList.toggle('hidden', tab !== 'scoring');
     els.paneLeaderboard.classList.toggle('hidden', tab !== 'leaderboard');
     els.paneScorecard.classList.toggle('hidden', tab !== 'scorecard');
@@ -1049,7 +1060,7 @@
         if (els.athleteJoinCodeInput) els.athleteJoinCodeInput.value = cleaned;
         updateJoinCodeUI();
         if (fromQr) {
-          showToast('✅ QR kod ile oturum şifresi doğrulandı!', 'success');
+          showToast('QR kod ile oturum şifresi doğrulandı!', 'success');
         }
         return true;
       }
@@ -1122,9 +1133,15 @@
         App.lbDiscipline = res.athlete.disciplineId;
         saveLocalSession(res.athlete);
 
-        els.entryView.classList.add('hidden');
-        els.athleteView.classList.remove('hidden');
-        els.athleteBottomNav.classList.remove('hidden');
+        const enter = () => {
+          if (!App.athlete) return;
+          els.entryView.classList.add('hidden');
+          els.athleteView.classList.remove('hidden');
+          els.athleteBottomNav.classList.remove('hidden');
+          if (!silent) window.scrollTo(0, 0);
+        };
+        if (silent) enter();
+        else wipe(enter);
 
         if (!sameCard) switchAthleteTab(App.tabAfterJoin);
         App.tabAfterJoin = 'scoring';
@@ -1134,10 +1151,6 @@
         window.ArcheryDuel.onJoined(res.athlete);
         flushPending();
 
-        if (!silent) {
-          window.ArcherySound.playEndSaved(false);
-          showToast(`Hoş geldin ${res.athlete.name}! ${res.discipline.shortName} skor kartın hazır.`, 'success');
-        }
       });
     };
 
@@ -1161,6 +1174,8 @@
     els.athleteView.classList.add('hidden');
     els.athleteBottomNav.classList.add('hidden');
     els.entryView.classList.remove('hidden');
+    App.tabAfterJoin = 'scoring';
+    showStep('menu');
     updateJoinCodeUI();
     renderDisciplineCards();
   }
@@ -1186,10 +1201,14 @@
     // Visual celebration on 10 or X!
     if (scoreVal === 'X') {
       FX.burst('X');
-      FX.showBanner('fx-x', '★ TAM İSABET — X! ★', 'İÇ 10 • OLİMPİK MERKEZ');
+      FX.showBanner('fx-x', 'Tam İsabet', 'X, hedefin tam merkezi');
+      navigator.vibrate?.([30, 40, 90]);
     } else if (scoreVal === '10') {
       FX.burst('10');
-      FX.showBanner('fx-ten', '+10 MERKEZ!', 'ALTIN HALKA İSABETİ');
+      FX.showBanner('fx-ten', '10 Puan', 'Altın merkez');
+      navigator.vibrate?.(45);
+    } else {
+      navigator.vibrate?.(12);
     }
   }
 
@@ -1244,15 +1263,17 @@
     });
     els.introSoundBtn.addEventListener('click', () => {
       playCinematicIntro(true);
-      els.introSoundBtn.textContent = '🔊 Ses Aktif';
+      els.introSoundBtn.textContent = 'Ses Açık';
     });
 
     // Sound toggle
-    els.soundToggleBtn.addEventListener('click', () => {
-      const muted = window.ArcherySound.toggleMute();
-      updateSoundIcon();
-      showToast(muted ? '🔇 Ses efektleri kapatıldı.' : '🔊 Okçuluk ses efektleri aktif.');
-    });
+    document.querySelectorAll('.sound-toggle').forEach((btn) =>
+      btn.addEventListener('click', () => {
+        const muted = window.ArcherySound.toggleMute();
+        updateSoundIcon();
+        showToast(muted ? 'Ses kapatıldı.' : 'Ses açıldı.');
+      })
+    );
 
     // Brand showcase modal
     const openBrandModal = () => {
@@ -1262,7 +1283,6 @@
     };
     const closeBrandModal = () => els.brandModal.classList.add('hidden');
 
-    els.brandBadgeBtn.addEventListener('click', openBrandModal);
     els.openBrandModalBtn.addEventListener('click', openBrandModal);
     els.closeBrandModal.addEventListener('click', closeBrandModal);
     els.closeBrandModal2.addEventListener('click', closeBrandModal);
@@ -1274,42 +1294,25 @@
       playCinematicIntro(true);
     });
 
-    // Entry tabs (Athlete vs Admin)
-    els.tabAthleteEntry.addEventListener('click', () => {
-      els.tabAthleteEntry.classList.add('active');
-      els.tabAdminEntry.classList.remove('active');
-      els.athleteJoinForm.classList.remove('hidden');
-      els.adminLoginForm.classList.add('hidden');
-    });
-    els.tabAdminEntry.addEventListener('click', () => {
-      els.tabAdminEntry.classList.add('active');
-      els.tabAthleteEntry.classList.remove('active');
-      els.adminLoginForm.classList.remove('hidden');
-      els.athleteJoinForm.classList.add('hidden');
-      els.adminPinInput.focus();
-    });
-
-    $('entry-duel-btn').addEventListener('click', () => {
-      window.ArcherySound.unlock();
-      window.ArcherySound.playClick();
-      App.tabAfterJoin = 'duel';
-      els.tabAthleteEntry.click();
-      $('entry-duel-hint').textContent = 'Tamam! Adını yaz, kategorini seç ve atışa başla; düello ekranı açılacak.';
-      if (!window.ArcheryProfile.getToken() && !els.athleteNameInput.value) els.athleteNameInput.focus();
-      else els.athleteJoinForm.scrollIntoView({ behavior: 'smooth' });
-    });
-
-    // Play Mode Selection (Competition vs Training)
-    document.querySelectorAll('.play-mode-grid .select-card').forEach((card) => {
-      card.addEventListener('click', () => {
+    // Main menu
+    document.querySelectorAll('[data-menu]').forEach((tile) => {
+      tile.addEventListener('click', () => {
         window.ArcherySound.unlock();
         window.ArcherySound.playClick();
-        App.selectedMode = card.dataset.mode;
-        document.querySelectorAll('.play-mode-grid .select-card').forEach((c) => {
-          c.classList.toggle('selected', c.dataset.mode === App.selectedMode);
-        });
-        els.trainingEndsBox.classList.toggle('hidden', App.selectedMode !== 'training');
-        renderDisciplineCards();
+        openSetup(tile.dataset.menu);
+      });
+    });
+    $('open-admin-btn').addEventListener('click', () => {
+      openStep('admin');
+      els.adminPinInput.focus();
+    });
+    document.querySelectorAll('.step-back').forEach((btn) => btn.addEventListener('click', closeStep));
+    window.addEventListener('popstate', (e) => showStep(e.state?.step || 'menu'));
+
+    $('setup-mode').querySelectorAll('button').forEach((btn) => {
+      btn.addEventListener('click', () => {
+        window.ArcherySound.playClick();
+        selectMode(btn.dataset.mode);
       });
     });
 
@@ -1432,7 +1435,7 @@
 
     // Switch session / Logout back to entry screen
     els.switchSessionBtn.addEventListener('click', () => {
-      leaveWorkspace();
+      wipe(leaveWorkspace);
       window.ArcheryProfile.refresh();
     });
 
@@ -1498,25 +1501,30 @@
     const urlMode = params.get('mode');
     const urlDisc = params.get('disc');
     const urlTab = params.get('tab');
-    if (params.get('duel')) {
-      window.ArcheryDuel.setLinkOpponent(params.get('duel'));
+    const duelLink = params.get('duel');
+    if (duelLink) {
+      window.ArcheryDuel.setLinkOpponent(duelLink);
       params.delete('duel'); // sayfa yenilenince yeniden meydan okumasın
       window.history.replaceState(null, '', `?${params}`);
     }
 
-    if (urlMode === 'training' || urlMode === 'competition') {
-      App.selectedMode = urlMode;
-      document.querySelectorAll('.play-mode-grid .select-card').forEach((c) => {
-        c.classList.toggle('selected', c.dataset.mode === App.selectedMode);
-      });
-      els.trainingEndsBox.classList.toggle('hidden', App.selectedMode !== 'training');
-    }
     if (urlTab === 'admin') {
-      els.tabAdminEntry.click();
+      openStep('admin');
+    } else if (urlCode || urlMode || urlDisc || duelLink) {
+      // QR veya davet bağlantısıyla gelen doğrudan ad yazma ekranına geçer
+      openSetup(urlMode === 'training' ? 'training' : 'competition');
+      if (duelLink) App.tabAfterJoin = 'duel';
+    } else {
+      showStep('menu');
     }
 
-    // Launch EA-Games-style cinematic intro on load
-    playCinematicIntro(false);
+    // Cinematic intro: once per visit, replayable from the brand window
+    if (safeStore.get(INTRO_SEEN_KEY, true)) {
+      els.intro.style.display = 'none';
+    } else {
+      safeStore.set(INTRO_SEEN_KEY, '1', true);
+      playCinematicIntro(false);
+    }
 
     // Fetch World Archery config from server
     try {
@@ -1624,6 +1632,7 @@
         els.athleteView.classList.add('hidden');
         els.athleteBottomNav.classList.add('hidden');
         els.entryView.classList.remove('hidden');
+        showStep('menu');
         window.ArcheryProfile.refresh();
         showToast(
           reason === 'auto_archive'

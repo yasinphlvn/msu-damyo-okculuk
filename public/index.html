@@ -5,17 +5,19 @@
   <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover" />
   <title>MSÜ Deniz Astsubay MYO Okçuluk — Canlı Skor Sistemi | Y·G APEX™</title>
   <meta name="description" content="Milli Savunma Üniversitesi Deniz Astsubay Meslek Yüksekokulu Okçuluk Takımı canlı müsabaka, antrenman, World Archery kategori sıralama ve Google Drive bulut skor sistemi. Y·G APEX™ — Dr. Yasin Gökşin." />
-  <meta name="theme-color" content="#071224" />
+  <meta name="theme-color" content="#050914" />
   <meta name="apple-mobile-web-app-capable" content="yes" />
   <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent" />
   <meta name="mobile-web-app-capable" content="yes" />
   <link rel="manifest" href="/manifest.json" />
   <link rel="preconnect" href="https://fonts.googleapis.com" />
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
-  <link href="https://fonts.googleapis.com/css2?family=Chakra+Petch:wght@500;600;700&family=Cinzel:wght@600;700&family=Inter:wght@400;500;600;700;800&family=JetBrains+Mono:wght@600;700;800&display=swap" rel="stylesheet" />
+  <link href="https://fonts.googleapis.com/css2?family=Barlow+Condensed:ital,wght@0,500;0,600;0,700;0,800;1,600;1,700;1,800&family=Barlow:wght@400;500;600;700&family=Cinzel:wght@600;700&display=swap" rel="stylesheet" />
   <link rel="icon" type="image/svg+xml" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 64 64'%3E%3Ccircle cx='32' cy='32' r='30' fill='%23071224' stroke='%23D4AF37' stroke-width='4'/%3E%3Ccircle cx='32' cy='32' r='16' fill='%23C8102E'/%3E%3Ccircle cx='32' cy='32' r='8' fill='%23FACC15'/%3E%3C/svg%3E" />
   <link rel="stylesheet" href="/css/style.css" />
+  <link rel="stylesheet" href="/css/game.css" />
   <link rel="stylesheet" href="/css/duel.css" />
+  <link rel="apple-touch-icon" href="/img/icon-192.png" />
 </head>
 <body>
   <!-- ======================================================================
@@ -27,7 +29,7 @@
     <div class="intro-shimmer-field" aria-hidden="true"></div>
 
     <div class="intro-stage">
-      <div class="intro-institution-top">🇹🇷 MİLLİ SAVUNMA ÜNİVERSİTESİ • DENİZ ASTSUBAY MYO</div>
+      <div class="intro-institution-top">MİLLİ SAVUNMA ÜNİVERSİTESİ • DENİZ ASTSUBAY MYO</div>
 
       <div class="intro-reticle-wrap">
         <svg class="intro-sight-svg" viewBox="0 0 200 200" fill="none" aria-hidden="true">
@@ -60,7 +62,7 @@
     </div>
 
     <div class="intro-controls">
-      <button type="button" id="intro-sound-btn" class="intro-ctrl-btn">🔊 Sesi Etkinleştir</button>
+      <button type="button" id="intro-sound-btn" class="intro-ctrl-btn">Sesli İzle</button>
       <button type="button" id="intro-skip-btn" class="intro-ctrl-btn">Geç ▸</button>
     </div>
   </div>
@@ -72,15 +74,22 @@
     <div id="fx-banner-sub" class="fx-banner-sub"></div>
   </div>
 
+  <!-- Broadcast wipe between screens -->
+  <div id="stinger" class="stinger" aria-hidden="true"><i></i><i></i><i></i><b>Y·G <span>APEX</span></b></div>
+
   <!-- Toast Stack -->
   <div id="toast-container" class="toast-container"></div>
 
   <!-- Main Shell -->
   <div class="app-shell">
-    <!-- Top Naval Command Ribbon -->
-    <header class="top-ribbon">
-      <div class="crest-block">
-        <!-- Custom MSÜ Deniz Astsubay MYO + Archery Emblem SVG -->
+    <main>
+    <!-- ====================================================================
+         VIEW 1: MAIN MENU -> MATCH SETUP / ADMIN LOGIN
+         ==================================================================== -->
+    <div id="entry-view" class="entry">
+      <div class="menu-art" aria-hidden="true"></div>
+
+      <header class="menu-bar">
         <svg class="crest-svg" viewBox="0 0 64 64" fill="none" xmlns="http://www.w3.org/2000/svg" aria-hidden="true">
           <circle cx="32" cy="32" r="30" fill="#071224" stroke="#D4AF37" stroke-width="2.2"/>
           <circle cx="32" cy="32" r="24" stroke="#C8102E" stroke-width="1.4" stroke-dasharray="3 2"/>
@@ -100,76 +109,67 @@
           <circle cx="32" cy="34" r="3.4" fill="#FACC15" stroke="#071224" stroke-width="1.2"/>
         </svg>
         <div class="crest-text">
-          <div class="crest-org">MSÜ DENİZ ASTSUBAY MYO</div>
-          <div class="crest-title">Okçuluk Takımı Skor Sistemi</div>
+          <div class="crest-org">MSÜ Deniz Astsubay MYO</div>
+          <div class="crest-title">Okçuluk Takımı</div>
         </div>
-      </div>
+        <button type="button" class="icon-btn sound-toggle" aria-label="Sesi aç veya kapat"><svg class="ico" aria-hidden="true"><use href="/img/icons.svg#sound-on"/></svg></button>
+      </header>
 
-      <div class="ribbon-actions">
-        <button type="button" id="brand-badge-btn" class="brand-pill" title="Y·G APEX™ — Dr. Yasin Gökşin">
-          <span class="dot-mark"></span>
-          <span>Y·G APEX™</span>
-        </button>
-        <button type="button" id="sound-toggle-btn" class="icon-btn" title="Ses Efektleri Aç/Kapat" aria-label="Ses Aç Kapat">🔊</button>
-      </div>
-    </header>
-
-    <!-- ====================================================================
-         VIEW 1: UNIFIED ENTRY SCREEN (ATHLETE JOIN + ADMIN LOGIN)
-         ==================================================================== -->
-    <main>
-    <div id="entry-view" class="entry-wrapper">
-      <section class="hero-banner">
-        <div class="hero-top-meta">
-          <span class="turkish-flag-tag">🇹🇷 MİLLİ SAVUNMA ÜNİVERSİTESİ • DENİZ ASTSUBAY MYO</span>
-          <span class="live-status-tag">
-            <span class="live-dot"></span>
-            <span id="entry-live-count">Canlı Sistem Hazır</span>
-          </span>
+      <!-- Menu -->
+      <section id="step-menu" class="menu">
+        <div class="menu-head">
+          <span class="live-status-tag"><span class="live-dot"></span><span id="entry-live-count">Canlı Sistem Hazır</span></span>
+          <h1 id="entry-session-title" class="menu-title">MSÜ DAMYO Okçuluk</h1>
         </div>
-        <h1 id="entry-session-title">MSÜ DAMYO Okçuluk — Canlı Skor</h1>
-        <p>Telefonunuzdan anında katılın, World Archery uluslararası kurallarına göre seri puanlarınızı girin ve kendi yay stilinizde canlı sıralamayı takip edin.</p>
+
+        <div class="menu-tiles">
+          <button type="button" class="tile tile-comp" data-menu="competition">
+            <svg class="tile-ico" aria-hidden="true"><use href="/img/icons.svg#trophy"/></svg>
+            <span class="tile-text"><strong>Müsabaka</strong><small>Resmî World Archery serisi ve sıralama</small></span>
+            <span id="menu-count-competition" class="tile-count"></span>
+          </button>
+          <button type="button" class="tile tile-train" data-menu="training">
+            <svg class="tile-ico" aria-hidden="true"><use href="/img/icons.svg#target"/></svg>
+            <span class="tile-text"><strong>Antrenman</strong><small>Serbest seri sayısı</small></span>
+            <span id="menu-count-training" class="tile-count"></span>
+          </button>
+          <button type="button" class="tile tile-duel" data-menu="duel">
+            <svg class="tile-ico" aria-hidden="true"><use href="/img/icons.svg#swords"/></svg>
+            <span class="tile-text"><strong>Düello</strong><small>Rakibine meydan oku</small></span>
+          </button>
+        </div>
+
+        <div id="profile-guest-box" class="menu-profile">
+          <span class="menu-avatar"><svg class="ico" aria-hidden="true"><use href="/img/icons.svg#user"/></svg></span>
+          <span class="menu-profile-text"><strong>Kalıcı profilin olsun</strong><small>İstatistiklerin her cihazdan açılır</small></span>
+          <button type="button" id="open-login-btn" class="btn-secondary">Giriş</button>
+          <button type="button" id="open-register-btn" class="btn-secondary">Kayıt Ol</button>
+        </div>
+        <div id="profile-user-box" class="menu-profile hidden">
+          <span class="menu-avatar"><svg class="ico" aria-hidden="true"><use href="/img/icons.svg#user"/></svg></span>
+          <span class="menu-profile-text"><strong id="profile-user-name"></strong><small id="profile-user-sub"></small></span>
+          <button type="button" id="open-profile-btn" class="btn-secondary">Profilim</button>
+        </div>
+
+        <footer class="menu-foot">
+          <button type="button" id="open-admin-btn"><svg class="ico" aria-hidden="true"><use href="/img/icons.svg#lock"/></svg> Yönetici</button>
+          <button type="button" id="open-brand-modal-btn">Y·G <span>APEX</span>™ · Dr. Yasin Gökşin</button>
+        </footer>
       </section>
 
-      <button type="button" id="entry-duel-btn" class="entry-duel">
-        <span class="entry-duel-icon" aria-hidden="true">⚔️</span>
-        <span><strong>Düello Modu</strong><small id="entry-duel-hint" role="status">Rakibine meydan oku, okların canlı çarpışsın!</small></span>
-      </button>
-
-      <section class="entry-card">
-        <div class="mode-switch-bar" role="tablist">
-          <button type="button" id="tab-athlete-entry" class="mode-switch-btn active" role="tab" aria-selected="true">🎯 Sporcu Girişi</button>
-          <button type="button" id="tab-admin-entry" class="mode-switch-btn" role="tab" aria-selected="false">🔐 Yönetici Girişi</button>
+      <!-- Setup -->
+      <section id="step-setup" class="step hidden">
+        <div class="step-head">
+          <button type="button" class="icon-btn step-back" aria-label="Menüye dön"><svg class="ico" aria-hidden="true"><use href="/img/icons.svg#back"/></svg></button>
+          <h2 id="setup-title">Müsabaka</h2>
         </div>
-
-        <!-- Athlete Join Form -->
         <form id="athlete-join-form" autocomplete="off">
-          <div id="join-code-box" class="hidden" style="margin-bottom:14px; padding:11px 13px; border-radius:12px; background:rgba(212,175,55,0.08); border:1px solid rgba(212,175,55,0.35);">
+          <div id="join-code-box" class="join-code hidden">
             <div style="display:flex; align-items:center; justify-content:space-between; gap:8px; flex-wrap:wrap; margin-bottom:6px;">
-              <label for="athlete-join-code-input" class="form-section-label" style="margin:0; color:var(--gold-300);">🔑 Oturum Katılım Şifresi *</label>
-              <span id="join-code-status-badge" style="font-size:0.74rem; color:#6ee7b7; font-weight:700;" class="hidden">✅ QR / Şifre Doğrulandı</span>
+              <label for="athlete-join-code-input" class="form-section-label" style="margin:0; color:var(--gold-300);">Oturum Katılım Şifresi *</label>
+              <span id="join-code-status-badge" style="font-size:0.74rem; color:#6ee7b7; font-weight:700;" class="hidden">QR / Şifre Doğrulandı</span>
             </div>
             <input id="athlete-join-code-input" class="input-field mono" type="text" placeholder="Yöneticinin paylaştığı katılım şifresini girin" maxlength="24" style="text-transform:uppercase; letter-spacing:0.08em;" />
-          </div>
-
-          <div id="profile-guest-box" class="profile-box">
-            <div>
-              <strong>Kalıcı profilin olsun</strong>
-              <div class="profile-hint">Kayıt olursan istatistiklerin saklanır ve her cihazdan açılır. Profilsiz de atış yapabilirsin.</div>
-            </div>
-            <div class="profile-box-actions">
-              <button type="button" id="open-login-btn" class="btn-secondary">Giriş Yap</button>
-              <button type="button" id="open-register-btn" class="btn-secondary">Kayıt Ol</button>
-            </div>
-          </div>
-          <div id="profile-user-box" class="profile-box hidden">
-            <div>
-              <strong id="profile-user-name"></strong>
-              <div id="profile-user-sub" class="profile-hint"></div>
-            </div>
-            <div class="profile-box-actions">
-              <button type="button" id="open-profile-btn" class="btn-secondary">Profilim</button>
-            </div>
           </div>
 
           <div id="guest-name-fields" class="form-grid-2">
@@ -183,19 +183,11 @@
             </div>
           </div>
 
-          <label class="form-section-label">1. Oturum Modu Seçin</label>
-          <div class="play-mode-grid">
-            <button type="button" class="select-card mode-comp selected" data-mode="competition">
-              <div class="select-card-title">🏆 Müsabaka Modu</div>
-              <div class="select-card-desc">Resmi World Archery seri limitli yarışma ve kategori sıralaması</div>
-            </button>
-            <button type="button" class="select-card mode-train" data-mode="training">
-              <div class="select-card-title">🎯 Antrenman Modu</div>
-              <div class="select-card-desc">Esnek seri sayısı, ok ortalaması ve ayrı antrenman tablosu</div>
-            </button>
+          <div class="form-section-label">Oturum türü</div>
+          <div class="mode-switch-bar" id="setup-mode">
+            <button type="button" class="mode-switch-btn active" data-mode="competition">Müsabaka</button>
+            <button type="button" class="mode-switch-btn" data-mode="training">Antrenman</button>
           </div>
-
-          <!-- Training End Count Option (Visible only in Training Mode) -->
           <div id="training-ends-box" class="training-options-box hidden">
             <div class="form-section-label" style="margin-bottom:2px; color:#5eead4;">Antrenman Seri Hedefi</div>
             <div class="chip-row" id="training-target-chips">
@@ -207,43 +199,29 @@
             </div>
           </div>
 
-          <label class="form-section-label">2. Uluslararası Okçuluk Kategorisi (WA Kuralları)</label>
+          <div class="form-section-label">Kategori</div>
           <div id="discipline-cards" class="discipline-grid">
             <!-- Dynamically populated with live participant counts -->
           </div>
-
-          <div id="selected-rule-note" class="wa-rule-note">
-            WA 18m Kapalı Salon: 20 seri × 3 ok (60 ok, maks 600 puan).
+          <p id="selected-rule-note" class="wa-rule-note"></p>
+          <div class="step-action">
+            <button type="submit" id="join-submit-btn" class="btn-primary btn-hero">Atışa Başla <svg class="ico" aria-hidden="true"><use href="/img/icons.svg#next"/></svg></button>
           </div>
-
-          <button type="submit" id="join-submit-btn" class="btn-primary">
-            🎯 ATIŞA BAŞLA — SKOR KARTINI AÇ
-          </button>
-        </form>
-
-        <!-- Admin Quick Login Form -->
-        <form id="admin-login-form" class="hidden" autocomplete="off">
-          <div style="margin-bottom:14px;">
-            <label for="admin-pin-input" class="form-section-label">Yönetici Komuta Paneli PIN Kodu</label>
-            <input id="admin-pin-input" class="input-field" type="password" inputmode="numeric" placeholder="Yönetici PIN kodunu girin (Varsayılan: 2026)" required />
-          </div>
-          <p style="font-size:0.83rem; color:var(--text-secondary); margin:0 0 16px;">
-            Tüm sporcuların canlı puanlarına, 4 kategori ayrı sıralamalarına, projeksiyon ekranına, Excel çıktılarına ve Google Drive bulut yedekleme yönetimine erişin.
-          </p>
-          <button type="submit" class="btn-primary btn-crimson">🔐 YÖNETİCİ PANELİNE GİRİŞ YAP</button>
         </form>
       </section>
 
-      <!-- Designer Brand Marketing Strip (Dr. Yasin Gökşin — Y·G APEX™) -->
-      <section class="brand-showcase-strip">
-        <div class="brand-strip-left">
-          <div class="brand-monogram-sm">Y·G</div>
-          <div>
-            <div class="brand-strip-title">Y·G <span>APEX</span>™ — SPORTS SCIENCE ENGINEERING</div>
-            <div class="brand-strip-sub">Sistem Mimarisi &amp; Tasarım: <strong style="color:#f5de8a;">Dr. Yasin Gökşin</strong></div>
-          </div>
+      <!-- Admin login -->
+      <section id="step-admin" class="step hidden">
+        <div class="step-head">
+          <button type="button" class="icon-btn step-back" aria-label="Menüye dön"><svg class="ico" aria-hidden="true"><use href="/img/icons.svg#back"/></svg></button>
+          <h2>Yönetici Girişi</h2>
         </div>
-        <button type="button" id="open-brand-modal-btn" class="btn-secondary">Marka &amp; İntro ▸</button>
+        <form id="admin-login-form" autocomplete="off">
+          <label for="admin-pin-input" class="form-section-label">Yönetici PIN kodu</label>
+          <input id="admin-pin-input" class="input-field" type="password" inputmode="numeric" required />
+          <p class="step-note">Canlı puanlar, sıralamalar, projeksiyon ekranı, Excel çıktıları ve Google Drive yedekleri burada.</p>
+          <button type="submit" class="btn-primary btn-crimson btn-hero">Paneli Aç <svg class="ico" aria-hidden="true"><use href="/img/icons.svg#next"/></svg></button>
+        </form>
       </section>
     </div>
 
@@ -251,164 +229,115 @@
          VIEW 2: ACTIVE ATHLETE WORKSPACE
          ==================================================================== -->
     <div id="athlete-view" class="hidden">
-      <!-- Athlete Status Telemetry Header -->
-      <section class="athlete-status-bar">
-        <div class="athlete-id-block">
-          <span id="ath-name-display" class="athlete-name-tag">—</span>
-          <span id="ath-mode-badge" class="badge badge-comp">MÜSABAKA</span>
-          <span id="ath-disc-badge" class="badge badge-disc">KLASİK SALON 18M</span>
+      <!-- Scoreboard -->
+      <section class="hud">
+        <div class="hud-top">
+          <div class="hud-id">
+            <strong id="ath-name-display">—</strong>
+            <span><b id="ath-mode-badge" class="hud-mode">Müsabaka</b> <span id="ath-disc-badge"></span></span>
+          </div>
+          <button type="button" class="icon-btn sound-toggle" aria-label="Sesi aç veya kapat"><svg class="ico" aria-hidden="true"><use href="/img/icons.svg#sound-on"/></svg></button>
+          <button type="button" id="switch-session-btn" class="icon-btn" aria-label="Çıkış yap veya kartı değiştir"><svg class="ico" aria-hidden="true"><use href="/img/icons.svg#exit"/></svg></button>
         </div>
-        <div style="display:flex; align-items:center; gap:8px;">
-          <div id="ath-rank-pill" class="rank-hero-pill">🏆 #1 / 1</div>
-          <button type="button" id="switch-session-btn" class="btn-secondary" style="padding:6px 11px; font-size:0.78rem;">Çıkış / Değiştir</button>
+        <div class="hud-board">
+          <div class="hud-rank"><small>Sıra</small><strong id="ath-rank">—</strong><small id="ath-rank-of"></small></div>
+          <div class="hud-total"><strong id="kpi-total">0</strong><small>Puan</small></div>
+          <dl class="hud-stats">
+            <div><dt>Ok ort.</dt><dd id="kpi-avg">0.00</dd></div>
+            <div><dt>10+X</dt><dd id="kpi-tens">0</dd></div>
+            <div><dt>X</dt><dd id="kpi-xs">0</dd></div>
+          </dl>
         </div>
-      </section>
-
-      <!-- Live KPI Strip -->
-      <section class="kpi-strip">
-        <div class="kpi-tile primary">
-          <div class="kpi-label">Toplam Puan</div>
-          <div id="kpi-total" class="kpi-value">0</div>
-        </div>
-        <div class="kpi-tile">
-          <div class="kpi-label">Seri</div>
-          <div id="kpi-ends" class="kpi-value">0/20</div>
-        </div>
-        <div class="kpi-tile">
-          <div class="kpi-label">10 + X</div>
-          <div id="kpi-tens" class="kpi-value">0</div>
-        </div>
-        <div class="kpi-tile">
-          <div class="kpi-label">X (İç 10)</div>
-          <div id="kpi-xs" class="kpi-value">0</div>
-        </div>
-        <div class="kpi-tile">
-          <div class="kpi-label">Ok Ort.</div>
-          <div id="kpi-avg" class="kpi-value">0.00</div>
-        </div>
+        <div class="hud-progress"><span>Seri <b id="kpi-ends">0/20</b></span><div id="hud-segments" class="hud-segments" aria-hidden="true"></div></div>
       </section>
 
       <!-- TAB 1: SCORING PAD -->
       <section id="pane-scoring">
         <div id="match-panel" class="panel-card match-panel hidden"></div>
         <div class="scoring-layout">
-          <div class="panel-card">
-            <div class="end-header">
-              <div>
-                <div id="current-end-title" class="end-title">Seri #1 Puan Girişi</div>
-                <div id="current-end-sub" style="font-size:0.76rem; color:var(--text-secondary);">Her ok değerine dokunun — otomatik WA sırasına dizilir</div>
-              </div>
-              <div id="current-end-sum" class="end-sum-badge">Seri: 0</div>
-            </div>
-
+          <div class="shot-panel">
             <div id="pending-bar" class="pending-bar hidden" role="status"></div>
-
-            <div id="lock-warning-banner" class="wa-rule-note hidden" style="border-left-color:var(--crimson-400); color:#fda4af;">
-              🔒 Müsabaka puan girişi yönetici tarafından kilitlendi. Sıralamayı ve skor kartınızı izleyebilirsiniz.
+            <div id="lock-warning-banner" class="wa-rule-note is-lock hidden">Müsabaka puan girişi yönetici tarafından kilitlendi. Sıralamayı ve skor kartını izleyebilirsin.</div>
+            <div id="compound-indoor-hint" class="wa-rule-note hidden"><strong>Makaralı salon kuralı:</strong> Yalnızca 2 cm iç halka 10 sayılır, dış 10 halkası 9 puandır.</div>
+            <div id="edit-mode-bar" class="edit-bar hidden">
+              <span id="edit-mode-text">Seri düzenleniyor</span>
+              <button type="button" id="cancel-edit-btn" class="btn-secondary">Vazgeç</button>
             </div>
 
-            <div id="compound-indoor-hint" class="wa-rule-note hidden" style="margin-bottom:10px; padding:8px 11px;">
-              ℹ️ <strong>WA Makaralı Salon Kuralı:</strong> Sadece 2 cm iç 10 halkası <strong>X / 10</strong> sayılır; dış 10 halkası <strong>9</strong> puandır.
-            </div>
-
-            <!-- Arrow Slots for Active End -->
-            <div id="arrow-slots" class="arrow-slots cols-3"></div>
-
-            <!-- Authentic WA Score Keypad -->
-            <div id="score-keypad" class="keypad-grid">
-              <button type="button" class="key-btn ring-x" data-score="X">X<small>İÇ 10</small></button>
-              <button type="button" class="key-btn ring-gold" data-score="10">10<small>ALTIN</small></button>
-              <button type="button" class="key-btn ring-gold" data-score="9">9<small>ALTIN</small></button>
-
-              <button type="button" class="key-btn ring-red" data-score="8">8<small>KIRMIZI</small></button>
-              <button type="button" class="key-btn ring-red" data-score="7">7<small>KIRMIZI</small></button>
-              <button type="button" class="key-btn ring-blue" data-score="6">6<small>MAVİ</small></button>
-
-              <button type="button" class="key-btn ring-blue" data-score="5">5<small>MAVİ</small></button>
-              <button type="button" class="key-btn ring-black" data-score="4">4<small>SİYAH</small></button>
-              <button type="button" class="key-btn ring-black" data-score="3">3<small>SİYAH</small></button>
-
-              <button type="button" class="key-btn ring-white" data-score="2">2<small>BEYAZ</small></button>
-              <button type="button" class="key-btn ring-white" data-score="1">1<small>BEYAZ</small></button>
-              <button type="button" class="key-btn ring-miss" data-score="M">M<small>ISKA (0)</small></button>
-            </div>
-
-            <div class="keypad-actions">
-              <button type="button" id="undo-arrow-btn" class="btn-secondary">⌫ Geri Al</button>
-              <button type="button" id="submit-end-btn" class="btn-primary" disabled>✓ SERİYİ KAYDET</button>
-            </div>
-
-            <div id="edit-mode-bar" class="hidden" style="margin-top:10px; display:flex; align-items:center; justify-content:space-between; gap:8px; padding:8px 11px; border-radius:10px; background:rgba(251,191,36,0.12); border:1px solid rgba(251,191,36,0.4);">
-              <span id="edit-mode-text" style="font-size:0.8rem; color:var(--gold-300); font-weight:600;">Seri düzenleniyor</span>
-              <button type="button" id="cancel-edit-btn" class="btn-secondary" style="padding:5px 10px; font-size:0.76rem;">İptal</button>
-            </div>
-          </div>
-
-          <!-- Live Interactive WA Target Face + Quick Rank Preview -->
-          <div class="panel-card target-viz-box">
-            <div class="form-section-label" style="margin-bottom:10px;">Canlı Hedef Telemetrisi</div>
-            <svg id="wa-target-svg" class="target-svg" viewBox="0 0 220 220" xmlns="http://www.w3.org/2000/svg" aria-label="World Archery Hedef Yüzü">
-              <circle data-ring="1" cx="110" cy="110" r="100" fill="#F8FAFC" stroke="#1E293B" stroke-width="1"/>
-              <circle data-ring="2" cx="110" cy="110" r="90" fill="#F8FAFC" stroke="#1E293B" stroke-width="1"/>
-              <circle data-ring="3" cx="110" cy="110" r="80" fill="#0F172A" stroke="#475569" stroke-width="1"/>
-              <circle data-ring="4" cx="110" cy="110" r="70" fill="#0F172A" stroke="#475569" stroke-width="1"/>
-              <circle data-ring="5" cx="110" cy="110" r="60" fill="#2563EB" stroke="#0F172A" stroke-width="1"/>
-              <circle data-ring="6" cx="110" cy="110" r="50" fill="#2563EB" stroke="#0F172A" stroke-width="1"/>
-              <circle data-ring="7" cx="110" cy="110" r="40" fill="#DC2626" stroke="#0F172A" stroke-width="1"/>
-              <circle data-ring="8" cx="110" cy="110" r="30" fill="#DC2626" stroke="#0F172A" stroke-width="1"/>
-              <circle data-ring="9" cx="110" cy="110" r="20" fill="#FACC15" stroke="#0F172A" stroke-width="1"/>
-              <circle data-ring="10" cx="110" cy="110" r="11" fill="#FACC15" stroke="#0F172A" stroke-width="1"/>
-              <circle data-ring="X" cx="110" cy="110" r="5.2" fill="#FDE047" stroke="#0F172A" stroke-width="0.9"/>
+            <div class="shot-stage">
+              <div class="shot-target">
+              <svg id="wa-target-svg" class="target-svg" viewBox="0 0 220 220" xmlns="http://www.w3.org/2000/svg" role="img" aria-label="World Archery hedef yüzü">
+                <g id="target-camera" class="target-camera">
+                  <circle data-ring="1" cx="110" cy="110" r="100" fill="#F8FAFC" stroke="#1E293B" stroke-width="1"/>
+                  <circle data-ring="2" cx="110" cy="110" r="90" fill="#F8FAFC" stroke="#1E293B" stroke-width="1"/>
+                  <circle data-ring="3" cx="110" cy="110" r="80" fill="#0F172A" stroke="#475569" stroke-width="1"/>
+                  <circle data-ring="4" cx="110" cy="110" r="70" fill="#0F172A" stroke="#475569" stroke-width="1"/>
+                  <circle data-ring="5" cx="110" cy="110" r="60" fill="#2563EB" stroke="#0F172A" stroke-width="1"/>
+                  <circle data-ring="6" cx="110" cy="110" r="50" fill="#2563EB" stroke="#0F172A" stroke-width="1"/>
+                  <circle data-ring="7" cx="110" cy="110" r="40" fill="#DC2626" stroke="#0F172A" stroke-width="1"/>
+                  <circle data-ring="8" cx="110" cy="110" r="30" fill="#DC2626" stroke="#0F172A" stroke-width="1"/>
+                  <circle data-ring="9" cx="110" cy="110" r="20" fill="#FACC15" stroke="#0F172A" stroke-width="1"/>
+                  <circle data-ring="10" cx="110" cy="110" r="11" fill="#FACC15" stroke="#0F172A" stroke-width="1"/>
+                  <circle data-ring="X" cx="110" cy="110" r="5.2" fill="#FDE047" stroke="#0F172A" stroke-width="0.9"/>
               <line x1="107" y1="110" x2="113" y2="110" stroke="#0F172A" stroke-width="0.8"/>
               <line x1="110" y1="107" x2="110" y2="113" stroke="#0F172A" stroke-width="0.8"/>
               <g id="target-impact-markers"></g>
-            </svg>
-            <div id="target-caption" class="target-caption">Ok puanı girdiğinizde hedef halkası canlı tepki verir.</div>
-
-            <div style="width:100%; margin-top:14px; padding-top:12px; border-top:1px solid var(--border-slate); text-align:left;">
-              <div class="form-section-label" style="margin-bottom:6px;">Kendi Stilinde İlk 3 (Anlık)</div>
-              <div id="mini-top3-list" style="display:flex; flex-direction:column; gap:6px; font-size:0.82rem;"></div>
+              </g>
+              </svg>
+              </div>
+              <div class="shot-side">
+                <div id="current-end-title" class="end-title">Seri 1</div>
+                <div id="current-end-sum" class="end-sum">0</div>
+                <div id="current-end-sub" class="end-sub" role="status"></div>
+                <div id="arrow-slots" class="arrow-slots cols-3"></div>
+              </div>
             </div>
+
+            <!-- Authentic WA Score Keypad -->
+            <div id="score-keypad" class="keypad-grid">
+              <button type="button" class="key-btn ring-x" data-score="X">X</button>
+              <button type="button" class="key-btn ring-gold" data-score="10">10</button>
+              <button type="button" class="key-btn ring-gold" data-score="9">9</button>
+
+              <button type="button" class="key-btn ring-red" data-score="8">8</button>
+              <button type="button" class="key-btn ring-red" data-score="7">7</button>
+              <button type="button" class="key-btn ring-blue" data-score="6">6</button>
+
+              <button type="button" class="key-btn ring-blue" data-score="5">5</button>
+              <button type="button" class="key-btn ring-black" data-score="4">4</button>
+              <button type="button" class="key-btn ring-black" data-score="3">3</button>
+
+              <button type="button" class="key-btn ring-white" data-score="2">2</button>
+              <button type="button" class="key-btn ring-white" data-score="1">1</button>
+              <button type="button" class="key-btn ring-miss" data-score="M">M<small>ıska</small></button>
+            </div>
+
+            <div class="keypad-actions">
+              <button type="button" id="undo-arrow-btn" class="btn-secondary"><svg class="ico" aria-hidden="true"><use href="/img/icons.svg#undo"/></svg> Geri Al</button>
+              <button type="button" id="submit-end-btn" class="btn-primary" disabled>Seriyi Kaydet</button>
+            </div>
+          </div>
+
+          <div class="panel-card">
+            <div class="form-section-label">Kategorinde ilk 3</div>
+            <ol id="mini-top3-list" class="rows"></ol>
           </div>
         </div>
       </section>
 
       <!-- TAB 2: LIVE DISCIPLINE LEADERBOARD -->
       <section id="pane-leaderboard" class="hidden">
-        <div class="panel-card">
-          <div style="display:flex; align-items:center; justify-content:space-between; flex-wrap:wrap; gap:10px; margin-bottom:12px;">
-            <div>
-              <h2 style="margin:0; font-family:var(--font-display); font-size:1.15rem;">🏆 Canlı Kategori Sıralaması</h2>
-              <div style="font-size:0.78rem; color:var(--text-secondary);">Her stil yalnızca kendi disiplinindeki sporcularla World Archery kurallarına göre sıralanır.</div>
-            </div>
-            <div class="mode-switch-bar" style="margin:0; min-width:220px;">
-              <button type="button" class="mode-switch-btn lb-mode-btn active" data-lb-mode="competition">🏆 Müsabaka</button>
-              <button type="button" class="mode-switch-btn lb-mode-btn" data-lb-mode="training">🎯 Antrenman</button>
-            </div>
-          </div>
-
-          <div id="lb-discipline-tabs" class="filter-bar"></div>
-          <div id="lb-podium" class="podium-grid"></div>
-          <div id="lb-brackets"></div>
-          <div class="table-scroll">
-            <table class="data-table">
-              <thead>
-                <tr>
-                  <th>Sıra</th>
-                  <th>Sporcu</th>
-                  <th>Seri</th>
-                  <th>Son Seri</th>
-                  <th>10+X</th>
-                  <th>X</th>
-                  <th>Ort.</th>
-                  <th>Toplam</th>
-                  <th>Tarih / Saat</th>
-                </tr>
-              </thead>
-              <tbody id="lb-table-body"></tbody>
-            </table>
+        <div class="pane-head">
+          <h2>Canlı Sıralama</h2>
+          <div class="mode-switch-bar">
+            <button type="button" class="mode-switch-btn lb-mode-btn active" data-lb-mode="competition">Müsabaka</button>
+            <button type="button" class="mode-switch-btn lb-mode-btn" data-lb-mode="training">Antrenman</button>
           </div>
         </div>
+        <div id="lb-discipline-tabs" class="filter-bar"></div>
+        <div id="lb-podium" class="podium"></div>
+        <ol id="lb-rows" class="rows"></ol>
+        <div id="lb-brackets"></div>
       </section>
 
       <!-- DUEL TAB -->
@@ -416,14 +345,15 @@
 
       <!-- TAB 3: PERSONAL SCORECARD & ANALYTICS -->
       <section id="pane-scorecard" class="hidden">
+        <div id="player-card" class="player-card-wrap"></div>
         <div class="scoring-layout">
           <div class="panel-card">
             <div style="display:flex; align-items:center; justify-content:space-between; flex-wrap:wrap; gap:8px; margin-bottom:12px;">
               <div>
-                <h2 style="margin:0; font-family:var(--font-display); font-size:1.1rem;">📋 Resmi World Archery Skor Kartı</h2>
+                <h2 style="margin:0; font-family:var(--font-display); font-size:1.1rem;">World Archery Skor Kartı</h2>
                 <div id="scorecard-halves-info" style="font-size:0.78rem; color:var(--gold-300); margin-top:2px;">1. Yarı: 0 • 2. Yarı: 0</div>
               </div>
-              <button type="button" id="delete-last-end-btn" class="btn-secondary" style="font-size:0.76rem; padding:7px 11px;">↶ Son Seriyi Sil</button>
+              <button type="button" id="delete-last-end-btn" class="btn-secondary">Son Seriyi Sil</button>
             </div>
             <div class="table-scroll">
               <table class="data-table">
@@ -443,7 +373,7 @@
           </div>
 
           <div class="panel-card">
-            <h3 style="margin:0 0 12px; font-family:var(--font-display); font-size:1rem; color:var(--gold-300);">📊 İsabet Dağılımı &amp; İstatistik</h3>
+            <h3 style="margin:0 0 12px; font-family:var(--font-display); font-size:1rem; color:var(--gold-300);">İsabet Dağılımı &amp; İstatistik</h3>
             <div id="scorecard-distribution"></div>
             <div style="margin-top:14px; padding-top:12px; border-top:1px solid var(--border-slate); font-size:0.82rem; color:var(--text-secondary); display:grid; gap:6px;">
               <div>En İyi Seri: <strong id="stat-best-end" class="mono" style="color:#fff;">0</strong></div>
@@ -462,24 +392,24 @@
   <nav id="athlete-bottom-nav" class="bottom-nav hidden" aria-label="Sporcu Menü">
     <div class="bottom-nav-inner">
       <button type="button" class="nav-tab-btn active" data-tab="scoring">
-        <span class="nav-ico">🎯</span>
-        <span>Puan Girişi</span>
+        <span class="nav-ico"><svg class="ico" aria-hidden="true"><use href="/img/icons.svg#target"/></svg></span>
+        <span>Atış</span>
       </button>
       <button type="button" class="nav-tab-btn" data-tab="leaderboard">
-        <span class="nav-ico">🏆</span>
+        <span class="nav-ico"><svg class="ico" aria-hidden="true"><use href="/img/icons.svg#trophy"/></svg></span>
         <span>Sıralama</span>
       </button>
       <button type="button" class="nav-tab-btn" data-tab="duel">
-        <span class="nav-ico">⚔️<i id="nav-duel-dot" class="nav-dot hidden"></i></span>
+        <span class="nav-ico"><svg class="ico" aria-hidden="true"><use href="/img/icons.svg#swords"/></svg><i id="nav-duel-dot" class="nav-dot hidden"></i></span>
         <span>Düello</span>
       </button>
       <button type="button" class="nav-tab-btn" data-tab="scorecard">
-        <span class="nav-ico">📋</span>
-        <span>Skor Kartım</span>
+        <span class="nav-ico"><svg class="ico" aria-hidden="true"><use href="/img/icons.svg#card"/></svg></span>
+        <span>Kartım</span>
       </button>
       <button type="button" id="nav-profile-btn" class="nav-tab-btn">
-        <span class="nav-ico">👤</span>
-        <span>Profilim</span>
+        <span class="nav-ico"><svg class="ico" aria-hidden="true"><use href="/img/icons.svg#user"/></svg></span>
+        <span>Profil</span>
       </button>
     </div>
   </nav>
@@ -506,15 +436,15 @@
 
       <div class="brand-pillars">
         <div class="pillar-item">
-          <strong>⚡ Gerçek Zamanlı</strong>
+          <strong>Gerçek Zamanlı</strong>
           Milisaniye hızında çoklu cihaz senkronizasyonu ve anlık stil bazlı sıralama.
         </div>
         <div class="pillar-item">
-          <strong>🎯 WA Standartları</strong>
+          <strong>WA Standartları</strong>
           Klasik ve Makaralı, Salon ve Açık Hava kurallarına %100 uyumlu hesaplama motoru.
         </div>
         <div class="pillar-item">
-          <strong>☁️ Bulut Hafıza</strong>
+          <strong>Bulut Hafıza</strong>
           Google Drive entegrasyonu ile kalıcı müsabaka ve antrenman arşivleme.
         </div>
       </div>
@@ -589,7 +519,7 @@
       <div id="profile-detail-view" class="hidden">
         <div id="profile-detail-name" class="profile-name">Profil yükleniyor...</div>
         <div id="profile-detail-sub" class="profile-hint" style="margin-bottom:12px;"></div>
-        <div id="profile-kpis" class="kpi-strip"></div>
+        <div id="profile-player-card" class="player-card-wrap"></div>
         <p id="profile-empty" class="empty-state hidden">Henüz kayıtlı atışın yok. İlk serini kaydettiğinde istatistiklerin burada görünür.</p>
 
         <div id="profile-coach" class="hidden"></div>
@@ -673,6 +603,7 @@
   <script src="/socket.io/socket.io.js"></script>
   <script src="/js/app-update.js"></script>
   <script src="/js/sound-engine.js"></script>
+  <script src="/js/ui.js"></script>
   <script src="/js/profile.js"></script>
   <script src="/js/bracket-view.js"></script>
   <script src="/js/match.js"></script>
