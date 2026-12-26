@@ -2073,3 +2073,7 @@ button.bk-match:hover, button.bk-match:focus-visible { border-color: var(--gold-
 .projector-brackets .bk-round { width: clamp(230px, 24vw, 420px); }
 .projector-brackets .bk-round h4, .projector-brackets .bk-side { font-size: clamp(0.9rem, 1.5vw, 1.5rem); }
 .projector-brackets .bk-meta { font-size: clamp(0.72rem, 1vw, 1rem); }
+
+/* Açık sayfa eski sürümde kaldığında */
+.update-banner { position: fixed; top: calc(10px + env(safe-area-inset-top, 0px)); left: 50%; z-index: 9900; display: flex; align-items: center; gap: 14px; width: max-content; max-width: calc(100vw - 24px); padding: 9px 9px 9px 16px; transform: translateX(-50%); font-weight: 600; border-radius: 14px; background: var(--navy-800); border: 1px solid var(--gold-400); box-shadow: var(--shadow-card); }
+.update-banner .btn-primary { width: auto; padding: 9px 14px; font-size: 0.82rem; }

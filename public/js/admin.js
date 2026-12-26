@@ -885,6 +885,7 @@
         reconnectionDelayMax: 5000,
         timeout: 20000,
       });
+      window.AppUpdate.watch(Admin.socket, { autoReload: () => false }); // yazılan formlar silinmesin
       Admin.socket.on('connect', () => {
         Admin.socket.emit('admin:subscribe', { token: Admin.token });
       });

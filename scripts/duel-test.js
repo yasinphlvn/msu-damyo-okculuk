@@ -9,7 +9,7 @@ const path = require('path');
 const { spawn } = require('child_process');
 const { io } = require('socket.io-client');
 
-const PORT = 3988;
+const PORT = 3986;
 const BASE = `http://localhost:${PORT}`;
 const TMP = fs.mkdtempSync(path.join(os.tmpdir(), 'okculuk-duel-'));
 const HIGH = ['10', '10', '10'];
@@ -65,6 +65,11 @@ async function until(check, label) {
 
 async function main() {
   await startServer();
+  // Telefonlar her açılışta güncel dosyayı sorar ve arayüz sürümünü öğrenir
+  assert.strictEqual((await fetch(`${BASE}/`)).headers.get('cache-control'), 'no-cache');
+  const visitor = io(BASE, { transports: ['websocket'], forceNew: true });
+  phones.push({ socket: visitor });
+  assert.match(await new Promise((resolve) => visitor.once('app:version', resolve)), /^[0-9a-f]{12}$/);
   const ali = await phone('Ali Kaya');
   const ece = await phone('Ece Demir', 'recurve_indoor', 'training');
   const can = await phone('Can Er');
