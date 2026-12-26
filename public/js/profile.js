@@ -1,5 +1,5 @@
 /* ==========================================================================
-   MSÜ Deniz Astsubay MYO Okçuluk — Kalıcı Sporcu Profili (kayıt, giriş, Profilim)
+   OKZAR: kalıcı Sporcu Profili (kayıt, giriş, Profilim)
    app.js ile window.ArcheryProfile üzerinden konuşur.
    ========================================================================== */
 

@@ -200,7 +200,7 @@ function createDefaultState() {
   return {
     version: 2,
     settings: {
-      sessionTitle: `MSÜ DAMYO Okçuluk — ${today}`,
+      sessionTitle: `OKZAR — ${today}`,
       adminPin: process.env.ADMIN_PIN || '2026',
       joinCode: envJoinCode,
       requireJoinCode: Boolean(envJoinCode),
@@ -226,6 +226,11 @@ function createDefaultState() {
 
 let state = createDefaultState();
 let localDbLoaded = false; // false on a fresh disk (e.g. after a Render restart)
+
+/** Sessions opened before the rename carry the old default title in the local DB and Drive backup. */
+function renameLegacyTitle(title) {
+  return String(title).replace(/^MSÜ DAMYO Okçuluk(?= — |$)/, 'OKZAR');
+}
 
 function normalizeNameKey(name) {
   return String(name || '')
@@ -372,6 +377,7 @@ function loadDatabase() {
         duels: parsed.duels && typeof parsed.duels === 'object' ? parsed.duels : {},
       };
       localDbLoaded = true;
+      state.settings.sessionTitle = renameLegacyTitle(state.settings.sessionTitle);
       // Ensure persistent token secret exists
       if (!state.settings.tokenSecret) {
         state.settings.tokenSecret = crypto.randomBytes(24).toString('hex');
@@ -748,8 +754,7 @@ function buildCloudSnapshot(triggerReason = 'auto') {
   );
 
   return {
-    app: 'MSU_DAMYO_OKCULUK_YG_APEX',
-    designer: 'Dr. Yasin Gökşin (Y·G APEX)',
+    app: 'OKZAR',
     triggerReason,
     syncedAt: new Date().toISOString(),
     syncedAtTR: formatDateTimeTR(new Date().toISOString()),
@@ -965,7 +970,7 @@ async function restoreFromGoogleDrive(options = {}) {
     }
 
     const b = data.backupState;
-    if (b.settings?.sessionTitle) state.settings.sessionTitle = b.settings.sessionTitle;
+    if (b.settings?.sessionTitle) state.settings.sessionTitle = renameLegacyTitle(b.settings.sessionTitle);
     if (typeof b.settings?.competitionLocked === 'boolean') {
       state.settings.competitionLocked = b.settings.competitionLocked;
     }
@@ -1470,17 +1475,12 @@ function getAdminMetaPayload() {
 // ============================================================================
 // PUBLIC ROUTES & API
 // ============================================================================
-app.get('/favicon.ico', (req, res) => {
-  res.setHeader('Content-Type', 'image/svg+xml');
-  res.setHeader('Cache-Control', 'public, max-age=86400');
-  res.send('<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 64 64"><circle cx="32" cy="32" r="30" fill="#071224" stroke="#D4AF37" stroke-width="4"/><circle cx="32" cy="32" r="16" fill="#C8102E"/><circle cx="32" cy="32" r="8" fill="#FACC15"/></svg>');
-});
+app.get('/favicon.ico', (req, res) => res.sendFile(path.join(PUBLIC_DIR, 'img', 'okzar-icon.svg')));
 
 app.get('/api/health', (req, res) => {
   res.json({
     ok: true,
-    service: 'msu-damyo-okculuk',
-    brand: 'Y·G APEX — Dr. Yasin Gökşin',
+    service: 'okzar',
     athletes: Object.keys(state.athletes).length,
     historyRecords: Object.keys(state.history || {}).length,
     requireJoinCode: isJoinCodeRequired(),
@@ -2058,7 +2058,7 @@ function buildIndividualAthleteReport(records) {
     pct: totalArrows > 0 ? Number(((b.count / totalArrows) * 100).toFixed(1)) : 0,
   }));
 
-  // Sports-Science Coaching Insights (Y·G APEX™)
+  // Sports-Science Coaching Insights 
   const insights = [];
   if (totalArrows === 0) {
     insights.push('Bu sporcu için henüz puanlı seri kaydedilmemiş.');
@@ -2385,7 +2385,7 @@ app.get('/api/admin/export/history-csv', requireAdmin, asyncRoute(async (req, re
 
   const stamp = formatDateTimeTR().replace(/\./g, '-').replace(/\s+/g, '_').replace(/:/g, '-');
   res.setHeader('Content-Type', 'text/csv; charset=utf-8');
-  res.setHeader('Content-Disposition', `attachment; filename="MSU_DAMYO_Gecmis_${days}Gun_${stamp}.csv"`);
+  res.setHeader('Content-Disposition', `attachment; filename="OKZAR_Gecmis_${days}Gun_${stamp}.csv"`);
   res.send('\uFEFF' + lines.join('\r\n'));
 }));
 
@@ -2406,7 +2406,7 @@ app.get('/api/admin/export/athlete-csv/:nameKey', requireAdmin, asyncRoute(async
   };
 
   const lines = [
-    ['MSÜ DAMYO OKÇULUK — BİREYSEL SPORCU PERFORMANS RAPORU (Y·G APEX™)'].map(escapeCsv).join(';'),
+    ['OKZAR — BİREYSEL SPORCU PERFORMANS RAPORU'].map(escapeCsv).join(';'),
     ['Sporcu', rep.name, 'Rütbe/Sınıf', rep.rankTitle || '-', 'Rapor Tarihi', formatDateTimeTR()].map(escapeCsv).join(';'),
     ['Oturum Sayısı', rep.sessionCount, 'Toplam Ok', rep.totalArrows, 'Genel Ok Ort.', rep.averagePerArrow, 'İstikrar (%)', rep.consistencyScore, 'Altın Oranı (%)', rep.goldRate].map(escapeCsv).join(';'),
     ['1. Yarı Ort.', rep.firstHalfAvg, '2. Yarı Ort.', rep.secondHalfAvg, 'Yorgunluk Farkı', rep.fatigueDelta, 'Gelişim Trendi', rep.trendDelta].map(escapeCsv).join(';'),
@@ -2549,7 +2549,7 @@ app.get('/api/admin/export/csv', requireAdmin, (req, res) => {
   const csvContent = '\uFEFF' + lines.join('\r\n');
   const stamp = formatDateTimeTR().replace(/\./g, '-').replace(/\s+/g, '_').replace(/:/g, '-');
   res.setHeader('Content-Type', 'text/csv; charset=utf-8');
-  res.setHeader('Content-Disposition', `attachment; filename="MSU_DAMYO_Okculuk_${stamp}.csv"`);
+  res.setHeader('Content-Disposition', `attachment; filename="OKZAR_${stamp}.csv"`);
   res.send(csvContent);
 });
 
@@ -2558,7 +2558,7 @@ app.get('/api/admin/export/json', requireAdmin, (req, res) => {
   const payload = buildCloudSnapshot('json_download');
   const safeDate = new Date().toISOString().slice(0, 10);
   res.setHeader('Content-Type', 'application/json; charset=utf-8');
-  res.setHeader('Content-Disposition', `attachment; filename="MSU_DAMYO_Okculuk_Yedek_${safeDate}.json"`);
+  res.setHeader('Content-Disposition', `attachment; filename="OKZAR_Yedek_${safeDate}.json"`);
   res.send(JSON.stringify(payload, null, 2));
 });
 
@@ -2632,7 +2632,7 @@ app.post('/api/admin/import/json', requireAdmin, (req, res) => {
     state.archives = backup.archives;
   }
   if (backup.settings?.sessionTitle) {
-    state.settings.sessionTitle = backup.settings.sessionTitle;
+    state.settings.sessionTitle = renameLegacyTitle(backup.settings.sessionTitle);
   }
   backfillHistoryFromState();
   saveDatabaseNow();
@@ -3200,7 +3200,7 @@ loadDatabase();
 server.listen(PORT, '0.0.0.0', () => {
   const lanIps = getLocalLanIPs();
   console.log(`====================================================================`);
-  console.log(` MSÜ Deniz Astsubay MYO Okçuluk Skor Sistemi — Y·G APEX™`);
+  console.log(` OKZAR Canlı Okçuluk Skoru`);
   console.log(` Designed by Dr. Yasin Gökşin`);
   console.log(` Yerel Bilgisayar:   http://localhost:${PORT}`);
   if (lanIps.length > 0) {

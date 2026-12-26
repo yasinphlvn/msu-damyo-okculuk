@@ -1,6 +1,5 @@
 /* ==========================================================================
-   MSÜ Deniz Astsubay MYO Okçuluk Takımı — Athlete Client Application
-   Brand Architecture: Y·G APEX™ — Dr. Yasin Gökşin
+   OKZAR: sporcu uygulaması
    ========================================================================== */
 
 (function () {
@@ -116,8 +115,6 @@
     lbMode: 'competition',
     lbDiscipline: 'recurve_indoor',
 
-    // Intro timer handle
-    introTimer: null,
   };
 
   // ==========================================================================
@@ -129,7 +126,6 @@
 
   const els = {
     intro: $('brand-intro'),
-    introSoundBtn: $('intro-sound-btn'),
     introSkipBtn: $('intro-skip-btn'),
     fxCanvas: $('fx-canvas'),
     fxBanner: $('fx-banner'),
@@ -284,43 +280,17 @@
   }
 
   // ==========================================================================
-  // EA-GAMES-STYLE BRAND INTRO CONTROLLER
+  // OKZAR INTRO CONTROLLER
   // ==========================================================================
-  function playCinematicIntro(withSound = false) {
-    if (App.introTimer) clearTimeout(App.introTimer);
-    // Restart CSS animations cleanly by cloning stage node
-    const stage = els.intro.querySelector('.intro-stage');
-    if (stage) {
-      const fresh = stage.cloneNode(true);
-      stage.replaceWith(fresh);
-    }
+  /** gate: telefonlar dokunmadan ses çalmaz, ilk açılış bu yüzden dokunma bekler */
+  function playCinematicIntro({ gate }) {
     els.intro.classList.remove('fade-out');
-    els.intro.style.display = 'flex';
-
-    if (withSound) {
-      window.ArcherySound.setMuted(false);
-      updateSoundIcon();
-      window.ArcherySound.unlock();
-      window.ArcherySound.playBrandIntro();
-    } else {
-      // Attempt Web Audio if already unlocked
-      try {
-        window.ArcherySound.playBrandIntro();
-      } catch {
-        // Ignored until user interacts
-      }
-    }
-
-    App.introTimer = setTimeout(() => {
-      dismissIntro();
-    }, 3650);
+    els.intro.style.display = 'block';
+    window.BrandIntro.play({ gate, onEnd: dismissIntro });
   }
 
   function dismissIntro() {
-    if (App.introTimer) {
-      clearTimeout(App.introTimer);
-      App.introTimer = null;
-    }
+    window.BrandIntro.stop();
     els.intro.classList.add('fade-out');
     setTimeout(() => {
       els.intro.style.display = 'none';
@@ -475,8 +445,8 @@
 
   function updateEntryLiveHeader() {
     if (!App.leaderboards) return;
-    const [title, ...rest] = (App.leaderboards.sessionTitle || 'MSÜ DAMYO Okçuluk').split(' — ');
-    els.entrySessionTitle.innerHTML = `${escapeHtml(title)}${rest.length ? `<small>${escapeHtml(rest.join(' — '))}</small>` : ''}`;
+    // The logo above already says OKZAR
+    els.entrySessionTitle.textContent = (App.leaderboards.sessionTitle || '').replace(/^OKZAR( — |$)/, '');
     const total = App.leaderboards.counts?.totalAthletes || 0;
     const online = App.leaderboards.counts?.onlineCount || 0;
     els.entryLiveCount.textContent =
@@ -1354,13 +1324,10 @@
   // ==========================================================================
   function bindEvents() {
     // Intro controls
-    els.introSkipBtn.addEventListener('click', () => {
+    els.introSkipBtn.addEventListener('click', (e) => {
+      e.stopPropagation();
       window.ArcherySound.unlock();
       dismissIntro();
-    });
-    els.introSoundBtn.addEventListener('click', () => {
-      playCinematicIntro(true);
-      els.introSoundBtn.textContent = 'Ses Açık';
     });
 
     // Sound toggle
@@ -1388,7 +1355,9 @@
     });
     els.replayIntroBtn.addEventListener('click', () => {
       closeBrandModal();
-      playCinematicIntro(true);
+      window.ArcherySound.setMuted(false);
+      updateSoundIcon();
+      playCinematicIntro({ gate: false });
     });
 
     // Main menu
@@ -1622,7 +1591,7 @@
       els.intro.style.display = 'none';
     } else {
       safeStore.set(INTRO_SEEN_KEY, '1', true);
-      playCinematicIntro(false);
+      playCinematicIntro({ gate: true });
     }
 
     // Fetch World Archery config from server

@@ -3,15 +3,15 @@
 <head>
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover" />
-  <title>Yönetici Komuta Paneli — MSÜ DAMYO Okçuluk | Y·G APEX™</title>
+  <title>Yönetici Paneli | OKZAR</title>
   <meta name="theme-color" content="#071224" />
   <meta name="apple-mobile-web-app-capable" content="yes" />
   <meta name="mobile-web-app-capable" content="yes" />
   <link rel="manifest" href="/manifest.json" />
   <link rel="preconnect" href="https://fonts.googleapis.com" />
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
-  <link href="https://fonts.googleapis.com/css2?family=Barlow+Condensed:ital,wght@0,500;0,600;0,700;0,800;1,600;1,700;1,800&family=Barlow:wght@400;500;600;700&family=Cinzel:wght@600;700&display=swap" rel="stylesheet" />
-  <link rel="icon" type="image/svg+xml" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 64 64'%3E%3Ccircle cx='32' cy='32' r='30' fill='%23071224' stroke='%23D4AF37' stroke-width='4'/%3E%3Ccircle cx='32' cy='32' r='16' fill='%23C8102E'/%3E%3Ccircle cx='32' cy='32' r='8' fill='%23FACC15'/%3E%3C/svg%3E" />
+  <link href="https://fonts.googleapis.com/css2?family=Barlow+Condensed:ital,wght@0,500;0,600;0,700;0,800;1,600;1,700;1,800&family=Barlow:wght@400;500;600;700&display=swap" rel="stylesheet" />
+  <link rel="icon" type="image/svg+xml" href="/img/okzar-icon.svg" />
   <link rel="stylesheet" href="/css/style.css" />
   <link rel="stylesheet" href="/css/game.css" />
   <link rel="stylesheet" href="/css/report.css" />
@@ -24,9 +24,9 @@
        ====================================================================== -->
   <div id="admin-auth-gate" class="app-shell" style="max-width:480px; padding-top:46px;">
     <section class="hero-banner" style="text-align:center;">
-      <div class="turkish-flag-tag" style="justify-content:center; margin-bottom:8px;">MSÜ DENİZ ASTSUBAY MYO</div>
+      <img src="/img/okzar-logo.svg" alt="OKZAR" width="548" height="108" style="width:min(280px, 80%); height:auto; margin-bottom:12px;" />
       <h1>Yönetici Komuta Paneli</h1>
-      <p>Dr. Yasin Gökşin — Y·G APEX™ Okçuluk Yönetim &amp; Bulut Sistemi</p>
+      <p>Müsabaka, antrenman ve bulut yönetimi</p>
     </section>
 
     <section class="entry-card">
@@ -48,27 +48,15 @@
     <!-- Top Header -->
     <header class="top-ribbon">
       <div class="crest-block">
-        <svg class="crest-svg" viewBox="0 0 64 64" fill="none" xmlns="http://www.w3.org/2000/svg" aria-hidden="true">
-          <circle cx="32" cy="32" r="30" fill="#071224" stroke="#D4AF37" stroke-width="2.2"/>
-          <circle cx="32" cy="32" r="24" stroke="#C8102E" stroke-width="1.4" stroke-dasharray="3 2"/>
-          <line x1="32" y1="20" x2="32" y2="49" stroke="#F5DE8A" stroke-width="2.6" stroke-linecap="round"/>
-          <line x1="25" y1="25.5" x2="39" y2="25.5" stroke="#D4AF37" stroke-width="2.2" stroke-linecap="round"/>
-          <path d="M19.5 40.5c2 6.8 7 9.8 12.5 9.8s10.5-3 12.5-9.8" stroke="#F5DE8A" stroke-width="2.5" stroke-linecap="round" fill="none"/>
-          <line x1="18" y1="46" x2="46" y2="18" stroke="#C8102E" stroke-width="1.8" stroke-linecap="round"/>
-          <circle cx="32" cy="34" r="3.4" fill="#FACC15" stroke="#071224" stroke-width="1.2"/>
-        </svg>
+        <img class="crest-svg" src="/img/okzar-icon.svg" alt="" />
         <div class="crest-text">
-          <div class="crest-org">MSÜ DENİZ ASTSUBAY MYO • YÖNETİCİ KOMUTA PANELİ</div>
-          <div id="admin-session-heading" class="crest-title">MSÜ DAMYO Okçuluk</div>
+          <div class="crest-org">Yönetici Komuta Paneli</div>
+          <div id="admin-session-heading" class="crest-title">OKZAR</div>
         </div>
       </div>
 
       <div class="ribbon-actions" style="flex-wrap:wrap;">
         <span id="adm-live-clock" class="brand-pill mono" style="cursor:default; border-color:rgba(212,175,55,0.38); color:var(--gold-300);">📅 —</span>
-        <span class="brand-pill" style="cursor:default;">
-          <span class="dot-mark"></span>
-          <span>Y·G APEX™ • DR. YASİN GÖKŞİN</span>
-        </span>
         <button type="button" id="open-projector-btn" class="btn-secondary"><svg class="ico" aria-hidden="true"><use href="/img/icons.svg#screen"/></svg> Projeksiyon Ekranı</button>
         <button type="button" id="quick-drive-sync-btn" class="btn-secondary" style="border-color:rgba(52,211,153,0.45); color:#6ee7b7;"><svg class="ico" aria-hidden="true"><use href="/img/icons.svg#cloud"/></svg> Drive'a Kaydet</button>
         <a href="/" class="btn-secondary" style="text-decoration:none;"><svg class="ico" aria-hidden="true"><use href="/img/icons.svg#target"/></svg> Sporcu Ekranı</a>
@@ -238,7 +226,7 @@
         <div class="panel-card">
           <h2 style="margin:0 0 6px; font-family:var(--font-display); font-size:1.15rem; color:var(--gold-300);">☁️ Google Drive Otomatik Bulut Hafıza</h2>
           <p style="margin:0 0 14px; font-size:0.85rem; color:var(--text-secondary);">
-            Tüm müsabaka ve antrenman puanlarını doğrudan kişisel Google Drive'ınızdaki <strong>MSU_DAMYO_Okculuk_Kayitlari</strong> klasörüne canlı Google E-Tablo (Sheets) + geri yüklenebilir JSON yedeği olarak kaydedin.
+            Tüm müsabaka ve antrenman puanlarını doğrudan kişisel Google Drive'ınızdaki <strong>OKZAR_Kayitlari</strong> klasörüne canlı Google E-Tablo (Sheets) + geri yüklenebilir JSON yedeği olarak kaydedin.
           </p>
 
           <form id="drive-config-form">
@@ -327,7 +315,7 @@
               <div>
                 <label for="setting-join-code" class="form-section-label" style="color:var(--gold-300);">🔑 Sporcu Katılım Şifresi / Oturum Kodu</label>
                 <div style="display:flex; gap:8px;">
-                  <input id="setting-join-code" class="input-field mono" type="text" maxlength="24" placeholder="Örn: DAMYO26" style="text-transform:uppercase; letter-spacing:0.08em;" />
+                  <input id="setting-join-code" class="input-field mono" type="text" maxlength="24" placeholder="Örn: OKZAR26" style="text-transform:uppercase; letter-spacing:0.08em;" />
                   <button type="button" id="gen-join-code-btn" class="btn-secondary" style="white-space:nowrap;">🎲 Kod Üret</button>
                 </div>
               </div>
@@ -611,7 +599,7 @@
     <div class="modal-card" style="width:min(980px, 98vw); max-height:92vh; overflow-y:auto;">
       <div class="modal-header" style="position:sticky; top:0; background:rgba(7,18,36,0.96); z-index:5; padding-bottom:10px; border-bottom:1px solid var(--border-subtle);">
         <div>
-          <div style="font-size:0.72rem; letter-spacing:0.14em; color:var(--gold-400); font-weight:700;">Y·G APEX™ • YÖNETİCİYE ÖZEL SPORCU PERFORMANS ANALİZİ</div>
+          <div style="font-size:0.72rem; letter-spacing:0.14em; color:var(--gold-400); font-weight:700;">YÖNETİCİYE ÖZEL SPORCU PERFORMANS ANALİZİ</div>
           <div id="anl-modal-name" style="font-family:var(--font-display); font-size:1.35rem; font-weight:700; color:#fff;">—</div>
           <div id="anl-modal-sub" style="font-size:0.8rem; color:var(--text-secondary);">—</div>
         </div>
@@ -627,7 +615,7 @@
 
       <!-- Sports-Science Automated Coaching Insights -->
       <div style="padding:12px 14px; border-radius:12px; background:rgba(212,175,55,0.09); border:1px solid rgba(212,175,55,0.34); margin-bottom:14px;">
-        <div class="form-section-label" style="margin-bottom:6px; color:var(--gold-300);">🧠 Y·G APEX™ Spor Bilimleri Otomatik Değerlendirme</div>
+        <div class="form-section-label" style="margin-bottom:6px; color:var(--gold-300);">🧠 Spor Bilimleri Otomatik Değerlendirme</div>
         <ul id="anl-modal-insights" style="margin:0; padding-left:18px; font-size:0.84rem; color:#f1f5f9; display:grid; gap:5px;"></ul>
       </div>
 
@@ -694,7 +682,6 @@
   <div id="projector-overlay" class="projector-overlay hidden">
     <div class="projector-head">
       <div>
-        <div class="crest-org">MSÜ Deniz Astsubay Meslek Yüksekokulu Okçuluk Takımı</div>
         <h2 id="proj-session-title">Canlı Skor Tablosu</h2>
       </div>
       <div class="projector-controls">
@@ -712,8 +699,8 @@
     <div id="projector-brackets" class="projector-brackets hidden"></div>
 
     <div class="projector-brand-ticker">
-      <span>Y·G APEX™</span>
-      <span>Dr. Yasin Gökşin, Sports Science &amp; Precision Systems</span>
+      <img src="/img/okzar-logo.svg" alt="OKZAR" width="548" height="108" />
+      <span lang="en">Aim. Release. Rule.</span>
     </div>
   </div>
 

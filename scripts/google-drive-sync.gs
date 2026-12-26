@@ -1,8 +1,7 @@
 /**
  * ============================================================================
- * MSÜ Deniz Astsubay Meslek Yüksekokulu — Okçuluk Takımı Skor Sistemi
+ * OKZAR Canlı Okçuluk Skoru
  * Google Drive Bulut Hafıza Köprüsü (Google Apps Script)
- * Brand: Y·G APEX™ — Designed by Dr. Yasin Gökşin
  * ============================================================================
  *
  * KURULUM (Sadece 1 kez, ~60 saniye):
@@ -10,18 +9,18 @@
  * 2. "Yeni Proje" oluşturun ve bu kodun tamamını yapıştırın.
  * 3. Sağ üstte "Dağıt" (Deploy) -> "Yeni Dağıtım" (New deployment) tıklayın.
  * 4. Tür olarak "Web uygulaması" (Web app) seçin:
- *      - Açıklama: MSU DAMYO Okculuk Bulut Kayit
+ *      - Açıklama: OKZAR Bulut Kayit
  *      - Yürütülecek kişi: Ben (Me)
  *      - Erişimi olan kişiler: Herkes (Anyone)
  * 5. "Dağıt" deyip izinleri onaylayın ve verilen Web Uygulaması URL'sini kopyalayın.
  * 6. Uygulamadaki Yönetici Paneli -> "Google Drive Bulut Hafıza" bölümüne yapıştırın.
  *
  * NE YAPAR?
- * - Google Drive'ınızda otomatik olarak "MSU_DAMYO_Okculuk_Kayitlari" klasörü açar.
+ * - Google Drive'ınızda otomatik olarak "OKZAR_Kayitlari" klasörü açar.
  * - Her kayıt/güncellemede:
- *     1) "MSU_DAMYO_Okculuk_Skor_Tablosu" Google E-Tablosunu canlı günceller
+ *     1) "OKZAR_Skor_Tablosu" Google E-Tablosunu canlı günceller
  *        (Müsabaka, Antrenman ve Özet sekmeleri ayrı ayrı, stil sıralı!)
- *     2) "msu_damyo_latest_backup.json" tam yedek dosyasını günceller
+ *     2) "okzar_latest_backup.json" tam yedek dosyasını günceller
  *        (Render yeniden başlasa bile tek tıkla Drive'dan geri yüklenebilir!)
  *     3) Oturum arşivlendiğinde tarih damgalı kalıcı JSON arşivi kaydeder.
  * - Son atışından 24 saat geçen kayıtları kalıcı arşive alır:
@@ -33,9 +32,14 @@
  * Böylece web uygulaması URL'si değişmez.
  */
 
-var FOLDER_NAME = 'MSU_DAMYO_Okculuk_Kayitlari';
-var SHEET_NAME = 'MSU_DAMYO_Okculuk_Skor_Tablosu';
-var BACKUP_JSON_NAME = 'msu_damyo_latest_backup.json';
+var FOLDER_NAME = 'OKZAR_Kayitlari';
+var SHEET_NAME = 'OKZAR_Skor_Tablosu';
+var BACKUP_JSON_NAME = 'okzar_latest_backup.json';
+// Uygulamanın eski adıyla açılmış dosyalar ilk kullanımda yeni ada taşınır.
+var LEGACY_NAMES = {};
+LEGACY_NAMES[FOLDER_NAME] = 'MSU_DAMYO_Okculuk_Kayitlari';
+LEGACY_NAMES[SHEET_NAME] = 'MSU_DAMYO_Okculuk_Skor_Tablosu';
+LEGACY_NAMES[BACKUP_JSON_NAME] = 'msu_damyo_latest_backup.json';
 var ARCHIVE_VERSION = 1;
 var ARCHIVE_TAB = 'Kalıcı Arşiv';
 var ARCHIVE_FILE_PATTERN = /^Atis_Arsivi_(\d{4}-\d{2})\.json$/;
@@ -52,11 +56,27 @@ function getOrCreateFolder_() {
   if (folders.hasNext()) {
     return folders.next();
   }
+  var legacy = DriveApp.getFoldersByName(LEGACY_NAMES[FOLDER_NAME]);
+  if (legacy.hasNext()) {
+    return legacy.next().setName(FOLDER_NAME);
+  }
   return DriveApp.createFolder(FOLDER_NAME);
 }
 
+function filesByName_(folder, name) {
+  var files = folder.getFilesByName(name);
+  if (files.hasNext() || !LEGACY_NAMES[name]) {
+    return files;
+  }
+  var legacy = folder.getFilesByName(LEGACY_NAMES[name]);
+  if (legacy.hasNext()) {
+    legacy.next().setName(name);
+  }
+  return folder.getFilesByName(name);
+}
+
 function getOrCreateSpreadsheet_(folder) {
-  var files = folder.getFilesByName(SHEET_NAME);
+  var files = filesByName_(folder, SHEET_NAME);
   if (files.hasNext()) {
     return SpreadsheetApp.openById(files.next().getId());
   }
@@ -115,7 +135,7 @@ function writeSheetTab_(ss, tabName, rows) {
 
 function saveJsonFile_(folder, fileName, jsonObj) {
   var content = JSON.stringify(jsonObj, null, 2);
-  var files = folder.getFilesByName(fileName);
+  var files = filesByName_(folder, fileName);
   if (files.hasNext()) {
     var file = files.next();
     file.setContent(content);
@@ -322,7 +342,7 @@ function doGet(e) {
     var folder = getOrCreateFolder_();
 
     if (action === 'restore') {
-      var files = folder.getFilesByName(BACKUP_JSON_NAME);
+      var files = filesByName_(folder, BACKUP_JSON_NAME);
       if (!files.hasNext()) {
         return ContentService
           .createTextOutput(JSON.stringify({ ok: false, error: 'Drive üzerinde yedek dosyası bulunamadı.' }))
@@ -351,7 +371,7 @@ function doGet(e) {
     return ContentService
       .createTextOutput(JSON.stringify({
         ok: true,
-        service: 'MSU DAMYO Okçuluk Google Drive Köprüsü (Y·G APEX)',
+        service: 'OKZAR Google Drive Köprüsü',
         folderUrl: folder.getUrl()
       }))
       .setMimeType(ContentService.MimeType.JSON);

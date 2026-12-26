@@ -66,8 +66,9 @@
   /** 1080x1350 sonuç görseli */
   async function drawPoster({ athlete, discipline, rankInfo }) {
     const font = (style, size) => `${style} ${size}px "Barlow Condensed"`;
-    const [art] = await Promise.all([
+    const [art, logo] = await Promise.all([
       loadImage('/img/keyart-portrait.webp'),
+      loadImage('/img/okzar-logo.svg'),
       ...['italic 800', '700', '600'].map((s) => document.fonts.load(font(s, 40), 'ĞÜŞİÖÇğüşıöç')),
     ]);
     const canvas = document.createElement('canvas');
@@ -109,15 +110,15 @@
       text(String(value), 64 + i * 238, 1236, '700', 74, '#fff');
       text(label, 64 + i * 238, 1274, '600', 34, '#c4d0e4');
     });
-    text('MSÜ Deniz Astsubay MYO Okçuluk Takımı', 64, 1322, '600', 30, '#8d9cb6');
-    text('Y·G APEX™', 1016, 1322, '700', 30, '#ffc928', { align: 'right' });
+    g.drawImage(logo, 60, 1290, 223, 44);
+    text('Aim. Release. Rule.', 1016, 1324, '600', 34, '#c4d0e4', { align: 'right' });
     return new Promise((resolve, reject) => canvas.toBlob((blob) => (blob ? resolve(blob) : reject(new Error('Görsel oluşturulamadı'))), 'image/jpeg', 0.92));
   }
 
   async function share(button, showToast) {
     button.disabled = true;
     try {
-      const file = new File([await drawPoster(shown)], 'okculuk-sonucum.jpg', { type: 'image/jpeg' });
+      const file = new File([await drawPoster(shown)], 'okzar-sonucum.jpg', { type: 'image/jpeg' });
       if (navigator.canShare?.({ files: [file] })) {
         await navigator.share({ files: [file] });
         return;

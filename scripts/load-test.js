@@ -36,7 +36,7 @@ function emitAck(socket, event, payload) {
 }
 
 async function runTests() {
-  console.log(`\n🧪 Starting MSÜ DAMYO Okçuluk automated verification against ${BASE_URL}...\n`);
+  console.log(`\n🧪 Starting OKZAR automated verification against ${BASE_URL}...\n`);
 
   // 1. Health & Config
   const health = await (await fetch(`${BASE_URL}/api/health`)).json();
@@ -216,7 +216,7 @@ async function runTests() {
     await fetch(`${BASE_URL}/api/system/public-url`, {
       method: 'POST',
       headers: { 'Content-Type': 'application/json' },
-      body: JSON.stringify({ url: 'https://demo-damyo.trycloudflare.com' }),
+      body: JSON.stringify({ url: 'https://demo-okzar.trycloudflare.com' }),
     })
   ).json();
   assert.strictEqual(regUrlResp.ok, true, 'Loopback public-url registration must succeed');
@@ -225,7 +225,7 @@ async function runTests() {
     await fetch(`${BASE_URL}/api/admin/settings`, {
       method: 'PUT',
       headers: { 'Content-Type': 'application/json', 'x-admin-token': adminToken },
-      body: JSON.stringify({ joinCode: 'DAMYO26', requireJoinCode: true }),
+      body: JSON.stringify({ joinCode: 'OKZAR26', requireJoinCode: true }),
     })
   ).json();
   assert.strictEqual(setCodeResp.ok, true);
@@ -235,7 +235,7 @@ async function runTests() {
   assert.strictEqual(qrWithCode.activeMode, 'online', 'QR must prioritize registered public HTTPS URL');
   assert.strictEqual(
     qrWithCode.url,
-    'https://demo-damyo.trycloudflare.com/?code=DAMYO26',
+    'https://demo-okzar.trycloudflare.com/?code=OKZAR26',
     'QR URL must embed active join code for automatic scan verification'
   );
 
@@ -250,7 +250,7 @@ async function runTests() {
     await fetch(`${BASE_URL}/api/verify-join-code`, {
       method: 'POST',
       headers: { 'Content-Type': 'application/json' },
-      body: JSON.stringify({ code: 'damyo26' }),
+      body: JSON.stringify({ code: 'okzar26' }),
     })
   ).json();
   assert.strictEqual(goodCodeVerify.ok, true, 'Case-insensitive join code must pass');
@@ -267,7 +267,7 @@ async function runTests() {
     name: 'Şifreli Katılım',
     mode: 'competition',
     disciplineId: 'recurve_indoor',
-    joinCode: 'DAMYO26',
+    joinCode: 'OKZAR26',
   });
   assert.strictEqual(acceptedJoin.ok, true, 'Athlete with valid join code must succeed');
   sCode.disconnect();

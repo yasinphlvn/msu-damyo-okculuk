@@ -11,8 +11,8 @@ if (Test-Path -LiteralPath $oldLnk) {
 }
 
 # Create direct 7/24 Online HTTPS Desktop shortcuts (zero terminal window!)
-$adminShortcut = Join-Path $desktop 'MSU DAMYO Okculuk (Yonetici Paneli).url'
-$athleteShortcut = Join-Path $desktop 'MSU DAMYO Okculuk (Sporcu Ekrani).url'
+$adminShortcut = Join-Path $desktop 'OKZAR (Yonetici Paneli).url'
+$athleteShortcut = Join-Path $desktop 'OKZAR (Sporcu Ekrani).url'
 
 @"
 [InternetShortcut]

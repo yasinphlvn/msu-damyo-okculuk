@@ -51,7 +51,7 @@
     }
     el.querySelector('b').innerHTML = title
       ? `<strong>${escapeHtml(title)}</strong><small>${escapeHtml(sub)}</small>`
-      : '<strong>Y·G <span>APEX</span></strong>';
+      : '<img src="/img/okzar-logo.svg" alt="" width="548" height="108">';
     el.classList.toggle('titled', Boolean(title));
     el.classList.remove('run');
     void el.offsetWidth;
