@@ -1241,7 +1241,23 @@ app.use((req, res, next) => {
 });
 
 app.use(express.json({ limit: '5mb' }));
-app.use(express.static(path.join(__dirname, 'public')));
+// Phones must ask for the current file every time (unchanged files still answer 304)
+const PUBLIC_DIR = path.join(__dirname, 'public');
+app.use(express.static(PUBLIC_DIR, { setHeaders: (res) => res.setHeader('Cache-Control', 'no-cache') }));
+
+// Changes with every interface release; open pages compare it on reconnect and refresh themselves
+const APP_VERSION = (() => {
+  const hash = crypto.createHash('sha256');
+  const addDir = (dir) => {
+    for (const entry of fs.readdirSync(dir, { withFileTypes: true }).sort((a, b) => (a.name < b.name ? -1 : 1))) {
+      const file = path.join(dir, entry.name);
+      if (entry.isDirectory()) addDir(file);
+      else hash.update(entry.name).update(fs.readFileSync(file));
+    }
+  };
+  addDir(PUBLIC_DIR);
+  return hash.digest('hex').slice(0, 12);
+})();
 
 // Persistent HMAC-signed Admin Auth Tokens (survive restarts & mobile reconnects; auto-invalidate on PIN change)
 const revokedAdminTokens = new Set();
@@ -2670,6 +2686,8 @@ io.on('connection', (socket) => {
   }
 
   const NOT_OWNER_ERROR = 'Bu skor kartını yalnızca sahibi değiştirebilir. Kart sizinse sayfayı yenileyip tekrar deneyin.';
+
+  socket.emit('app:version', APP_VERSION);
 
   // Send immediate live snapshot to any new connection
   socket.emit('leaderboards:update', buildAllLeaderboards());

@@ -112,6 +112,7 @@
     currentArrows: [],
     editingEndNumber: null,
     activeTab: 'scoring',
+    tabAfterJoin: 'scoring',
     lbMode: 'competition',
     lbDiscipline: 'recurve_indoor',
 
@@ -1125,7 +1126,8 @@
         els.athleteView.classList.remove('hidden');
         els.athleteBottomNav.classList.remove('hidden');
 
-        if (!sameCard) switchAthleteTab('scoring');
+        if (!sameCard) switchAthleteTab(App.tabAfterJoin);
+        App.tabAfterJoin = 'scoring';
         renderAthleteWorkspace();
         renderTargetMarkers();
         window.ArcheryMatch.render();
@@ -1285,6 +1287,16 @@
       els.adminLoginForm.classList.remove('hidden');
       els.athleteJoinForm.classList.add('hidden');
       els.adminPinInput.focus();
+    });
+
+    $('entry-duel-btn').addEventListener('click', () => {
+      window.ArcherySound.unlock();
+      window.ArcherySound.playClick();
+      App.tabAfterJoin = 'duel';
+      els.tabAthleteEntry.click();
+      $('entry-duel-hint').textContent = 'Tamam! Adını yaz, kategorini seç ve atışa başla; düello ekranı açılacak.';
+      if (!window.ArcheryProfile.getToken() && !els.athleteNameInput.value) els.athleteNameInput.focus();
+      else els.athleteJoinForm.scrollIntoView({ behavior: 'smooth' });
     });
 
     // Play Mode Selection (Competition vs Training)
@@ -1545,6 +1557,10 @@
       timeout: 20000,
     });
 
+    window.AppUpdate.watch(App.socket, {
+      // Girilen oklar ve seriler telefonda saklıdır; yalnızca açık arena ve yazılan form bozulmasın
+      autoReload: () => $('duel-arena').classList.contains('hidden') && !document.activeElement?.matches('input, textarea, select'),
+    });
     App.socket.on('connect', () => {
       // Auto-resume saved athlete session seamlessly on reload/reconnect
       const savedRaw = safeStore.get(STORAGE_KEY);

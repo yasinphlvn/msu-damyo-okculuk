@@ -172,3 +172,9 @@ body.duel-open { overflow: hidden; }
   .duel-challenge .duel-timer i, .duel-result .duel-timer i { animation: none !important; }
   .duel-arena.shake .duel-stage, .duel-arena.shake .duel-intro { animation: none; }
 }
+
+/* ---- Giriş ekranındaki düello kartı ---- */
+.entry-duel { display: flex; align-items: center; gap: 14px; width: 100%; margin-bottom: 14px; padding: 14px 16px; text-align: left; color: #fff; border-radius: var(--radius-lg); border: 1px solid var(--gold-400); background: linear-gradient(105deg, #a30d27 0 19%, #f5de8a 19% 19.8%, #17449f 19.8%); }
+.entry-duel-icon { font-size: 2rem; }
+.entry-duel strong { display: block; font-family: var(--font-display); font-size: 1.15rem; }
+.entry-duel small { font-size: 0.82rem; }
