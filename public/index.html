@@ -3,8 +3,8 @@
 <head>
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover" />
-  <title>MSÜ Deniz Astsubay MYO Okçuluk — Canlı Skor Sistemi | Y·G APEX™</title>
-  <meta name="description" content="Milli Savunma Üniversitesi Deniz Astsubay Meslek Yüksekokulu Okçuluk Takımı canlı müsabaka, antrenman, World Archery kategori sıralama ve Google Drive bulut skor sistemi. Y·G APEX™ — Dr. Yasin Gökşin." />
+  <title>OKZAR: Aim. Release. Rule.</title>
+  <meta name="description" content="OKZAR: okçuluk için canlı müsabaka, antrenman, düello ve World Archery sıralaması." />
   <meta name="theme-color" content="#050914" />
   <meta name="apple-mobile-web-app-capable" content="yes" />
   <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent" />
@@ -12,8 +12,8 @@
   <link rel="manifest" href="/manifest.json" />
   <link rel="preconnect" href="https://fonts.googleapis.com" />
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
-  <link href="https://fonts.googleapis.com/css2?family=Barlow+Condensed:ital,wght@0,500;0,600;0,700;0,800;1,600;1,700;1,800&family=Barlow:wght@400;500;600;700&family=Cinzel:wght@600;700&display=swap" rel="stylesheet" />
-  <link rel="icon" type="image/svg+xml" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 64 64'%3E%3Ccircle cx='32' cy='32' r='30' fill='%23071224' stroke='%23D4AF37' stroke-width='4'/%3E%3Ccircle cx='32' cy='32' r='16' fill='%23C8102E'/%3E%3Ccircle cx='32' cy='32' r='8' fill='%23FACC15'/%3E%3C/svg%3E" />
+  <link href="https://fonts.googleapis.com/css2?family=Barlow+Condensed:ital,wght@0,500;0,600;0,700;0,800;1,600;1,700;1,800&family=Barlow:wght@400;500;600;700&display=swap" rel="stylesheet" />
+  <link rel="icon" type="image/svg+xml" href="/img/okzar-icon.svg" />
   <link rel="stylesheet" href="/css/style.css" />
   <link rel="stylesheet" href="/css/game.css" />
   <link rel="stylesheet" href="/css/duel.css" />
@@ -21,44 +21,15 @@
 </head>
 <body>
   <!-- ======================================================================
-       LUXURY CINEMATIC BRAND INTRO: Y·G APEX™ (DR. YASİN GÖKŞİN)
+       OKZAR AÇILIŞI
        ====================================================================== -->
-  <div id="brand-intro" class="intro-overlay" role="dialog" aria-label="Y·G APEX Marka Açılışı">
-    <div class="intro-ambient-beam left" aria-hidden="true"></div>
-    <div class="intro-ambient-beam right" aria-hidden="true"></div>
-    <div class="intro-shimmer-field" aria-hidden="true"></div>
-
+  <div id="brand-intro" class="intro-overlay" role="dialog" aria-label="OKZAR açılışı">
+    <div class="intro-art" aria-hidden="true"></div>
     <div class="intro-stage">
-      <div class="intro-institution-top">MİLLİ SAVUNMA ÜNİVERSİTESİ • DENİZ ASTSUBAY MYO</div>
-
-      <div class="intro-reticle-wrap">
-        <svg class="intro-sight-svg" viewBox="0 0 200 200" fill="none" aria-hidden="true">
-          <circle cx="100" cy="100" r="92" stroke="rgba(212,175,55,0.22)" stroke-width="1" stroke-dasharray="2 6"/>
-          <circle cx="100" cy="100" r="78" stroke="rgba(245,222,138,0.16)" stroke-width="1"/>
-          <line x1="100" y1="2" x2="100" y2="20" stroke="#E8C75E" stroke-width="1.6"/>
-          <line x1="100" y1="180" x2="100" y2="198" stroke="#E8C75E" stroke-width="1.6"/>
-          <line x1="2" y1="100" x2="20" y2="100" stroke="#C8102E" stroke-width="1.6"/>
-          <line x1="180" y1="100" x2="198" y2="100" stroke="#C8102E" stroke-width="1.6"/>
-        </svg>
-        <div class="intro-ring outer"></div>
-        <div class="intro-ring mid"></div>
-        <div class="intro-shockwave"></div>
-        <div class="intro-arrow-streak"></div>
-        <div class="intro-impact-flash"></div>
-        <div class="intro-monogram">
-          <span>Y·G</span>
-        </div>
-      </div>
-
-      <h2 class="intro-brand-title">Y·G <span>APEX</span>™</h2>
-      <div class="intro-brand-sub">SPORTS SCIENCE &amp; PRECISION SYSTEMS</div>
-      <div class="intro-divider"></div>
-      <div class="intro-tagline">PRECISION IN EVERY FLIGHT.</div>
-      <div class="intro-architect">
-        <span>★</span>
-        <span>ARCHITECTED BY DR. YASİN GÖKŞİN</span>
-        <span>★</span>
-      </div>
+      <svg class="intro-logo" role="img" aria-label="OKZAR" xmlns="http://www.w3.org/2000/svg" viewBox="-14 -4 548 108"><defs><mask id="intro-o" maskUnits="userSpaceOnUse" x="-10" y="-10" width="150" height="120"><rect x="-10" y="-10" width="150" height="120" fill="#fff"/><path d="M46 50L77 34.5V43H130V57H77V65.5Z" fill="#000"/></mask><mask id="intro-w" maskUnits="userSpaceOnUse" x="100" y="-10" width="450" height="120"><rect x="100" y="-10" width="450" height="120" fill="#fff"/><rect x="100" y="43" width="450" height="14" fill="#000"/></mask></defs>
+        <g transform="translate(12 0) skewX(-12)"><g mask="url(#intro-o)"><g class="intro-target"><circle cx="50" cy="50" r="50" fill="#fff"/><circle cx="50" cy="50" r="39" fill="#1b63d6"/><circle cx="50" cy="50" r="29" fill="#e01b36"/><circle cx="50" cy="50" r="17" fill="#ffc928"/></g></g><g mask="url(#intro-w)" fill="#fff" fill-rule="evenodd"><g transform="translate(112 0)"><path class="intro-letter" d="M0 0H26V36L54 0H86L50 47L88 100H56L26 60V100H0Z"/></g><g transform="translate(206 0)"><path class="intro-letter" d="M0 0H82V24L36 76H82V100H0V76L46 24H0Z"/></g><g transform="translate(292 0)"><path class="intro-letter" d="M34 0H62L96 100H68L62 80H34L28 100H0ZM40 60H56L48 32Z"/></g><g transform="translate(396 0)"><path class="intro-letter" d="M0 0H54Q86 0 86 32Q86 54 66 61L90 100H60L40 64H26V100H0ZM26 22V43H50Q58 43 58 32.5Q58 22 50 22Z"/></g></g><path class="intro-arrow" d="M54 50L72 41V47.5H488L500 36H530L518 50L530 64H500L488 52.5H72V59Z" fill="#ffc928"/></g>
+      </svg>
+      <p class="intro-slogan" lang="en"><span>Aim.</span> <span>Release.</span> <span>Rule.</span></p>
     </div>
 
     <div class="intro-controls">
@@ -97,36 +68,15 @@
       <div class="menu-art" aria-hidden="true"></div>
 
       <header class="menu-bar">
-        <svg class="crest-svg" viewBox="0 0 64 64" fill="none" xmlns="http://www.w3.org/2000/svg" aria-hidden="true">
-          <circle cx="32" cy="32" r="30" fill="#071224" stroke="#D4AF37" stroke-width="2.2"/>
-          <circle cx="32" cy="32" r="24" stroke="#C8102E" stroke-width="1.4" stroke-dasharray="3 2"/>
-          <circle cx="32" cy="32" r="15" stroke="#E8C75E" stroke-width="1.3" opacity="0.65"/>
-          <!-- Subtle Crescent & Star Crown -->
-          <path d="M30.5 9.2a4.6 4.6 0 1 0 3.7 7.3 3.7 3.7 0 1 1-3.7-7.3Z" fill="#E8C75E"/>
-          <polygon points="35.6,11.6 36.2,13.1 37.8,13.1 36.5,14.1 37,15.6 35.6,14.7 34.3,15.6 34.8,14.1 33.5,13.1 35.1,13.1" fill="#F5DE8A"/>
-          <!-- Naval Anchor Spine & Flukes -->
-          <line x1="32" y1="20" x2="32" y2="49" stroke="#F5DE8A" stroke-width="2.6" stroke-linecap="round"/>
-          <line x1="25" y1="25.5" x2="39" y2="25.5" stroke="#D4AF37" stroke-width="2.2" stroke-linecap="round"/>
-          <path d="M19.5 40.5c2 6.8 7 9.8 12.5 9.8s10.5-3 12.5-9.8" stroke="#F5DE8A" stroke-width="2.5" stroke-linecap="round" fill="none"/>
-          <polygon points="18.5,38.5 22.8,41.2 19,43.5" fill="#F5DE8A"/>
-          <polygon points="45.5,38.5 41.2,41.2 45,43.5" fill="#F5DE8A"/>
-          <!-- Crossed Modern Archery Arrows -->
-          <line x1="18" y1="46" x2="46" y2="18" stroke="#C8102E" stroke-width="1.8" stroke-linecap="round"/>
-          <polygon points="47.5,16.5 42.6,17.8 46.2,21.4" fill="#FACC15"/>
-          <circle cx="32" cy="34" r="3.4" fill="#FACC15" stroke="#071224" stroke-width="1.2"/>
-        </svg>
-        <div class="crest-text">
-          <div class="crest-org">MSÜ Deniz Astsubay MYO</div>
-          <div class="crest-title">Okçuluk Takımı</div>
-        </div>
+        <span class="live-status-tag"><span class="live-dot"></span><span id="entry-live-count">Canlı Sistem Hazır</span></span>
         <button type="button" class="icon-btn sound-toggle" aria-label="Sesi aç veya kapat"><svg class="ico" aria-hidden="true"><use href="/img/icons.svg#sound-on"/></svg></button>
       </header>
 
       <!-- Menu -->
       <section id="step-menu" class="menu">
         <div class="menu-head">
-          <span class="live-status-tag"><span class="live-dot"></span><span id="entry-live-count">Canlı Sistem Hazır</span></span>
-          <h1 id="entry-session-title" class="menu-title">MSÜ DAMYO Okçuluk</h1>
+          <h1><img class="menu-logo" src="/img/okzar-logo.svg" alt="OKZAR" width="548" height="108" /></h1>
+          <p id="entry-session-title" class="menu-session"></p>
         </div>
 
         <div class="menu-tiles">
@@ -160,7 +110,7 @@
 
         <footer class="menu-foot">
           <button type="button" id="open-admin-btn"><svg class="ico" aria-hidden="true"><use href="/img/icons.svg#lock"/></svg> Yönetici</button>
-          <button type="button" id="open-brand-modal-btn">Y·G <span>APEX</span>™ · Dr. Yasin Gökşin</button>
+          <button type="button" id="open-brand-modal-btn">Tasarım: <span>Dr. Yasin Gökşin</span></button>
         </footer>
       </section>
 
@@ -186,7 +136,7 @@
             </div>
             <div>
               <label for="athlete-rank-input" class="form-section-label">Sınıf / Bölük (İsteğe Bağlı)</label>
-              <input id="athlete-rank-input" class="input-field" type="text" placeholder="Örn: Dz.Asb.Ögr. 2. Snf" maxlength="40" />
+              <input id="athlete-rank-input" class="input-field" type="text" placeholder="Örn: 2. Sınıf" maxlength="40" />
             </div>
           </div>
 
@@ -425,23 +375,19 @@
   </nav>
 
   <!-- ======================================================================
-       BRAND SHOWCASE MODAL: Y·G APEX™ — DR. YASİN GÖKŞİN
+       HAKKINDA
        ====================================================================== -->
-  <div id="brand-modal" class="modal-backdrop hidden" role="dialog" aria-modal="true" aria-label="Y·G APEX Marka Vitrini">
+  <div id="brand-modal" class="modal-backdrop hidden" role="dialog" aria-modal="true" aria-label="OKZAR hakkında">
     <div class="modal-card">
       <div class="modal-header">
-        <span class="turkish-flag-tag">★ RESMİ PERFORMANS TEKNOLOJİSİ</span>
+        <span class="turkish-flag-tag">HAKKINDA</span>
         <button type="button" id="close-brand-modal" class="icon-btn" aria-label="Kapat">✕</button>
       </div>
 
       <div class="brand-modal-hero">
-        <div class="brand-modal-logo">Y·G <span>APEX</span>™</div>
-        <div style="font-family:var(--font-display); font-size:0.78rem; letter-spacing:0.24em; color:var(--gold-300); margin-top:4px;">
-          SPORTS SCIENCE &amp; PRECISION SYSTEMS
-        </div>
-        <p style="margin:12px 0 0; font-size:0.88rem; color:#e2e8f0;">
-          <strong style="color:var(--gold-300);">Dr. Yasin Gökşin</strong> tarafından spor bilimleri disiplini, uluslararası okçuluk standartları ve modern dijital mühendislik vizyonuyla tasarlanmıştır.
-        </p>
+        <img src="/img/okzar-logo.svg" alt="OKZAR" width="548" height="108" />
+        <p class="brand-modal-slogan" lang="en">Aim. Release. Rule.</p>
+        <p>Tasarım ve geliştirme: <strong>Dr. Yasin Gökşin</strong>, Y·G APEX™</p>
       </div>
 
       <div class="brand-pillars">
@@ -460,7 +406,7 @@
       </div>
 
       <div style="display:flex; gap:10px; flex-wrap:wrap; margin-top:14px;">
-        <button type="button" id="replay-intro-btn" class="btn-primary" style="flex:1;">▶ Y·G APEX™ Açılış İntrosunu Sesli İzle</button>
+        <button type="button" id="replay-intro-btn" class="btn-primary" style="flex:1;">▶ Açılışı Sesli İzle</button>
         <button type="button" id="close-brand-modal-2" class="btn-secondary">Kapat</button>
       </div>
     </div>

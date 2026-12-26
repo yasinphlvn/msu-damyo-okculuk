@@ -7,7 +7,7 @@ $workTmp = Join-Path $baseDir 'msu-damyo-okculuk-tmp'
 $zipFile = Join-Path $baseDir 'msu-damyo-okculuk.zip'
 
 Write-Host "=======================================================================" -ForegroundColor Cyan
-Write-Host " MSU DAMYO Okculuk - Masaustu Kisayol & Online HTTPS Kurulumu" -ForegroundColor Yellow
+Write-Host " OKZAR - Masaustu Kisayol & Online HTTPS Kurulumu" -ForegroundColor Yellow
 Write-Host "=======================================================================" -ForegroundColor Cyan
 
 [Net.ServicePointManager]::SecurityProtocol = [Net.SecurityProtocolType]::Tls12
@@ -114,7 +114,7 @@ if (-not (Test-Path -LiteralPath $cfExe)) {
 
 # Point shortcut to cmd.exe /k so the window NEVER flashes and closes silently
 $desktop = [Environment]::GetFolderPath('Desktop')
-$lnkPath = Join-Path $desktop 'MSU DAMYO Okculuk Baslat.lnk'
+$lnkPath = Join-Path $desktop 'OKZAR Baslat.lnk'
 $cmdExe = Join-Path $env:SystemRoot 'System32\cmd.exe'
 $batPath = Join-Path $appDir 'START-FREE-ONLINE.bat'
 
@@ -123,7 +123,7 @@ $sc = $ws.CreateShortcut($lnkPath)
 $sc.TargetPath = $cmdExe
 $sc.Arguments = "/k `"$batPath`""
 $sc.WorkingDirectory = $appDir
-$sc.Description = 'MSU Deniz Astsubay MYO Okculuk Canli Skor Sistemi (Y.G APEX)'
+$sc.Description = 'OKZAR Canli Okculuk Skoru'
 $sc.IconLocation = 'shell32.dll,13'
 $sc.Save()
 
@@ -131,4 +131,4 @@ Write-Host ""
 Write-Host "[4/4] KURULUM TAMAMLANDI!" -ForegroundColor Green
 Write-Host "Proje klasoru    : $appDir" -ForegroundColor Cyan
 Write-Host "Masaustu kisayolu: $lnkPath" -ForegroundColor Green
-Write-Host "Artik masaustunuzdeki 'MSU DAMYO Okculuk Baslat' simgesine cift tiklayabilirsiniz." -ForegroundColor Yellow
+Write-Host "Artik masaustunuzdeki 'OKZAR Baslat' simgesine cift tiklayabilirsiniz." -ForegroundColor Yellow

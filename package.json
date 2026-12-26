@@ -1,7 +1,7 @@
 {
-  "name": "msu-damyo-okculuk",
+  "name": "okzar",
   "version": "1.0.0",
-  "description": "MSÜ Deniz Astsubay Meslek Yüksekokulu Okçuluk Takımı — Canlı Müsabaka, Antrenman, Sıralama ve Google Drive Bulut Skor Sistemi (Y·G APEX™ — Dr. Yasin Gökşin)",
+  "description": "OKZAR: canlı okçuluk müsabaka, antrenman, düello ve sıralama sistemi",
   "main": "server.js",
   "scripts": {
     "start": "node server.js",

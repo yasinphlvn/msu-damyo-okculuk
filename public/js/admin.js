@@ -1,6 +1,5 @@
 /* ==========================================================================
-   MSÜ Deniz Astsubay MYO Okçuluk — Admin Command Center Client
-   Brand Architecture: Y·G APEX™ — Dr. Yasin Gökşin
+   OKZAR: Admin Command Center Client
    ========================================================================== */
 
 (function () {
@@ -320,8 +319,8 @@
   function renderTopKPIs() {
     if (!Admin.leaderboards) return;
     const c = Admin.leaderboards.counts;
-    els.sessionHeading.textContent = Admin.leaderboards.sessionTitle || 'MSÜ DAMYO Okçuluk';
-    els.projSessionTitle.textContent = Admin.leaderboards.sessionTitle || 'MSÜ DAMYO Okçuluk';
+    els.sessionHeading.textContent = Admin.leaderboards.sessionTitle || 'OKZAR';
+    els.projSessionTitle.textContent = Admin.leaderboards.sessionTitle || 'OKZAR';
     els.kpiTotal.textContent = `${c.totalAthletes} / ${c.onlineCount}`;
     els.kpiComp.textContent = `${c.competition.total}`;
     els.kpiTrain.textContent = `${c.training.total}`;
@@ -795,7 +794,7 @@
   }
 
   async function shareInviteMessage() {
-    const title = Admin.meta?.settings?.sessionTitle || 'MSÜ DAMYO Okçuluk — Canlı Skor Sistemi';
+    const title = Admin.meta?.settings?.sessionTitle || 'OKZAR Canlı Skor';
     const url = Admin.qrInfo?.url || els.joinUrl.textContent || window.location.origin;
     const baseUrl = Admin.qrInfo?.baseUrl || window.location.origin;
     const activeCode = Admin.meta?.settings?.requireJoinCode ? Admin.meta?.settings?.joinCode : '';
@@ -830,7 +829,7 @@
   }
 
   function generateRandomJoinCode() {
-    const prefixes = ['DAMYO', 'OKCU', 'APEX', 'MSU'];
+    const prefixes = ['OKZAR', 'OKCU', 'HEDEF', 'ALTIN'];
     const p = prefixes[Math.floor(Math.random() * prefixes.length)];
     const n = String(Math.floor(100 + Math.random() * 900));
     return `${p}${n}`;
@@ -1201,16 +1200,16 @@
     // Exports & Imports
     const todayStamp = new Date().toISOString().slice(0, 10);
     els.exportCsvAllBtn.addEventListener('click', () =>
-      downloadAdminFile('/api/admin/export/csv?mode=all', `MSU_DAMYO_Okculuk_Tumu_${todayStamp}.csv`)
+      downloadAdminFile('/api/admin/export/csv?mode=all', `OKZAR_Tumu_${todayStamp}.csv`)
     );
     els.exportCsvCompBtn.addEventListener('click', () =>
-      downloadAdminFile('/api/admin/export/csv?mode=competition', `MSU_DAMYO_Okculuk_Musabaka_${todayStamp}.csv`)
+      downloadAdminFile('/api/admin/export/csv?mode=competition', `OKZAR_Musabaka_${todayStamp}.csv`)
     );
     els.exportCsvTrainBtn.addEventListener('click', () =>
-      downloadAdminFile('/api/admin/export/csv?mode=training', `MSU_DAMYO_Okculuk_Antrenman_${todayStamp}.csv`)
+      downloadAdminFile('/api/admin/export/csv?mode=training', `OKZAR_Antrenman_${todayStamp}.csv`)
     );
     els.exportJsonBtn.addEventListener('click', () =>
-      downloadAdminFile('/api/admin/export/json', `MSU_DAMYO_Okculuk_Yedek_${todayStamp}.json`)
+      downloadAdminFile('/api/admin/export/json', `OKZAR_Yedek_${todayStamp}.json`)
     );
 
     els.importJsonInput.addEventListener('change', async (e) => {
@@ -1385,7 +1384,7 @@
         const qs = getAnalyticsQueryString();
         const days = els.anlDaysSelect?.value || '30';
         const stamp = new Date().toISOString().slice(0, 10);
-        downloadAdminFile(`/api/admin/export/history-csv?${qs}`, `MSU_DAMYO_Gecmis_${days}Gun_${stamp}.csv`);
+        downloadAdminFile(`/api/admin/export/history-csv?${qs}`, `OKZAR_Gecmis_${days}Gun_${stamp}.csv`);
       });
     }
 
@@ -1965,7 +1964,7 @@
   function reportBannerHtml(title, subtitle) {
     return `
       <header class="report-banner">
-        <div class="report-org">MSÜ DENİZ ASTSUBAY MYO OKÇULUK TAKIMI • Y·G APEX™ (DR. YASİN GÖKŞİN)</div>
+        <img class="report-org" src="/img/okzar-logo.svg" alt="OKZAR" width="548" height="108">
         <h1>${escapeHtml(title)}</h1>
         <div class="report-sub">${escapeHtml(subtitle)}</div>
       </header>
@@ -1987,7 +1986,7 @@
             ? `
           <div class="report-kpis">${reportKpisHtml(rep)}</div>
           <div class="report-insights">
-            <div class="form-section-label">🧠 Y·G APEX™ Spor Bilimleri Otomatik Değerlendirme</div>
+            <div class="form-section-label">🧠 Spor Bilimleri Otomatik Değerlendirme</div>
             <ul>${reportInsightsHtml(rep)}</ul>
           </div>
           <div class="report-grid-2">
@@ -2116,7 +2115,7 @@
         ...(parts.analysis || parts.ends ? reports.map((r) => athleteReportHtml(r, parts)) : []),
         parts.history ? historyReportHtml(records) : '',
       ].join('');
-      openReportView(`PDF Önizleme: ${reports.length} sporcu`, 'MSU_DAMYO_Toplu_Analiz', html);
+      openReportView(`PDF Önizleme: ${reports.length} sporcu`, 'OKZAR_Toplu_Analiz', html);
     } catch (err) {
       showToast(err.message || 'PDF hazırlanamadı.', 'error');
     } finally {

@@ -26,7 +26,7 @@ fi
 
 chmod +x "$APP_DIR/START-FREE-ONLINE.command"
 
-SHORTCUT="$HOME/Desktop/MSU-DAMYO-Okculuk-Baslat.command"
+SHORTCUT="$HOME/Desktop/OKZAR-Baslat.command"
 cat > "$SHORTCUT" <<EOF
 #!/bin/bash
 cd "$APP_DIR"

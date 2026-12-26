@@ -13,15 +13,14 @@
 @keyframes artPush { from { transform: scale(1.22); } to { transform: scale(1); } }
 
 .menu-bar { display: flex; align-items: center; gap: 11px; }
-.menu-bar .crest-text { flex: 1; }
-.menu-bar .crest-org { color: #dbe4f3; }
+.menu-bar .live-status-tag { flex: 1; text-shadow: 0 1px 6px rgba(5, 9, 20, 0.9); }
 
 .menu { display: flex; flex-direction: column; gap: 12px; min-height: calc(100vh - 78px); min-height: calc(100svh - 78px); padding-bottom: env(safe-area-inset-bottom, 0px); }
 .app-shell:has(#entry-view:not(.hidden)) { padding-bottom: 10px; }
 .menu-head { margin-top: auto; padding-top: 180px; animation: riseIn 0.5s both; }
-.menu-title { margin: 4px 0 4px; font-family: var(--font-display); font-style: italic; font-weight: 800; font-size: clamp(2.5rem, 12vw, 4.4rem); line-height: 0.9; text-transform: uppercase; overflow-wrap: anywhere; text-wrap: balance; text-shadow: 0 3px 24px rgba(5, 9, 20, 0.9); }
-
-.menu-title small { display: block; font-size: 0.42em; font-weight: 700; line-height: 1.2; }
+.menu-head h1 { margin: 0; }
+.menu-logo { display: block; width: min(100%, 520px); height: auto; filter: drop-shadow(0 3px 18px rgba(5, 9, 20, 0.8)); }
+.menu-session { margin: 10px 0 4px; font-family: var(--font-display); font-weight: 600; font-size: 1.35rem; line-height: 1.15; color: #dbe4f3; overflow-wrap: anywhere; }
 
 .menu-tiles { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; }
 .tile { position: relative; display: flex; flex-direction: column; justify-content: flex-end; min-height: 118px; padding: 12px 14px; overflow: hidden; text-align: left; color: #fff; clip-path: polygon(0 0, calc(100% - 16px) 0, 100% 16px, 100% 100%, 16px 100%, 0 calc(100% - 16px)); transition: transform 0.14s, filter 0.14s; animation: riseIn 0.5s both; }
@@ -80,7 +79,7 @@
 .stinger.run i:nth-child(2) { animation-delay: 0.03s; animation-duration: 0.89s; }
 .stinger.run i:nth-child(3) { animation-delay: 0.06s; animation-duration: 0.83s; }
 .stinger b { position: absolute; inset: 0; display: grid; place-content: center; grid-auto-flow: column; gap: 0.25em; font-family: var(--font-display); font-style: italic; font-weight: 800; font-size: clamp(2.8rem, 13vw, 6rem); opacity: 0; }
-.stinger b span { color: var(--gold-400); }
+.stinger b img { width: min(78vw, 620px); height: auto; }
 .stinger.run b { animation: stingerMark 0.55s 0.24s both; }
 @keyframes stingerBar { 0% { transform: translateX(-130%) skewX(-16deg); } 38%, 58% { transform: translateX(0) skewX(-16deg); } 100% { transform: translateX(130%) skewX(-16deg); } }
 @keyframes stingerMark { 0% { opacity: 0; transform: scale(1.35); } 30%, 70% { opacity: 1; transform: none; } 100% { opacity: 0; transform: translateX(60px); } }
@@ -263,7 +262,8 @@
 .projector-overlay .row-main strong { font-family: var(--font-display); font-size: 1.45em; line-height: 1.1; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
 .projector-overlay .row-main small { font-size: 0.8em; }
 .projector-overlay .row-score { font-size: 2.3em; }
-.projector-brand-ticker { display: flex; flex-wrap: wrap; justify-content: space-between; gap: 4px 20px; font-family: var(--font-display); font-weight: 600; font-size: clamp(1rem, 1.3vw, 1.5rem); color: var(--text-secondary); }
+.projector-brand-ticker img { width: auto; height: 1.7em; }
+.projector-brand-ticker { align-items: center; display: flex; flex-wrap: wrap; justify-content: space-between; gap: 4px 20px; font-family: var(--font-display); font-weight: 600; font-size: clamp(1rem, 1.3vw, 1.5rem); color: var(--text-secondary); }
 
 @media (min-width: 900px) {
   .menu-art { left: calc(50% - 50vw); right: calc(50% - 50vw); height: 100vh; position: absolute; }
@@ -273,7 +273,7 @@
   .menu-head { margin-top: 0; padding-top: 0; }
   .discipline-grid { grid-template-columns: repeat(2, 1fr); }
 }
-@media (max-height: 700px) { .menu-head { padding-top: 110px; } }
+@media (max-height: 700px) { .menu-head { padding-top: 56px; } }
 @media (prefers-reduced-motion: reduce) {
   .menu-art::before, .menu *, .menu, .step, .hud *, .shot-stage *, .player-card::after, .from-left, .from-right, .podium-step, .row, .modal-card { animation: none !important; transition: none !important; }
   .fx-banner.show, .fx-banner.show::before, .fx-banner.show::after, .fx-banner.show > * { animation-name: bandHold; }

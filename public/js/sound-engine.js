@@ -1,10 +1,10 @@
 /* ==========================================================================
-   Y·G APEX™ Archery Web Audio Synthesizer — Dr. Yasin Gökşin
+   OKZAR Archery Web Audio Synthesizer
    Zero-dependency real-time audio synthesis:
-   - EA-Games-style cinematic brand intro
+   - Cinematic brand intro
    - Authentic bowstring twang + arrow flight whoosh + straw target thwack
    - Realistic layered crowd applause & Olympic chimes for 10 & X hits
-   - Perfect End fanfare & Rank-Up naval brass stinger
+   - Perfect End fanfare & Rank-Up brass stinger
    ========================================================================== */
 
 (function (global) {
@@ -102,13 +102,13 @@
       osc.stop(now + 0.055);
     }
 
-    // Prestige cinematic Y·G APEX™ opening stinger (Warm Naval Brass + Arrow Strike + Gold Chord)
+    // Prestige OKZAR opening stinger (Warm Brass + Arrow Strike + Gold Chord)
     playBrandIntro() {
       const ctx = this.ensureContext();
       if (!ctx) return false;
       const now = ctx.currentTime + 0.02;
 
-      // 1. Deep cinematic naval brass fifth swell (D2 + A2)
+      // 1. Deep cinematic brass fifth swell (D2 + A2)
       const brassFilter = ctx.createBiquadFilter();
       brassFilter.type = 'lowpass';
       brassFilter.frequency.setValueAtTime(180, now);
@@ -178,7 +178,7 @@
         osc.stop(hitT + 1.9);
       });
 
-      // 4. Heroic naval brass major-9th swell (t = 0.92s)
+      // 4. Heroic brass major-9th swell (t = 0.92s)
       const chordT = now + 0.92;
       const chordFreqs = [130.81, 196.0, 293.66, 329.63, 493.88];
       chordFreqs.forEach((f, idx) => {

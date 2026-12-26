@@ -1,5 +1,5 @@
 /* ==========================================================================
-   MSÜ DAMYO Okçuluk — Verified Multi-Provider Online HTTPS Launcher
+   OKZAR — Verified Multi-Provider Online HTTPS Launcher
    1. Starts server.js (listening on 0.0.0.0:3000 for Wi-Fi / LAN access)
    2. Tries verified HTTPS tunnels in Turkey-carrier-friendly order:
       - Provider 1: localhost.run (*.lhr.life via built-in OpenSSH)
@@ -79,7 +79,7 @@ function probeExternalHealthOnce(baseUrl) {
         {
           timeout: 5000,
           headers: {
-            'User-Agent': 'msu-damyo-okculuk-healthcheck',
+            'User-Agent': 'okzar-healthcheck',
             'Bypass-Tunnel-Reminder': 'true',
           },
         },
@@ -91,7 +91,7 @@ function probeExternalHealthOnce(baseUrl) {
           res.on('end', () => {
             try {
               const json = JSON.parse(raw);
-              resolve(res.statusCode === 200 && json && json.service === 'msu-damyo-okculuk');
+              resolve(res.statusCode === 200 && json && json.service === 'okzar');
             } catch {
               resolve(false);
             }
@@ -123,7 +123,7 @@ function downloadFileWithRedirects(url, destPath, maxRedirects = 6) {
   return new Promise((resolve, reject) => {
     if (maxRedirects <= 0) return reject(new Error('Too many redirects'));
     const client = url.startsWith('https:') ? https : http;
-    const req = client.get(url, { headers: { 'User-Agent': 'msu-damyo-okculuk-launcher' } }, (res) => {
+    const req = client.get(url, { headers: { 'User-Agent': 'okzar-launcher' } }, (res) => {
       if (res.statusCode >= 300 && res.statusCode < 400 && res.headers.location) {
         res.resume();
         const nextUrl = new URL(res.headers.location, url).toString();
@@ -333,8 +333,7 @@ function tryVerifiedTunnel(cmd, args, urlRegex, label, safeEnv, onVerified) {
 
 async function main() {
   console.log('=======================================================================');
-  console.log(' MSU Deniz Astsubay MYO Okculuk Takimi - Canli Skor Sistemi');
-  console.log(' Y.G APEX - Dr. Yasin Goksin');
+  console.log(' OKZAR Canli Okculuk Skoru');
   console.log('=======================================================================\n');
 
   const safeEnv = getSafeChildEnv();

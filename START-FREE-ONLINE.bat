@@ -1,9 +1,9 @@
 @echo off
-title MSU Deniz Astsubay MYO Okculuk - Canli Skor Sistemi (Y.G APEX)
+title OKZAR Canli Okculuk Skoru
 cd /d "%~dp0"
 
 echo =======================================================================
-echo  MSU DAMYO Okculuk Baslatiliyor...
+echo  OKZAR Baslatiliyor...
 echo  Klasor: %CD%
 echo =======================================================================
 

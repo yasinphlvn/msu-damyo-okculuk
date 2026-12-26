@@ -1,18 +1,18 @@
-# 🏹 MSÜ Deniz Astsubay Meslek Yüksekokulu — Okçuluk Takımı Canlı Skor Sistemi
+# OKZAR: Canlı Okçuluk Skoru
 
-**Y·G APEX™ — Sports Science & Precision Systems**  
-*Sistem Mimarisi & Tasarım: **Dr. Yasin Gökşin***
+**Aim. Release. Rule.**  
+Tasarım: Dr. Yasin Gökşin, Y·G APEX™
 
 [![Deploy to Render](https://render.com/images/deploy-to-render-button.svg)](https://render.com/deploy?repo=https://github.com/yasinphlvn/msu-damyo-okculuk)
 
-Milli Savunma Üniversitesi Deniz Astsubay Meslek Yüksekokulu Okçuluk Takımı için geliştirilmiş; sporcuların kendi telefonlarından anlık bağlanarak seri puanlarını girebildiği, **Müsabaka** ve **Antrenman** modlarının tamamen ayrıldığı, **4 Uluslararası World Archery (WA)** kategorisinde otomatik stil bazlı canlı sıralama sunan ve **Google Drive bulut hafızasına** otomatik kayıt yapabilen tam donanımlı okçuluk skor platformudur.
+Sporcuların kendi telefonlarından anlık bağlanarak seri puanlarını girebildiği, **Müsabaka** ve **Antrenman** modlarının tamamen ayrıldığı, **4 Uluslararası World Archery (WA)** kategorisinde otomatik stil bazlı canlı sıralama sunan ve **Google Drive bulut hafızasına** otomatik kayıt yapabilen tam donanımlı okçuluk skor platformudur.
 
 ---
 
 ## ✨ Öne Çıkan Özellikler
 
-- **🎬 EA-Games Tarzı Marka Açılışı (`Y·G APEX™`):** Dr. Yasin Gökşin imzalı uluslararası spor bilimleri marka açılış animasyonu, Web Audio sinematik ok/yay ses tasarımı ve uygulama içi etkileşimli marka vitrini.
-- **🇹🇷 Deniz Astsubay & Modern Okçuluk Teması:** Türk Deniz Kuvvetleri laciverti, tören pirinç altını, Türk kırmızısı vurgular, özel çapa + ok + ay-yıldız arması ve resmi World Archery hedef halkası renkleri.
+- **🎬 OKZAR Açılışı:** Ok, kelimenin içinden geçip O harfindeki altına saplanır; ses ve slogan eşlik eder.
+- **🎯 OKZAR Tasarımı:** Gece laciverti, altın sarısı ve resmi World Archery hedef renkleri.
 - **🔊 Gerçek Zamanlı Okçuluk Ses & Animasyon Motoru:** Her ok girişinde yay kirişi + ok uçuşu + hedefe saplanma sesi; **10 puan** ve **X (İç 10)** girişlerinde alkış efekti, fanfar ve altın/kırmızı parçacık animasyonları; tam puanlı seride **Mükemmel Seri** kutlaması!
 - **🎯 4 Uluslararası World Archery Kategorisi (Ayrı Otomatik Sıralama):**
   1. **Klasik Yay — Kapalı Salon (18m):** 20 seri × 3 ok (60 ok, maks 600 puan)
@@ -37,7 +37,7 @@ Milli Savunma Üniversitesi Deniz Astsubay Meslek Yüksekokulu Okçuluk Takımı
 - **🔥 Düello:** Sporcu, **Düello** sekmesinden kendi kategorisindeki çevrimiçi rakibini davet eder veya bağlantı göndererek çağırır. VS girişiyle başlayan maçta oklar set tamamlanınca iki telefonda aynı anda açılır; eşitlikte tek ok atılır. Düello skor kartını ve sıralamayı etkilemez, son hareketten 24 saat sonra silinir.
 - **🎯 Hedefler, Rozetler ve Karşılaştırma:** Yönetici, kayıtlı sporcuya hedef ve not verir. Sporcu ilerlemesini ve rozetlerini **Profilim** ekranında görür. En çok 4 sporcunun 12 haftalık ortalaması karşılaştırılabilir.
 - **☁️ Google Drive Otomatik Bulut Hafıza:**
-  - `scripts/google-drive-sync.gs` Apps Script köprüsü ile kişisel Google Drive'ınızda otomatik **`MSU_DAMYO_Okculuk_Kayitlari`** klasörü, canlı **Google E-Tablo (Sheets)** ve tek tıkla geri yüklenebilir **JSON Bulut Yedeği** oluşturur.
+  - `scripts/google-drive-sync.gs` Apps Script köprüsü ile kişisel Google Drive'ınızda otomatik **`OKZAR_Kayitlari`** klasörü, canlı **Google E-Tablo (Sheets)** ve tek tıkla geri yüklenebilir **JSON Bulut Yedeği** oluşturur.
   - **24 saat sonra arşiv:** Son atışının üzerinden 24 saat geçen kayıtlar Drive'daki aylık `Atis_Arsivi_YYYY-AA.json` dosyasına ve E-Tablo'nun **Kalıcı Arşiv** sekmesine yazılır. Kayıt Drive'dan geri okunup doğrulandıktan sonra uygulamadan silinir; doğrulanamazsa silinmez. Yönetici analizleri ve CSV çıktıları arşivi de içerir. Sunucu uykudaysa arşivleme uyandığında yapılır.
   - **Drive'ı daha önce bağladıysanız** arşivleme için Apps Script kodunu güncelleyin: yönetici panelinden güncel kodu kopyalayıp aynı projeye yapıştırın, ardından *Dağıt → Dağıtımları yönet → Düzenle → Yeni sürüm* ile dağıtın. Link değişmez.
 
@@ -45,9 +45,9 @@ Milli Savunma Üniversitesi Deniz Astsubay Meslek Yüksekokulu Okçuluk Takımı
 
 ## 🖥️ Masaüstü Başlatma Kısayolu Kurulumu (Tek Tıkla)
 
-- **Windows:** `MASAUSTU-KISAYOL-OLUSTUR.bat` dosyasını çift tıklayın → Masaüstünüzde **`MSU DAMYO Okculuk Baslat`** kısayolu otomatik oluşur.
-- **macOS:** `MASAUSTU-KISAYOL-OLUSTUR.command` dosyasını çift tıklayın → Masaüstünüzde **`MSU-DAMYO-Okculuk-Baslat.command`** oluşur.
-- **Linux:** `./MASAUSTU-KISAYOL-OLUSTUR.sh` çalıştırın → Masaüstünüzde **`MSÜ DAMYO Okçuluk Başlat`** kısayolu oluşur.
+- **Windows:** `MASAUSTU-KISAYOL-OLUSTUR.bat` dosyasını çift tıklayın → Masaüstünüzde **`OKZAR Baslat`** kısayolu otomatik oluşur.
+- **macOS:** `MASAUSTU-KISAYOL-OLUSTUR.command` dosyasını çift tıklayın → Masaüstünüzde **`OKZAR-Baslat.command`** oluşur.
+- **Linux:** `./MASAUSTU-KISAYOL-OLUSTUR.sh` çalıştırın → Masaüstünüzde **`OKZAR Başlat`** kısayolu oluşur.
 
 > Masaüstü kısayolunu açtığınızda sunucu başlar, ücretsiz **Cloudflare HTTPS** tüneli açılır, Yönetici Panelindeki **QR kodu bu HTTPS linkine otomatik güncellenir** ve tarayıcı otomatik açılır. İnternet yoksa aynı ağdaki **Wi-Fi / Hotspot IP** adresiyle çalışmaya devam eder.
 

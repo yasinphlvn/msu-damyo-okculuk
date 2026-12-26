@@ -21,6 +21,11 @@ const fileHandle = (name) => ({
   getLastUpdated: () => new Date(files.get(name).updatedAt),
   getBlob: () => ({ getDataAsString: () => files.get(name).content }),
   setContent: (content) => write(name, content),
+  setName: (next) => {
+    files.set(next, files.get(name));
+    files.delete(name);
+    return fileHandle(next);
+  },
 });
 function write(name, content) {
   if (fault === 'lose_writes' && name.startsWith('Atis_Arsivi_')) content = content.replace(/"X"/g, '"9"');

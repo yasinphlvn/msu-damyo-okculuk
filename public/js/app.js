@@ -1,6 +1,5 @@
 /* ==========================================================================
-   MSÜ Deniz Astsubay MYO Okçuluk Takımı — Athlete Client Application
-   Brand Architecture: Y·G APEX™ — Dr. Yasin Gökşin
+   OKZAR: sporcu uygulaması
    ========================================================================== */
 
 (function () {
@@ -284,7 +283,7 @@
   }
 
   // ==========================================================================
-  // EA-GAMES-STYLE BRAND INTRO CONTROLLER
+  // OKZAR INTRO CONTROLLER
   // ==========================================================================
   function playCinematicIntro(withSound = false) {
     if (App.introTimer) clearTimeout(App.introTimer);
@@ -475,8 +474,8 @@
 
   function updateEntryLiveHeader() {
     if (!App.leaderboards) return;
-    const [title, ...rest] = (App.leaderboards.sessionTitle || 'MSÜ DAMYO Okçuluk').split(' — ');
-    els.entrySessionTitle.innerHTML = `${escapeHtml(title)}${rest.length ? `<small>${escapeHtml(rest.join(' — '))}</small>` : ''}`;
+    // The logo above already says OKZAR
+    els.entrySessionTitle.textContent = (App.leaderboards.sessionTitle || '').replace(/^OKZAR( — |$)/, '');
     const total = App.leaderboards.counts?.totalAthletes || 0;
     const online = App.leaderboards.counts?.onlineCount || 0;
     els.entryLiveCount.textContent =

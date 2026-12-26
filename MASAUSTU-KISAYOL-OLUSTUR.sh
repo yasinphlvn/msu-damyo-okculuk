@@ -17,14 +17,14 @@ chmod +x "$APP_DIR/START-FREE-ONLINE.command"
 
 DESKTOP_DIR="${XDG_DESKTOP_DIR:-$HOME/Desktop}"
 mkdir -p "$DESKTOP_DIR"
-SHORTCUT="$DESKTOP_DIR/MSU-DAMYO-Okculuk.desktop"
+SHORTCUT="$DESKTOP_DIR/OKZAR.desktop"
 
 cat > "$SHORTCUT" <<EOF
 [Desktop Entry]
 Version=1.0
 Type=Application
-Name=MSÜ DAMYO Okçuluk Başlat
-Comment=MSÜ Deniz Astsubay MYO Okçuluk Canlı Skor Sistemi (Y·G APEX)
+Name=OKZAR Başlat
+Comment=OKZAR Canlı Okçuluk Skoru
 Exec=bash -lc 'cd "$APP_DIR" && ./START-FREE-ONLINE.command'
 Path=$APP_DIR
 Terminal=true
