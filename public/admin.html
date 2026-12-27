@@ -15,6 +15,7 @@
   <link rel="stylesheet" href="/css/style.css" />
   <link rel="stylesheet" href="/css/game.css" />
   <link rel="stylesheet" href="/css/report.css" />
+  <link rel="stylesheet" href="/css/shot-clock.css" />
 </head>
 <body>
   <div id="toast-container" class="toast-container"></div>
@@ -88,6 +89,7 @@
     <div class="admin-tabs">
       <button type="button" class="filter-tab active" data-adm-tab="live"><svg class="ico" aria-hidden="true"><use href="/img/icons.svg#chart"/></svg> Canlı Sıralama &amp; İzleme</button>
       <button type="button" class="filter-tab" data-adm-tab="brackets"><svg class="ico" aria-hidden="true"><use href="/img/icons.svg#swords"/></svg> Eleme Maçları</button>
+      <button type="button" class="filter-tab" data-adm-tab="clock"><svg class="ico" aria-hidden="true"><use href="/img/icons.svg#timer"/></svg> Atış Süresi</button>
       <button type="button" class="filter-tab" data-adm-tab="analytics"><svg class="ico" aria-hidden="true"><use href="/img/icons.svg#user"/></svg> Sporcu Analiz &amp; 30+ Gün Geçmiş</button>
       <button type="button" class="filter-tab" data-adm-tab="pdf"><svg class="ico" aria-hidden="true"><use href="/img/icons.svg#file"/></svg> Toplu PDF Analizleri</button>
       <button type="button" class="filter-tab" data-adm-tab="drive"><svg class="ico" aria-hidden="true"><use href="/img/icons.svg#cloud"/></svg> Google Drive Bulut Hafıza &amp; Excel</button>
@@ -98,6 +100,65 @@
     <!-- ====================================================================
          ADMIN TAB: REGISTERED ATHLETE PROFILES
          ==================================================================== -->
+    <section id="adm-pane-clock" class="panel-card hidden">
+      <h2 style="margin:0 0 4px; font-family:var(--font-display); font-size:1.15rem; color:var(--gold-300);">Resmî Atış Süresi</h2>
+      <p class="clock-note" style="margin-bottom:14px;">Dünya Okçuluk kurallarıyla: 10 saniye hazırlık, atış, son 30 saniye uyarısı ve puanlama. Işık ve sinyaller projeksiyonda, sporcu telefonunda ve saatte aynı anda değişir.</p>
+      <div class="clock-admin">
+        <div class="clock-form">
+          <div>
+            <span class="form-section-label">Atış türü</span>
+            <div class="mode-switch-bar" data-clock-field="kind" style="grid-template-columns:repeat(3, 1fr);">
+              <button type="button" class="mode-switch-btn" value="qualification">Sıralama</button>
+              <button type="button" class="mode-switch-btn" value="match">Eleme</button>
+              <button type="button" class="mode-switch-btn" value="alternate">Final (sıralı)</button>
+            </div>
+          </div>
+          <fieldset data-clock-for="qualification">
+            <span class="form-section-label">Yer</span>
+            <div class="mode-switch-bar" data-clock-field="venue">
+              <button type="button" class="mode-switch-btn" value="indoor">Kapalı Salon, 3 ok</button>
+              <button type="button" class="mode-switch-btn" value="outdoor">Açık Hava, 6 ok</button>
+            </div>
+          </fieldset>
+          <fieldset data-clock-for="qualification">
+            <span class="form-section-label">Atış grubu</span>
+            <div class="mode-switch-bar" data-clock-field="groups">
+              <button type="button" class="mode-switch-btn" value="1">Tek grup</button>
+              <button type="button" class="mode-switch-btn" value="2">AB ve CD</button>
+            </div>
+          </fieldset>
+          <fieldset data-clock-for="match">
+            <span class="form-section-label">Bu atış</span>
+            <div class="mode-switch-bar" data-clock-field="shootOff">
+              <button type="button" class="mode-switch-btn" value="0">Set, 3 ok</button>
+              <button type="button" class="mode-switch-btn" value="1">Eşitlik, tek ok</button>
+            </div>
+          </fieldset>
+          <fieldset data-clock-for="qualification match">
+            <span class="form-section-label">Ok başına süre</span>
+            <div class="mode-switch-bar" data-clock-field="perArrow">
+              <button type="button" class="mode-switch-btn" value="30">30 saniye</button>
+              <button type="button" class="mode-switch-btn" value="40">40 saniye</button>
+            </div>
+            <p class="clock-note" style="margin-top:6px;">30: dünya sıralaması yarışmaları ve TOF salon reglamanı. 40: diğer yarışmalar. Düello ve antrenman da bu süreyi kullanır.</p>
+          </fieldset>
+          <label class="form-section-label" data-clock-for="qualification match"><span id="clock-end-label"></span><input id="clock-end" class="input-field" type="number" min="1" max="99" value="1" /></label>
+          <label class="form-section-label" data-clock-for="alternate">Maç<select id="clock-match" class="input-field"></select></label>
+          <label class="form-section-label" data-clock-for="alternate">İlk atan<select id="clock-first" class="input-field"></select></label>
+          <p class="clock-note" data-clock-for="alternate">Sporcular sırayla, ok başına 20 saniyeyle atar. İlk sette sıralaması yüksek olan başlar; başlama hakkını o seçtiyse buradan değiştirin.</p>
+        </div>
+        <div class="clock-side">
+          <div id="clock-preview" class="clock-preview"></div>
+          <div class="clock-buttons"></div>
+          <div class="clock-buttons-extra" style="display:flex; flex-wrap:wrap; align-items:center; gap:10px 16px;">
+            <a href="/sure" target="_blank" rel="noopener" class="btn-secondary" style="text-decoration:none;"><svg class="ico" aria-hidden="true"><use href="/img/icons.svg#screen"/></svg> Perde Ekranını Aç</a>
+            <label style="display:flex; align-items:center; gap:8px;"><input id="clock-sound" type="checkbox" style="width:22px; height:22px; accent-color:var(--gold-400);" /> Bu cihazda sinyal çal</label>
+            <label style="display:flex; align-items:center; gap:8px;">Ses <select id="clock-signal" class="input-field" style="width:auto;"><option value="horn">Korna</option><option value="whistle">Düdük</option></select></label>
+          </div>
+        </div>
+      </div>
+    </section>
+
     <section id="adm-pane-brackets" class="panel-card hidden">
       <h2 style="margin:0 0 4px; font-family:var(--font-display); font-size:1.15rem; color:var(--gold-300);">Eleme Maçları</h2>
       <p style="margin:0 0 14px; font-size:0.8rem; color:var(--text-secondary);">Eşleşmeler müsabaka sıralamasından kurulur. Sporcular puanlarını telefonlarından girer; maça dokunarak puanı düzeltebilir veya hakem kararı verebilirsiniz.</p>
@@ -689,12 +750,15 @@
           <button type="button" class="mode-switch-btn proj-mode-btn active" data-proj-mode="competition">Müsabaka</button>
           <button type="button" class="mode-switch-btn proj-mode-btn" data-proj-mode="training">Antrenman</button>
           <button type="button" class="mode-switch-btn proj-mode-btn" data-proj-mode="brackets">Eleme</button>
+          <button type="button" class="mode-switch-btn proj-mode-btn" data-proj-mode="clock">Süre</button>
         </div>
         <button type="button" id="proj-fullscreen-btn" class="btn-secondary">Tam Ekran</button>
         <button type="button" id="close-projector-btn" class="btn-secondary">Kapat</button>
       </div>
     </div>
 
+    <div id="proj-strip" class="proj-strip hidden"></div>
+    <div id="proj-clock" class="proj-clock hidden"><div id="proj-clock-stage" class="proj-clock-stage"></div><div class="clock-buttons"></div></div>
     <div id="projector-grid" class="projector-grid"></div>
     <div id="projector-brackets" class="projector-brackets hidden"></div>
 
@@ -723,6 +787,7 @@
 
   <script src="/socket.io/socket.io.js"></script>
   <script src="/js/app-update.js"></script>
+  <script src="/js/sound-engine.js"></script>
   <script src="/js/ui.js"></script>
   <div id="bk-modal" class="modal-backdrop hidden" role="dialog" aria-modal="true" aria-labelledby="bk-modal-title">
     <form id="bk-modal-form" class="modal-card">
@@ -759,6 +824,8 @@
 
   <script src="/js/bracket-view.js"></script>
   <script src="/js/admin-brackets.js"></script>
+  <script src="/js/shot-clock.js"></script>
+  <script src="/js/admin-clock.js"></script>
   <script src="/js/coach.js"></script>
   <script src="/js/admin.js"></script>
 </body>

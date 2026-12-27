@@ -35,6 +35,7 @@ Sporcuların kendi telefonlarından anlık bağlanarak seri puanlarını girebil
 - **📴 Bağlantı Kopunca Puan Koruma:** Girilen oklar ve gönderilemeyen seriler telefonda saklanır, bağlantı gelince birer kez gönderilir.
 - **⚔️ Eleme Maçları:** Müsabaka sıralamasından 4-32 kişilik tablo kurulur. Klasik yayda set, makaralı yayda toplam puan sistemi uygulanır. Sporcular puanlarını telefondan girer; tablo projeksiyonda canlı izlenir. Tablolar yönetici silene kadar saklanır.
 - **🔥 Düello:** Sporcu, **Düello** sekmesinden kendi kategorisindeki çevrimiçi rakibini davet eder veya bağlantı göndererek çağırır. VS girişiyle başlayan maçta oklar set tamamlanınca iki telefonda aynı anda açılır; eşitlikte tek ok atılır. Düello skor kartını ve sıralamayı etkilemez, son hareketten 24 saat sonra silinir.
+- **⏱️ Resmî Atış Süresi:** Yönetici panelindeki **Atış Süresi** sekmesinden yürütülür, `/sure` adresi projeksiyona yansıtılır. World Archery Kitap 3 (27.01.2026) kurallarıyla: 10 sn hazırlık (2 sinyal), atış (1 sinyal), son 30 sn sarı ışık, puanlama (3 sinyal), acil durdurma (5 sinyal). Salonda 3, açık havada 6 ok; ok başına 30 veya 40 sn; AB/CD dönüşümü; finalde ok başına 20 sn sıralı atış. Düelloda iki taraf hazır olunca başlar, antrenmanda isteğe bağlıdır.
 - **🎯 Hedefler, Rozetler ve Karşılaştırma:** Yönetici, kayıtlı sporcuya hedef ve not verir. Sporcu ilerlemesini ve rozetlerini **Profilim** ekranında görür. En çok 4 sporcunun 12 haftalık ortalaması karşılaştırılabilir.
 - **☁️ Google Drive Otomatik Bulut Hafıza:**
   - `scripts/google-drive-sync.gs` Apps Script köprüsü ile kişisel Google Drive'ınızda otomatik **`OKZAR_Kayitlari`** klasörü, canlı **Google E-Tablo (Sheets)** ve tek tıkla geri yüklenebilir **JSON Bulut Yedeği** oluşturur.
@@ -101,3 +102,4 @@ npm start
 - **Drive Arşiv Testi (sunucu gerektirmez):** `npm run test:archive`
 - **Eleme, Hedef ve Bağlantı Testi (kendi sunucusunu açar):** `npm run test:features`
 - **Akıllı Saat Testi (kendi sunucusunu açar):** `npm run test:watch`
+- **Atış Süresi Testi (kendi sunucusunu açar):** `npm run test:clock`

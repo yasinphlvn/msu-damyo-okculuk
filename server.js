@@ -1518,7 +1518,7 @@ const shotClock = createShotClock({
     sendClocks(athleteIds);
     sendClockScreens();
   },
-  onTick: () => watch.clockChanged?.(),
+  onTick: () => watch.clockChanged(),
 });
 
 function broadcastAdminMeta() {
@@ -2771,7 +2771,7 @@ const watch = mountWatchRoutes(app, {
   submitEnd,
   onSubmitted: (athlete) =>
     io.to(athleteRoom(athlete.id)).emit('athlete:sync', { athlete, rankInfo: getAthleteRankInfo(athlete.id) }),
-}) || {};
+});
 
 // Full-screen shooting clock for a projector or TV; needs no login and shows no scores
 app.get('/sure', (req, res) => {

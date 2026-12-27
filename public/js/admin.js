@@ -287,6 +287,7 @@
     els.paneSessions.classList.toggle('hidden', tabName !== 'sessions');
     els.paneProfiles.classList.toggle('hidden', tabName !== 'profiles');
     els.paneBrackets.classList.toggle('hidden', tabName !== 'brackets');
+    $('adm-pane-clock').classList.toggle('hidden', tabName !== 'clock');
     if (tabName === 'profiles') loadProfiles();
     if (tabName === 'analytics') {
       loadAnalyticsAndHistory();
@@ -554,9 +555,12 @@
     });
 
     const showBrackets = Admin.projMode === 'brackets';
-    els.projectorGrid.classList.toggle('hidden', showBrackets);
+    const showClock = Admin.projMode === 'clock';
+    els.projectorGrid.classList.toggle('hidden', showBrackets || showClock);
     $('projector-brackets').classList.toggle('hidden', !showBrackets);
-    if (showBrackets) return;
+    $('proj-clock').classList.toggle('hidden', !showClock);
+    window.ArcheryAdminClock.setProjecting(showClock);
+    if (showBrackets || showClock) return;
 
     const boards = Admin.leaderboards.boards?.[Admin.projMode] || {};
     // Boş kategoriler perdede yer kaplamasın
@@ -886,7 +890,11 @@
         renderLiveTable();
         renderProjector();
       });
-      Admin.socket.on('brackets:update', (brackets) => window.ArcheryAdminBrackets.update(brackets));
+      Admin.socket.on('brackets:update', (brackets) => {
+        window.ArcheryAdminBrackets.update(brackets);
+        window.ArcheryAdminClock.setBrackets(brackets);
+      });
+      window.ArcheryAdminClock.listen(Admin.socket);
       window.ArcheryAdminBrackets.setDisciplines(Admin.config.disciplineOrder, Admin.config.disciplines);
       Admin.socket.on('admin:meta', (meta) => {
         const prevOnline = Admin.meta?.settings?.runtimePublicUrl || '';
@@ -1009,6 +1017,7 @@
       getDisciplines: () => Admin.config.disciplineOrder.map(getDiscipline),
       reload: loadProfiles,
     });
+    window.ArcheryAdminClock.init({ showToast, getToken: () => Admin.token });
     window.ArcheryAdminBrackets.init({ adminFetch, showToast, getDiscipline, formatDateTime: formatDateTimeTR });
 
     // Gate Login
@@ -1421,7 +1430,7 @@
 
     // Projector Broadcast Mode
     els.openProjectorBtn.addEventListener('click', () => {
-      Admin.projMode = Admin.mode;
+      Admin.projMode = Admin.activeTab === 'clock' ? 'clock' : Admin.mode;
       els.projectorOverlay.classList.remove('hidden');
       renderProjector();
     });
