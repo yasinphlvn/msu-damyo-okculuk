@@ -8,6 +8,7 @@ import android.os.Handler
 import android.os.Looper
 import android.os.VibrationEffect
 import android.os.Vibrator
+import android.util.Log
 import android.view.View
 import android.view.WindowManager
 import java.io.IOException
@@ -127,6 +128,7 @@ class MainActivity : Activity() {
     }
 
     private fun onError(token: String?, end: JSONObject?, error: Throwable) {
+        if (BuildConfig.DEBUG) Log.w("OKZAR", "İstek başarısız", error)
         when {
             error is ApiException && token == null -> {
                 pairing = null // kodun süresi doldu

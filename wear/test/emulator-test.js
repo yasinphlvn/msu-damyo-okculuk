@@ -64,6 +64,15 @@ async function waitFor(pattern, timeoutMs = 60000) {
   throw new Error(`Ekranda beklenen yok: ${pattern}. Görünen: ${seen}`);
 }
 
+function canReachHost() {
+  try {
+    adb('shell', 'ping', '-c', '1', '-W', '2', '10.0.2.2');
+    return true;
+  } catch {
+    return false;
+  }
+}
+
 async function startServer() {
   server = spawn(process.execPath, ['server.js'], {
     cwd: path.join(__dirname, '..', '..'),
@@ -118,6 +127,8 @@ async function run() {
   adb('shell', 'input', 'keyevent', 'KEYCODE_WAKEUP');
   // Açılış sürerken başlatılan uygulamanın üstüne saat kadranı gelir; önce kadranı bekle
   await waitFor(/\d{1,2}:\d{2}/, 120000);
+  // Emülatörün ağı kadrandan sonra da gelebilir
+  await until('emülatör ağı', () => canReachHost(), 120000);
   adb('shell', 'am', 'start', '-W', '-n', 'app.okzar.wear/.MainActivity');
 
   const [, a, b] = await waitFor(/SAATİ BAĞLA\. (\d{3}) (\d{3})/);
@@ -200,6 +211,7 @@ run()
   .catch((err) => {
     console.error('\n❌ Saat uygulaması testi başarısız:', err);
     try {
+      console.error(adb('shell', 'dumpsys connectivity | grep -i NetworkAgentInfo').toString());
       console.error(adb('shell', 'dumpsys sensorservice | grep -i heart').toString());
       console.error(adb('logcat', '-d', 'OKZAR:V', 'AndroidRuntime:E', 'ActivityTaskManager:I', '*:S').toString().slice(-8000));
     } catch {
