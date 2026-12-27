@@ -79,6 +79,7 @@ Saat uygulaması `wear/` klasöründedir (Wear OS 3+). Antrenmanda her okta **AT
 - **Derleme:** GitHub'daki "Saat uygulaması" iş akışı `okzar-saat.apk` dosyasını üretir ve Wear OS emülatöründe dener. Yerelde: `cd wear && ./gradlew assembleRelease` (Android SDK gerekir).
 - **Kurulum:** Saatte geliştirici seçenekleri ve kablosuz hata ayıklama açılır, aynı Wi-Fi'deki bilgisayardan `adb pair`, `adb connect` ve `adb install okzar-saat.apk` çalıştırılır.
 - **Eşleştirme:** Saatteki 6 haneli kod telefonda **Profilim > Saatim** bölümüne yazılır.
+- **Nabız ve puan analizi:** Aynı bölümde seriler nabza göre düşük, orta ve yüksek diye üçe ayrılıp ok ortalamaları karşılaştırılır. Her kategori ayrı hesaplanır ve en az 12 nabızlı seri ister (`lib/pulse-analysis.js`).
 - **Nabız:** Sağlık verisidir. Yalnızca açık izinle saklanır, sadece sporcunun kendi profilinde görünür.
 
 ---
