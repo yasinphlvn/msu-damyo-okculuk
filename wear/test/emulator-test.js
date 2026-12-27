@@ -1,6 +1,6 @@
 /* ==========================================================================
    Saat uygulamasını Wear OS emülatöründe gerçek sunucuyla uçtan uca dener:
-   eşleştirme, nabızlı atış, puan girişi, bağlantı kopması ve tamamlama.
+   eşleştirme, nabızlı atış, puan girişi, bağlantı kopması, müsabaka, düello ve resmî süre.
    Kullanım: node emulator-test.js <uygulama.apk> <ekran görüntüsü klasörü>
    ========================================================================== */
 const assert = require('assert');
@@ -22,6 +22,7 @@ const adb = (...args) => execFileSync('adb', args, { maxBuffer: 64 * 1024 * 1024
 
 let server;
 let phone;
+let rival;
 let size;
 let shotNo = 0;
 
@@ -64,19 +65,10 @@ async function waitFor(pattern, timeoutMs = 60000) {
   throw new Error(`Ekranda beklenen yok: ${pattern}. Görünen: ${seen}`);
 }
 
-function canReachHost() {
-  try {
-    adb('shell', 'ping', '-c', '1', '-W', '2', '10.0.2.2');
-    return true;
-  } catch {
-    return false;
-  }
-}
-
 async function startServer() {
   server = spawn(process.execPath, ['server.js'], {
     cwd: path.join(__dirname, '..', '..'),
-    env: { ...process.env, PORT: String(PORT), DATA_DIR: TMP, GDRIVE_WEBHOOK_URL: '', JOIN_CODE: '' },
+    env: { ...process.env, PORT: String(PORT), DATA_DIR: TMP, GDRIVE_WEBHOOK_URL: '', ADMIN_PIN: '2026', JOIN_CODE: '' },
     stdio: 'ignore',
   });
   for (let i = 0; ; i += 1) {
@@ -95,10 +87,10 @@ async function call(method, url, { body, token } = {}) {
   return { status: resp.status, ...(await resp.json()) };
 }
 
-async function openCard(token, disciplineId, trainingTargetEnds) {
+async function openCard(token, disciplineId, trainingTargetEnds, mode = 'training') {
   phone?.disconnect();
   phone = io(BASE, { transports: ['websocket'], forceNew: true });
-  const res = await phone.emitWithAck('athlete:join', { mode: 'training', disciplineId, trainingTargetEnds, profileToken: token });
+  const res = await phone.emitWithAck('athlete:join', { mode, disciplineId, trainingTargetEnds, profileToken: token });
   assert.ok(res.ok, res.error);
   return res.athlete.id;
 }
@@ -127,8 +119,8 @@ async function run() {
   adb('shell', 'input', 'keyevent', 'KEYCODE_WAKEUP');
   // Açılış sürerken başlatılan uygulamanın üstüne saat kadranı gelir; önce kadranı bekle
   await waitFor(/\d{1,2}:\d{2}/, 120000);
-  // Emülatörün ağı kadrandan sonra da gelebilir
-  await until('emülatör ağı', () => canReachHost(), 120000);
+  // Sunucuya adb üzerinden bağlanır: emülatörün sanal Wi-Fi'ı her açılışta gelmiyor
+  adb('reverse', `tcp:${PORT}`, `tcp:${PORT}`);
   adb('shell', 'am', 'start', '-W', '-n', 'app.okzar.wear/.MainActivity');
 
   const [, a, b] = await waitFor(/SAATİ BAĞLA\. (\d{3}) (\d{3})/);
@@ -201,9 +193,73 @@ async function run() {
   await waitFor(/10 9 7 5 3 2/);
   screenshot('alti-ok');
 
+  // Müsabaka ve düello: saat telefonda açılan moda kendiliğinden geçer
+  const mine = await openCard(token, 'recurve_indoor', 0, 'competition');
+  await waitFor(/Seri 1 atış ekranı.*Müsabaka · 0 puan/);
+  screenshot('musabaka');
+  const { token: rivalToken } = await call('POST', '/api/profile/register', {
+    body: { username: 'mert', password: 'okcu-123', name: 'Mert Kaya' },
+  });
+  rival = io(BASE, { transports: ['websocket'], forceNew: true });
+  const theirs = await rival.emitWithAck('athlete:join', { mode: 'competition', disciplineId: 'recurve_indoor', profileToken: rivalToken });
+  const rivalProof = { athleteId: theirs.athlete.id, profileToken: rivalToken };
+  await rival.emitWithAck('duel:invite', { ...rivalProof, opponentId: mine });
+  const accepted = await phone.emitWithAck('duel:invite', { athleteId: mine, profileToken: token, opponentId: theirs.athlete.id });
+  assert.ok(accepted.ok, accepted.error);
+  await waitFor(/1\. set atış ekranı.*Düello · 0 - 0/);
+  screenshot('duello');
+  const { duels } = await new Promise((resolve) => {
+    rival.once('duel:state', resolve);
+    rival.emit('athlete:join', { mode: 'competition', disciplineId: 'recurve_indoor', profileToken: rivalToken });
+  });
+  for (let set = 0; set < 3; set += 1) {
+    await waitFor(new RegExp(`${set + 1}\\. set atış ekranı`));
+    tap(0, 1.78);
+    await waitFor(new RegExp(`${set + 1}\\. set puan girişi`));
+    for (const value of ['10', '9', '9']) tapArrow(value);
+    await waitFor(/puan girişi\. 10 9 9/);
+    tap(0, 1.16);
+    await waitFor(new RegExp(`DÜELLO\\. ${set * 2} - 0\\. Puanın kaydedildi`));
+    if (set === 0) screenshot('rakip-bekleniyor');
+    const sent = await rival.emitWithAck('duel:submit', { ...rivalProof, duelId: duels[0].id, setIndex: set, arrows: ['7', '7', '7'] });
+    assert.ok(sent.ok, sent.error);
+  }
+  await waitFor(/ZAFER!\. 6 - 0/);
+  screenshot('zafer');
+  tap(0, 1.6);
+  await waitFor(/Seri 1 atış ekranı.*Müsabaka/);
+  console.log('✅ 4. Müsabaka ve düello saatten oynanıyor');
+
+  // Resmî süre: aşamalar saate anında gelir, süre bitince puan girişine geçilir
+  const { token: admin } = await call('POST', '/api/admin/login', { body: { pin: '2026' } });
+  const clock = async (action, data) => {
+    const res = await phone.emitWithAck('clock:admin', { token: admin, action, ...data });
+    assert.ok(res.ok, res.error);
+  };
+  await clock('start', { kind: 'qualification', venue: 'indoor', end: 1 });
+  await waitFor(/Süre Hatta geç/);
+  screenshot('sure-hazirlik');
+  await waitFor(/Süre Atış serbest/);
+  tap(0, 1.43);
+  await waitFor(/1\/3 ok.*Süre Atış serbest/);
+  screenshot('sure-atis');
+  await clock('halt');
+  await waitFor(/Süre Atışı durdur/);
+  tap(0, 1.43); // durdurulmuşken ok sayılmaz
+  await waitFor(/1\/3 ok/);
+  screenshot('sure-durduruldu');
+  await clock('resume', { arrowsLeft: 2 });
+  await waitFor(/Süre Atış serbest/);
+  await clock('finish');
+  await waitFor(/Süre Atış bitti/);
+  screenshot('sure-bitti');
+  tap(0, 1.43);
+  await waitFor(/Seri 1 puan girişi/);
+  console.log('✅ 5. Resmî süre saatte görünüyor');
+
   await call('DELETE', '/api/profile/watch', { token });
   await waitFor(/SAATİ BAĞLA/);
-  console.log('✅ 4. Telefondan kaldırılınca saat eşleştirmeye dönüyor');
+  console.log('✅ 6. Telefondan kaldırılınca saat eşleştirmeye dönüyor');
 }
 
 run()
@@ -221,6 +277,7 @@ run()
   })
   .finally(() => {
     phone?.disconnect();
+    rival?.disconnect();
     server?.kill('SIGKILL');
     fs.rmSync(TMP, { recursive: true, force: true });
     process.exit();

@@ -14,26 +14,34 @@ import android.view.WindowManager
 import java.io.IOException
 import java.net.URI
 import java.security.SecureRandom
+import java.util.Locale
 import java.util.concurrent.Executors
 import org.json.JSONArray
 import org.json.JSONObject
 
+/** Girilecek seri veya set. [round] yalnızca düello ve elemede doludur. */
+private data class Turn(val cardId: String, val round: String?, val label: String, val note: String, val arrows: Int) {
+    val key get() = if (round == null) cardId else "$cardId/$round"
+}
+
 /**
- * Tek ekranlı uygulama: eşleştir, telefonda antrenman açılmasını bekle, sonra her
+ * Tek ekranlı uygulama: eşleştir, telefonda atışın başlamasını bekle, sonra her
  * seri için atış ve puan ekranları. Hangi ekranın görüneceğini [render] seçer.
  */
 class MainActivity : Activity() {
     private lateinit var store: Store
     private lateinit var pulse: PulseSensor
     private val main = Handler(Looper.getMainLooper())
-    private val network = Executors.newSingleThreadExecutor()
+    private val network = Executors.newCachedThreadPool()
 
     private var pairing: JSONObject? = null // { pairId, code }
     private var watchState: JSONObject? = null // sunucudan gelen son görünüm
     private var offline = false
-    private var busy = false
+    private var clock: Clock? = null
+    private var active: Request? = null // yanıtı beklenen istek
     private var visible = false
     private var notice: String? = null // sunucunun reddettiği serinin açıklaması
+    private var matchResult: JSONObject? = null // biten düello veya elemenin sonucu
     private var savedEnd: JSONObject? = null // kısa süre gösterilen sonuç
     private var screenKey: Any? = null
     private var screen: View? = null
@@ -73,26 +81,34 @@ class MainActivity : Activity() {
         if (visible) main.postDelayed(syncTask, delayMs)
     }
 
-    /** Aynı anda tek istek gider; her yanıt bir sonrakini zamanlar. */
+    private class Request(val isListening: Boolean)
+
+    /**
+     * Aynı anda tek istek geçerlidir; her yanıt bir sonrakini zamanlar. Durum sorusu sunucuda
+     * bekletildiği için yeni kaydedilen seri onun bitmesini beklemez, yanıtı yok sayılır.
+     */
     private fun sync() {
-        if (busy || !visible) return
+        val running = active
+        if (!visible || (running != null && !(running.isListening && store.pending.isNotEmpty()))) return
         val site = store.site
         val token = store.token
         val pairId = pairing?.getString("pairId")
         val end = store.pending.firstOrNull()
         val api = Api(site, token)
-        busy = true
+        val seen = watchState?.optString("version")
+        val request = Request(isListening = token != null && end == null).also { active = it }
         network.execute {
             val outcome = runCatching {
                 when {
                     token == null && pairId == null -> api.startPairing()
                     token == null -> api.pollPairing(pairId!!)
                     end != null -> api.submitEnd(end)
-                    else -> api.state()
+                    else -> api.state(seen)
                 }
             }
             main.post {
-                busy = false
+                if (active !== request) return@post
+                active = null
                 // İstek sürerken site değiştirildiyse yanıt artık geçersiz
                 if (site != store.site) return@post sync()
                 outcome.fold(
@@ -121,9 +137,41 @@ class MainActivity : Activity() {
             }
             else -> {
                 if (end != null) store.pending = store.pending.drop(1)
+                val before = watchState?.optJSONObject("card")
                 watchState = reply
-                syncIn(if (store.pending.isNotEmpty()) 0 else if (reply.isNull("card")) 4_000 else 15_000)
+                onClock(reply.optJSONObject("clock")?.let(::Clock))
+                if (before != null && isMatch(before)) onMatchProgress(before, reply)
+                syncIn(if (store.pending.isNotEmpty()) 0 else 200)
             }
+        }
+    }
+
+    private fun isMatch(card: JSONObject) = card.optString("kind").let { it == "duel" || it == "match" }
+
+    /** Rakibin seti gelince veya maç bitince bilek titrer. */
+    private fun onMatchProgress(before: JSONObject, reply: JSONObject) {
+        val after = reply.optJSONObject("card")
+        if (after?.getString("id") == before.getString("id")) {
+            if (before.getString("status") != "shoot" && after.getString("status") == "shoot") buzz(120)
+            return
+        }
+        val finished = reply.optJSONArray("finished") ?: return
+        matchResult = List(finished.length()) { finished.getJSONObject(it) }
+            .find { it.getString("id") == before.getString("id") } ?: return
+        buzz(400)
+    }
+
+    /** Hakem düdüğüyle aynı sayıda titreşim: hazırlık 2, atış 1, bitiş 3, acil durdurma 5. */
+    private fun onClock(next: Clock?) {
+        val changed = next != null && next.step != clock?.step
+        clock = next
+        if (next == null || !changed) return
+        when {
+            next.halted -> buzzTimes(5)
+            next.phase == "prepare" -> buzzTimes(2)
+            next.phase == "shoot" -> buzz(500)
+            next.phase == "warning" -> buzz(80)
+            next.phase == "stop" -> buzzTimes(3)
         }
     }
 
@@ -137,11 +185,12 @@ class MainActivity : Activity() {
             error is ApiException && error.status == 401 -> {
                 store.forgetPairing()
                 watchState = null
+                clock = null
                 syncIn(0)
             }
             error is ApiException && end != null -> {
                 store.pending = store.pending.drop(1)
-                notice = error.message
+                notice = "${error.message} (${arrowsOf(end).joinToString(" ")})"
                 syncIn(0)
             }
             error is IOException || error is ApiException -> {
@@ -158,6 +207,7 @@ class MainActivity : Activity() {
         val card = state?.optJSONObject("card")
         val saved = savedEnd
         val message = notice
+        val result = matchResult
         when {
             store.token == null -> showPairing()
             message != null -> show("notice$message", keepOn = false) {
@@ -167,6 +217,7 @@ class MainActivity : Activity() {
                 }
             }
             saved != null -> show(saved, keepOn = true) { savedScreen(saved) }
+            result != null -> show(result, keepOn = false) { resultScreen(result) }
             state == null -> show("connecting$offline", keepOn = false) {
                 MessageScreen(
                     this, "OKZAR", null,
@@ -174,14 +225,14 @@ class MainActivity : Activity() {
                     else "Bağlanıyor. Sunucu uykudaysa bir dakika sürebilir.",
                 )
             }
-            card == null -> show("waiting${state.optString("reason")}", keepOn = false) {
+            card == null -> show("waiting", keepOn = false) {
                 MessageScreen(
                     this, "HAZIR", null,
-                    if (state.optString("reason") == "competition") "Müsabakada saat kapalı. Telefonda bir antrenman aç."
-                    else "Telefonda antrenmanı başlat, burada kendiliğinden açılır.",
+                    "Telefonda antrenmanı veya müsabakayı aç, burada kendiliğinden başlar.",
                     footer = state.getString("name"),
                 )
             }
+            isMatch(card) -> showMatch(card, state.getBoolean("pulseConsent"))
             else -> showCard(card, state.getBoolean("pulseConsent"))
         }
     }
@@ -217,50 +268,109 @@ class MainActivity : Activity() {
         val waiting = store.pending.filter { it.getString("cardId") == cardId }
         val endsDone = card.getInt("endsCompleted") + waiting.size
         val target = card.getInt("targetEnds")
-        val perEnd = card.getInt("arrowsPerEnd")
-        val number = endsDone + 1
+        val isCompetition = card.getString("kind") == "competition"
+        val total = card.getInt("totalScore") + waiting.sumOf { ScoreScreen.total(arrowsOf(it)) }
 
         if (target in 1..endsDone) {
-            val total = card.getInt("totalScore") + waiting.sumOf { ScoreScreen.total(arrowsOf(it)) }
             show("done$total${waiting.size}", keepOn = false) {
                 MessageScreen(
                     this, "TAMAMLANDI", "$total",
                     if (waiting.isEmpty()) "$endsDone seri kaydedildi." else "${waiting.size} seri gönderilmeyi bekliyor.",
                 )
             }
+        } else if (card.optBoolean("locked")) {
+            show("locked$total", keepOn = false) {
+                MessageScreen(this, "MÜSABAKA", "$total", "Puan girişi yönetici tarafından kilitlendi.")
+            }
+        } else {
+            val note = when {
+                waiting.isNotEmpty() -> "${waiting.size} seri bekliyor"
+                isCompetition -> "Müsabaka · $total puan"
+                else -> ""
+            }
+            showTurn(Turn(cardId, null, "Seri ${endsDone + 1}", note, card.getInt("arrowsPerEnd")), pulseConsent)
+        }
+    }
+
+    /** Düello ve eleme: iki taraf da setini girmeden sıradaki sete geçilmez. */
+    private fun showMatch(card: JSONObject, pulseConsent: Boolean) {
+        val cardId = card.getString("id")
+        val round = card.getString("round")
+        val status = card.getString("status")
+        val score = scoreOf(card)
+        val title = card.getString("title")
+        val sending = store.pending.any { it.getString("cardId") == cardId && it.optString("round") == round }
+        if (!sending && status == "shoot") {
+            showTurn(Turn(cardId, round, card.getString("roundLabel"), "$title · $score", card.getInt("arrowsPerEnd")), pulseConsent)
             return
         }
+        val message = when {
+            sending && offline -> "Bağlantı yok. Puanın gelince gönderilecek."
+            sending -> "Puanın gönderiliyor."
+            status == "judge" -> "Eşitlik. Merkeze yakın oku hakem belirleyecek."
+            else -> "Puanın kaydedildi. Rakibin bekleniyor."
+        }
+        val opponent = card.getString("opponent")
+        val footer = if (card.isNull("target")) opponent else "$opponent\nHedef ${card.getInt("target")}"
+        show("match$cardId$round$score$message", keepOn = status != "judge") {
+            MessageScreen(this, title.uppercase(Locale.forLanguageTag("tr")), score, message, footer = footer)
+        }
+    }
 
-        if (store.draft.cardId != cardId) store.draft = Draft(cardId)
+    private fun resultScreen(result: JSONObject): View {
+        val won = result.getBoolean("won")
+        val opponent = result.getString("opponent")
+        return MessageScreen(
+            this, if (won) "ZAFER!" else "BU KEZ OLMADI", scoreOf(result),
+            when {
+                won && result.getBoolean("forfeit") -> "$opponent çekildi."
+                won -> "$opponent karşısında kazandın."
+                else -> "$opponent kazandı."
+            },
+            button = "TAMAM",
+        ) {
+            matchResult = null
+            render()
+        }
+    }
+
+    private fun scoreOf(match: JSONObject): String =
+        match.getJSONObject("score").let { "${it.getInt("me")} - ${it.getInt("opponent")}" }
+
+    /** Sıradaki seri veya set: önce atış, sonra puan ekranı. */
+    private fun showTurn(turn: Turn, pulseConsent: Boolean) {
+        if (store.draft.key != turn.key) store.draft = Draft(turn.key)
         val draft = store.draft
-        val measuring = pulseConsent && pulse.isAvailable && !draft.shootingDone && draft.shots.size < perEnd
+        val shooting = !draft.shootingDone && draft.shots.size < turn.arrows
+        val measuring = shooting && pulseConsent && pulse.isAvailable
         if (measuring && checkSelfPermission(Manifest.permission.BODY_SENSORS) != PackageManager.PERMISSION_GRANTED) {
             show("permission", keepOn = false) {
                 MessageScreen(this, "NABIZ İZNİ", null, "Atış anındaki nabzını kaydetmek için saatte izin ver.", button = "DEVAM") {
                     requestPermissions(arrayOf(Manifest.permission.BODY_SENSORS), 1)
                 }
             }
-        } else if (measuring) {
-            val shoot = show("shoot$cardId$number", keepOn = true) {
-                ShootScreen(this, number, perEnd, onShot = ::recordShot, onSkip = {
+        } else if (measuring || (shooting && clock != null)) {
+            val shoot = show("shoot${turn.key}${turn.label}", keepOn = true) {
+                ShootScreen(this, turn.label, turn.arrows, onShot = ::recordShot, onSkip = {
                     store.draft = store.draft.copy(shootingDone = true)
                     render()
                 })
             } as ShootScreen
             shoot.shotCount = draft.shots.size
             shoot.bpm = pulse.current
-            shoot.note = if (waiting.isEmpty()) "" else "${waiting.size} seri bekliyor"
-            if (visible) pulse.start()
+            shoot.note = turn.note
+            shoot.clock = clock
+            if (visible && measuring) pulse.start()
         } else {
-            val score = show("score$cardId$number", keepOn = true) {
-                ScoreScreen(this, number, perEnd, onArrow = { value ->
+            val score = show("score${turn.key}${turn.label}", keepOn = true) {
+                ScoreScreen(this, turn.label, turn.arrows, onArrow = { value ->
                     buzz(20)
                     store.draft = store.draft.let { it.copy(arrows = it.arrows + value) }
                     render()
                 }, onUndo = {
                     store.draft = store.draft.let { it.copy(arrows = it.arrows.dropLast(1)) }
                     render()
-                }, onSave = { saveEnd(perEnd) })
+                }, onSave = { saveEnd(turn) })
             } as ScoreScreen
             score.arrows = draft.arrows
         }
@@ -290,19 +400,25 @@ class MainActivity : Activity() {
     private fun recordShot() {
         buzz(40)
         store.draft = store.draft.let { it.copy(shots = it.shots + pulse.atShot()) }
+        clock?.let { shotClock ->
+            val api = Api(store.site, store.token)
+            // Ulaşmazsa sorun değil: süre dolunca sıra kendiliğinden geçer
+            network.execute { runCatching { api.shot(shotClock) } }
+        }
         render()
     }
 
-    private fun saveEnd(perEnd: Int) {
+    private fun saveEnd(turn: Turn) {
         val draft = store.draft
-        if (draft.arrows.size != perEnd) return
+        if (draft.arrows.size != turn.arrows) return
         val end = JSONObject()
-            .put("cardId", draft.cardId)
+            .put("cardId", turn.cardId)
+            .put("round", turn.round)
             .put("clientEndId", randomId())
             .put("arrows", JSONArray(draft.arrows))
             .put("shots", shotsJson(draft.shots))
         store.pending = store.pending + end
-        store.draft = Draft(draft.cardId)
+        store.draft = Draft(turn.key)
         savedEnd = end
         buzz(120)
         render()
@@ -317,7 +433,7 @@ class MainActivity : Activity() {
         val shots = end.getJSONArray("shots")
         val measured = (0 until shots.length()).filterNot(shots::isNull).map(shots::getInt)
         return MessageScreen(
-            this, "SERİ KAYDEDİLDİ", "${ScoreScreen.total(arrowsOf(end))}",
+            this, "KAYDEDİLDİ", "${ScoreScreen.total(arrowsOf(end))}",
             if (measured.isEmpty()) arrowsOf(end).joinToString("  ")
             else "Atış nabzın ortalama ${measured.average().toInt()}",
         )
@@ -329,6 +445,11 @@ class MainActivity : Activity() {
     private fun randomId(): String {
         val bytes = ByteArray(12).also(SecureRandom()::nextBytes)
         return bytes.joinToString("") { "%02x".format(it) }
+    }
+
+    private fun buzzTimes(count: Int) {
+        val pattern = LongArray(count * 2) { if (it % 2 == 0) 150 else 250 }
+        getSystemService(Vibrator::class.java)!!.vibrate(VibrationEffect.createWaveform(pattern, -1))
     }
 
     private fun buzz(ms: Long) {

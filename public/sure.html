@@ -1,0 +1,37 @@
+<!DOCTYPE html>
+<html lang="tr">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover" />
+  <title>Atış Süresi | OKZAR</title>
+  <meta name="theme-color" content="#050914" />
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link href="https://fonts.googleapis.com/css2?family=Barlow+Condensed:ital,wght@0,500;0,600;0,700;0,800;1,600;1,700;1,800&family=Barlow:wght@400;500;600;700&display=swap" rel="stylesheet" />
+  <link rel="icon" type="image/svg+xml" href="/img/okzar-icon.svg" />
+  <link rel="stylesheet" href="/css/style.css" />
+  <link rel="stylesheet" href="/css/shot-clock.css" />
+</head>
+<body class="sc-page">
+  <main id="clock-stage"></main>
+  <div id="clock-offline" class="sc-offline hidden" role="status">Bağlantı koptu. Süren atış devam ediyor, yeni komutlar bağlantı gelince görünür.</div>
+  <div class="sc-tools">
+    <button type="button" id="clock-sound" class="icon-btn" aria-label="Sesi aç veya kapat"></button>
+    <button type="button" id="clock-full" class="icon-btn" aria-label="Tam ekran"><svg class="ico" aria-hidden="true"><use href="/img/icons.svg#screen"/></svg></button>
+  </div>
+  <!-- Tarayıcı ilk dokunuştan önce ses çalmaya izin vermez -->
+  <div id="clock-gate" class="sc-gate" role="dialog" aria-modal="true" aria-labelledby="clock-gate-title">
+    <img src="/img/okzar-logo.svg" alt="OKZAR" width="548" height="108" />
+    <h1 id="clock-gate-title">Resmî Atış Süresi</h1>
+    <p>Bu ekranı projeksiyona yansıtın. Süreyi yönetici panelindeki Atış Süresi sekmesinden başlatırsınız.</p>
+    <button type="button" id="clock-open" class="btn-primary">Sesi ve Tam Ekranı Aç</button>
+    <button type="button" id="clock-open-silent" class="btn-secondary">Sessiz Aç</button>
+  </div>
+  <script src="/socket.io/socket.io.js"></script>
+  <script src="/js/app-update.js"></script>
+  <script src="/js/sound-engine.js"></script>
+  <script src="/js/ui.js"></script>
+  <script src="/js/shot-clock.js"></script>
+  <script src="/js/sure.js"></script>
+</body>
+</html>
