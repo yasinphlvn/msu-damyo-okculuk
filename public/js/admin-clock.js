@@ -119,6 +119,11 @@
   function renderProjectorStrip() {
     const shown = Clock.pickPublic(C.data);
     $('proj-strip').classList.toggle('hidden', C.projecting || Clock.isOver(shown));
+    // Ortak süre başlayınca projeksiyon ona geçer, puanlamadan sonra sıralamaya döner
+    const liveId = Clock.isOver(C.data.range) ? null : C.data.range.id;
+    if (liveId === C.liveId) return;
+    C.liveId = liveId;
+    C.opts.onLive(Boolean(liveId));
   }
 
   function init(opts) {
@@ -179,7 +184,9 @@
       C.brackets = brackets;
       renderForm();
     },
+    isLive: () => !Clock.isOver(C.data.range),
     setProjecting(on) {
+      if (on === C.projecting) return;
       C.projecting = on;
       renderProjectorStrip();
     },
