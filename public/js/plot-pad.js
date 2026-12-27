@@ -14,7 +14,12 @@
   const FILLS = { 1: '#eef1f6', 2: '#eef1f6', 3: '#1b2130', 4: '#1b2130', 5: '#1769d2', 6: '#1769d2', 7: '#dd1f33', 8: '#dd1f33', 9: '#ffc928', 10: '#ffc928' };
   const $ = (id) => document.getElementById(id);
 
-  let onShot = () => {};
+  const WINDS = { left: 'Soldan', right: 'Sağdan', front: 'Karşıdan', back: 'Arkadan' };
+  const LEVELS = { 1: 'Hafif', 2: 'Orta', 3: 'Sert' };
+  const ARROW_COUNT = 12;
+
+  let handlers = {};
+  let panel = ''; // açık seçim: 'wind' | 'number'
   let view = null; // son render verisi
   let aim = null; // süren dokunuş
 
@@ -48,12 +53,73 @@
     }
     const unit = fullSize(discipline) / 100;
     $('plot-earlier').innerHTML = earlier.map((h) => dot(h, 'plot-old', unit * 0.8)).join('');
-    $('plot-now').innerHTML = hits.map((h) => (h ? dot(h, 'plot-hit', unit * 1.5) : '')).join('');
+    $('plot-now').innerHTML = hits
+      .map((h, i) => {
+        if (!h) return '';
+        const num = view.nums[i];
+        return num
+          ? `${dot(h, 'plot-hit', unit * 2.6)}<text class="plot-num" x="${h[0]}" y="${-h[1] + unit * 1.3}" font-size="${unit * 3.8}">${num}</text>`
+          : dot(h, 'plot-hit', unit * 1.5);
+      })
+      .join('');
+    renderTools();
     $('plot-pad').classList.toggle('is-off', !enabled);
     $('plot-miss').disabled = !enabled;
     const indoor = discipline.arrowsPerEnd === 3;
     $('plot-note').textContent = `Dokun ya da basılı tutup kaydır.${indoor ? ' Üçlü hedefte üç gözü üst üste düşün.' : ''}`;
     if (!aim) showFull();
+  }
+
+  // ---- Rüzgâr ve ok numarası ----------------------------------------------------
+  /** view.wind undefined ise (salon, düzeltme) rüzgâr sorulmaz; view.nextNumber null ise numara kapalıdır. */
+  function renderTools() {
+    const { wind, nextNumber, nums, enabled } = view;
+    const asksWind = wind !== undefined;
+    if (!enabled || (panel === 'wind' && !asksWind)) panel = '';
+    $('plot-wind').classList.toggle('hidden', !asksWind);
+    $('plot-wind').innerHTML = `<span>Rüzgâr</span><b>${wind ? `${WINDS[wind.from]}, ${LEVELS[wind.level].toLowerCase()}` : 'Yok'}</b>`;
+    $('plot-number').innerHTML = `<span>Ok no</span><b>${!nextNumber ? 'Yok' : enabled ? nextNumber : '-'}</b>`;
+    $('plot-wind').disabled = !enabled;
+    $('plot-number').disabled = !enabled;
+    $('plot-wind').setAttribute('aria-expanded', String(panel === 'wind'));
+    $('plot-number').setAttribute('aria-expanded', String(panel === 'number'));
+    $('plot-panel').classList.toggle('hidden', !panel);
+    const chip = (attr, value, label, active, off = false) =>
+      `<button type="button" class="chip-btn ${active ? 'active' : ''}" aria-pressed="${active}" data-${attr}="${value}" ${off ? 'disabled' : ''}>${label}</button>`;
+    if (panel === 'wind') {
+      $('plot-panel').innerHTML = `
+        <strong>Rüzgâr nereden esiyor?</strong>
+        <div class="chip-row">${Object.entries(WINDS).map(([id, label]) => chip('from', id, label, wind?.from === id)).join('')}</div>
+        <strong>Ne kadar?</strong>
+        <div class="chip-row">${Object.entries(LEVELS).map(([id, label]) => chip('level', id, label, wind?.level === Number(id), !wind)).join('')}</div>
+        <div class="plot-panel-end">${chip('from', '', 'Rüzgâr yok', !wind)}<button type="button" class="btn-primary" data-close>Tamam</button></div>`;
+    } else if (panel === 'number') {
+      $('plot-panel').innerHTML = `
+        <strong>Atacağın okun üstündeki numara</strong>
+        <div class="plot-numbers">${Array.from({ length: ARROW_COUNT }, (_, i) => chip('num', i + 1, i + 1, nextNumber === i + 1, nums.includes(i + 1))).join('')}</div>
+        <div class="plot-panel-end">${chip('num', '', 'Numara kullanma', !nextNumber)}<button type="button" class="btn-primary" data-close>Tamam</button></div>`;
+    }
+  }
+
+  function onTool(e) {
+    const btn = e.target.closest('button');
+    if (!btn) return;
+    const { from, level, num } = btn.dataset;
+    if (btn.id === 'plot-wind') panel = panel === 'wind' ? '' : 'wind';
+    else if (btn.id === 'plot-number') panel = panel === 'number' ? '' : 'number';
+    else if (from !== undefined) {
+      if (!from) panel = '';
+      handlers.onWind(from ? { from, level: view.wind?.level || 1 } : null);
+      return;
+    } else if (level) {
+      handlers.onWind({ from: view.wind.from, level: Number(level) });
+      return;
+    } else if (num !== undefined) {
+      panel = '';
+      handlers.onNumber(num ? Number(num) : null);
+      return;
+    } else panel = '';
+    renderTools();
   }
 
   // ---- Dokunma ---------------------------------------------------------------
@@ -116,15 +182,20 @@
     $('plot-aim').innerHTML = '';
     $('plot-score').classList.add('hidden');
     showFull();
-    if (commit && view.enabled) onShot(window.Tuning.scoreAt(hit, view.discipline), hit);
+    if (commit && view.enabled) handlers.onShot(window.Tuning.scoreAt(hit, view.discipline), hit);
   }
 
   function init(opts) {
-    onShot = opts.onShot;
+    handlers = opts;
     $('plot-pad').innerHTML = `
       <svg id="plot-svg" class="plot-svg" viewBox="-1.15 -1.15 2.3 2.3" role="img" aria-label="Okun yerini işaretlemek için hedefe dokun">
         <g id="plot-face"></g><g id="plot-earlier"></g><g id="plot-now"></g><g id="plot-aim"></g>
       </svg>
+      <div id="plot-tools" class="plot-tools">
+        <button type="button" id="plot-wind" aria-controls="plot-panel"></button>
+        <button type="button" id="plot-number" aria-controls="plot-panel"></button>
+      </div>
+      <div id="plot-panel" class="plot-panel hidden"></div>
       <b id="plot-score" class="plot-score hidden"></b>
       <div class="plot-foot">
         <p id="plot-note"></p>
@@ -136,7 +207,9 @@
     svg.addEventListener('pointerup', (e) => end(e, true));
     svg.addEventListener('pointercancel', (e) => end(e, false));
     svg.addEventListener('contextmenu', (e) => e.preventDefault());
-    $('plot-miss').addEventListener('click', () => onShot('M', null));
+    $('plot-tools').addEventListener('click', onTool);
+    $('plot-panel').addEventListener('click', onTool);
+    $('plot-miss').addEventListener('click', () => handlers.onShot('M', null));
   }
 
   window.PlotPad = { init, render, faceSvg, fullSize };

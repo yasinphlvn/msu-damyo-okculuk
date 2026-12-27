@@ -41,6 +41,9 @@ Sporcuların kendi telefonlarından anlık bağlanarak seri puanlarını girebil
   - Nişangâh önerisi en az 3 seri ve 9 okta aynı yöndeki belirgin kaymada çıkar; dağınık grupta önce tekrar önerilir. Dikey/yatay uzama, son serilerde açılma ve aşağı inme ayrıca bildirilir.
   - **Yay Kartım** klasik ve makaralı yay ayarlarını, mesafe başına nişangâh değerlerini ve ayar geçmişini profilde saklar; ayar öncesi ve sonrası grupları karşılaştırır.
   - **Ayar Testleri:** klasikte tüysüz ok ve uzaklaşarak atış; makaralıda kâğıt, tüysüz ok ve uzaklaşarak atış. Sağ ve sol el ayrı yorumlanır.
+  - **Oklarım** numaralı okların yerlerini karşılaştırır ve gruptan sürekli ayrılan oku gösterir. Açık havada işaretlenen rüzgâr, rüzgârla aynı yöndeki kaymada kalıcı nişangâh önerisini durdurur.
+- **📅 Antrenmanım:** Haftalık plan, ok yükü ve müsabaka hazırlığı (`public/js/training-rules.js`, `lib/training.js`). Güç çalışmaları antrenör onayından sonra açılır. Omuz durumu yalnızca sporcunun izniyle saklanır, antrenöre ancak ayrıca paylaşılırsa gösterilir.
+- **🧑‍🏫 Antrenör Ekranı:** Yönetici panelinde **Sporcu Profilleri > Sporcuyu Aç**; değerlendirme, ayar geçmişi, yük, müsabaka, numaralı oklar ve plan onayı.
 - **☁️ Google Drive Otomatik Bulut Hafıza:**
   - `scripts/google-drive-sync.gs` Apps Script köprüsü ile kişisel Google Drive'ınızda otomatik **`OKZAR_Kayitlari`** klasörü, canlı **Google E-Tablo (Sheets)** ve tek tıkla geri yüklenebilir **JSON Bulut Yedeği** oluşturur.
   - **24 saat sonra arşiv:** Son atışının üzerinden 24 saat geçen kayıtlar Drive'daki aylık `Atis_Arsivi_YYYY-AA.json` dosyasına ve E-Tablo'nun **Kalıcı Arşiv** sekmesine yazılır. Kayıt Drive'dan geri okunup doğrulandıktan sonra uygulamadan silinir; doğrulanamazsa silinmez. Yönetici analizleri ve CSV çıktıları arşivi de içerir. Sunucu uykudaysa arşivleme uyandığında yapılır.
@@ -108,3 +111,4 @@ npm start
 - **Akıllı Saat Testi (kendi sunucusunu açar):** `npm run test:watch`
 - **Atış Süresi Testi (kendi sunucusunu açar):** `npm run test:clock`
 - **Yay Ayarı ve Değerlendirme Testi (kendi sunucusunu açar):** `npm run test:tuning`
+- **Antrenman ve Antrenör Ekranı Testi (kendi sunucusunu açar):** `npm run test:training`

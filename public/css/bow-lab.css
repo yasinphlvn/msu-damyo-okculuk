@@ -14,7 +14,7 @@
 .plot-mode .shot-side .arrow-slots { margin-top: 0; }
 .plot-mode .arrow-slots.cols-6 { grid-template-columns: repeat(6, 1fr); }
 .plot-mode .shot-panel .arrow-slot { min-height: 38px; }
-.plot-svg { display: block; width: min(100%, 46vh, 460px); margin: 0 auto; aspect-ratio: 1; border-radius: var(--radius-md); background: radial-gradient(circle at 50% 30%, #1c3157, #080e1b 75%); touch-action: none; user-select: none; -webkit-user-select: none; -webkit-touch-callout: none; cursor: crosshair; }
+.plot-svg { display: block; width: min(100%, calc(100vh - 500px), 460px); width: min(100%, calc(100svh - 500px), 460px); margin: 0 auto; aspect-ratio: 1; border-radius: var(--radius-md); background: radial-gradient(circle at 50% 30%, #1c3157, #080e1b 75%); touch-action: none; user-select: none; -webkit-user-select: none; -webkit-touch-callout: none; cursor: crosshair; }
 .plot-pad.is-off .plot-svg { opacity: 0.55; cursor: default; touch-action: auto; }
 .plot-hit { fill: #0b1020; stroke: #fff; stroke-width: 0.35%; }
 .plot-old { fill: #0b1020; opacity: 0.4; }
@@ -24,8 +24,30 @@
 .plot-foot { display: flex; align-items: center; justify-content: space-between; gap: 12px; margin-top: 6px; }
 .plot-foot p { margin: 0; font-size: 0.8rem; line-height: 1.3; color: var(--text-secondary); }
 .shot-panel .plot-foot button { flex: none; min-height: 40px; padding: 4px 10px; }
-@media (max-height: 700px) {
+/* Rüzgâr ve sıradaki ok numarası */
+.plot-tools { display: grid; grid-template-columns: 1fr 1fr; gap: 7px; margin-top: 7px; }
+.shot-panel .plot-tools button { display: flex; flex-direction: column; align-items: flex-start; justify-content: center; gap: 1px; min-height: 44px; padding: 5px 10px; text-align: left; line-height: 1.15; background: var(--navy-800); border-radius: var(--radius-sm); }
+.plot-tools button:only-child, .plot-tools .hidden + button { grid-column: 1 / -1; }
+.plot-tools span { font-size: 0.76rem; color: var(--text-secondary); }
+.plot-tools b { font-size: 0.92rem; }
+.plot-tools button:disabled { opacity: 0.55; }
+.plot-panel { position: absolute; z-index: 3; top: 0; left: 0; right: 0; padding: 14px; background: var(--navy-900); border-radius: var(--radius-md); box-shadow: 0 14px 40px rgba(0, 0, 0, 0.6), inset 0 4px 0 var(--gold-400); }
+.plot-panel .chip-row { margin: 7px 0 12px; }
+.plot-panel .chip-btn { min-height: 40px; }
+.plot-numbers { display: grid; grid-template-columns: repeat(6, 1fr); gap: 6px; margin: 8px 0 12px; }
+.plot-numbers .chip-btn { padding: 0; }
+.plot-panel .chip-btn:disabled { opacity: 0.4; }
+.plot-panel-end { display: flex; justify-content: space-between; gap: 10px; }
+.plot-panel-end .btn-primary { width: auto; min-height: 40px; padding: 6px 18px; }
+.plot-num { fill: #fff; font-family: var(--font-display); font-weight: 700; text-anchor: middle; pointer-events: none; }
+@media (max-height: 760px) {
   .plot-svg { width: min(100%, 34vh); }
+  .plot-tools { display: contents; }
+  .shot-panel .plot-tools button { position: absolute; top: 34vh; z-index: 2; width: 62px; min-height: 48px; padding: 4px 5px; transform: translateY(-100%); }
+  .plot-tools button b { font-size: 0.8rem; overflow-wrap: anywhere; }
+  .plot-tools span { font-size: 0.7rem; }
+  #plot-wind { left: 0; }
+  #plot-number { right: 0; }
   .plot-mode .shot-panel .arrow-slot { min-height: 34px; }
   .plot-toggle { min-height: 28px; padding: 0; }
 }
@@ -39,7 +61,7 @@
 .lab-body { width: min(620px, 100%); margin: 0 auto; padding: calc(14px + env(safe-area-inset-top, 0px)) 16px calc(28px + env(safe-area-inset-bottom, 0px)); }
 .lab-head { display: flex; align-items: center; justify-content: space-between; gap: 12px; margin-bottom: 12px; }
 .lab-head h2 { margin: 0; font-family: var(--font-display); font-style: italic; font-weight: 800; font-size: 2.2rem; line-height: 1; text-transform: uppercase; }
-.lab-tabs { display: grid; grid-template-columns: repeat(3, auto); gap: 4px; margin-bottom: 18px; }
+.lab-tabs { display: grid; grid-template-columns: repeat(auto-fit, minmax(76px, 1fr)); gap: 4px; margin-bottom: 18px; }
 .lab-tabs .filter-tab { justify-content: center; padding: 7px 6px; }
 .lab-lead { margin: 0 0 14px; line-height: 1.5; }
 .lab-gap { margin-top: 20px; }
@@ -82,3 +104,46 @@
 .lab-test small { color: var(--text-secondary); }
 .lab-title { margin: 16px 0 8px; font-family: var(--font-display); font-weight: 800; font-size: 1.8rem; line-height: 1.05; }
 .lab-steps { display: grid; gap: 7px; margin: 0 0 20px; padding-left: 22px; line-height: 1.45; }
+
+/* ---- Oklarım, antrenmanım ve antrenör ekranı ---- */
+#bow-lab .lab-tabs { grid-template-columns: 1fr 1fr; }
+@media (min-width: 520px) { #bow-lab .lab-tabs { grid-template-columns: repeat(4, auto); } }
+#pane-scorecard > .open-training-lab { display: flex; width: min(290px, 78vw); margin: -8px auto 18px; }
+.lab-coach { margin: 0 0 18px; padding: 14px 16px; background: var(--surface-card); box-shadow: inset 0 4px 0 var(--emerald-400); }
+.lab-coach.is-waiting { box-shadow: inset 0 4px 0 var(--text-secondary); }
+.lab-coach h3 { margin: 0 0 6px; font-family: var(--font-display); font-weight: 700; font-size: 1.3rem; line-height: 1.1; }
+.lab-coach p { margin: 0 0 4px; line-height: 1.45; white-space: pre-line; }
+.lab-arrows { margin-bottom: 14px; }
+.lab-arrows .lab-target { width: min(100%, 300px); margin: 0 auto 8px; }
+.lab-findings .is-bad { box-shadow: inset 0 3px 0 var(--gold-400); }
+.lab-findings strong small { font-weight: 400; }
+.plan-task p { margin: 6px 0 0; }
+.plan-task.is-done strong { color: var(--emerald-400); }
+.plan-count { display: flex; align-items: center; gap: 12px; margin-top: 10px; }
+.plan-count b { min-width: 48px; text-align: center; font-family: var(--font-display); font-size: 1.3rem; }
+.plan-count button { min-height: 44px; min-width: 48px; }
+.plan-count button:last-child { flex: 1; }
+.load-chart { display: flex; align-items: flex-end; gap: 2px; height: 96px; border-bottom: 1px solid var(--border-slate); }
+.load-chart i { flex: 1; min-height: 1px; background: #4b678f; border-radius: 2px 2px 0 0; }
+.load-chart .is-week { background: var(--gold-400); }
+.load-axis { display: flex; justify-content: space-between; margin-top: 5px; font-size: 0.78rem; color: var(--text-secondary); }
+.extra-row { display: grid; grid-template-columns: 1fr auto; gap: 8px; margin-bottom: 12px; }
+.event-form, .cv-form { display: grid; gap: 14px; }
+.event-form .input-field, .cv-form label .input-field { margin-top: 5px; }
+.event-head { display: flex; align-items: center; gap: 16px; margin-bottom: 18px; }
+.event-head b { font-family: var(--font-display); font-style: italic; font-weight: 800; font-size: 3.6rem; line-height: 0.9; color: var(--gold-400); }
+.event-head strong, .event-head span { display: block; line-height: 1.35; }
+.event-head strong { font-size: 1.1rem; }
+.event-head span { font-size: 0.9rem; color: var(--text-secondary); }
+.phase-tips { display: grid; gap: 7px; margin: 0; padding-left: 18px; line-height: 1.45; }
+.score-range { margin: 0 0 8px; }
+.score-range b { font-family: var(--font-display); font-weight: 800; font-size: 2.4rem; line-height: 1; }
+.score-range span { color: var(--text-secondary); }
+.cv-section { margin-bottom: 8px; padding: 0 14px; background: var(--navy-900); }
+.cv-section[open] { padding-bottom: 14px; }
+.cv-section summary { padding: 14px 0; cursor: pointer; font-family: var(--font-display); font-weight: 700; font-size: 1.3rem; }
+.cv-task { display: grid; gap: 7px; margin: 0; padding: 12px; border: 0; background: var(--navy-800); }
+.cv-task-foot { display: flex; align-items: center; justify-content: space-between; gap: 10px; font-size: 0.88rem; }
+.cv-task-foot .input-field { display: inline-block; width: 68px; margin: 0 4px; }
+.cv-task .lab-why { margin: 0; }
+.profile-flag { width: fit-content; margin-top: 4px; padding: 1px 7px; font-size: 0.74rem; font-weight: 600; color: #0b0f18; background: var(--gold-400); border-radius: 3px; }

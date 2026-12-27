@@ -13,6 +13,9 @@
   const PENDING_KEY = 'msu_damyo_pending_ends_v1';
   const DRAFT_KEY = 'msu_damyo_draft_arrows_v1';
   const PLOT_KEY = 'msu_damyo_plot_mode_v1';
+  const NUMBERS_KEY = 'okzar_arrow_numbers_v1'; // son seride atılan ok numaraları, sırayla
+  const WIND_KEY = 'okzar_wind_v1';
+  const WIND_MS = 3 * 60 * 60 * 1000; // eski rüzgâr yeni antrenmana taşınmasın
 
   // Safe storage wrapper for iOS/Android QR in-app browsers & Private Mode
   const memStore = {};
@@ -111,6 +114,8 @@
     rankInfo: null,
     currentArrows: [],
     currentHits: [], // currentArrows ile aynı sırada; tuşla girilen okta null
+    currentNums: [], // okların üstündeki numaralar; yoksa null
+    pickedNumber: null, // sıradaki ok için elle seçilen numara
     plotMode: safeStore.get(PLOT_KEY) === '1',
     editingEndNumber: null,
     activeTab: 'scoring',
@@ -524,7 +529,7 @@
 
   function saveDraft() {
     if (!App.athlete || App.editingEndNumber !== null) return;
-    safeStore.set(DRAFT_KEY, JSON.stringify({ athleteId: App.athlete.id, arrows: App.currentArrows, hits: App.currentHits }));
+    safeStore.set(DRAFT_KEY, JSON.stringify({ athleteId: App.athlete.id, arrows: App.currentArrows, hits: App.currentHits, nums: App.currentNums }));
   }
 
   function renderPendingBar() {
@@ -582,7 +587,7 @@
     Pending.inFlight = true;
     App.socket.timeout(10000).emit(
       'score:submitEnd',
-      { athleteId: next.athleteId, arrows: next.arrows, hits: next.hits, clientEndId: next.clientEndId, ...ownershipProof() },
+      { athleteId: next.athleteId, arrows: next.arrows, hits: next.hits, nums: next.nums, wind: next.wind, clientEndId: next.clientEndId, ...ownershipProof() },
       (err, res) => {
         Pending.inFlight = false;
         // No answer: the same id is sent again later and the server never counts it twice
@@ -773,6 +778,7 @@
         if (!Number.isNaN(idx)) {
           App.currentArrows.splice(idx, 1);
           App.currentHits.splice(idx, 1);
+          App.currentNums.splice(idx, 1);
           window.ArcherySound.playClick();
           renderCurrentEndSlots();
           renderTargetMarkers();
@@ -799,9 +805,51 @@
     window.PlotPad.render({
       discipline: getCurrentDiscipline(),
       hits: App.currentHits,
+      nums: App.currentNums,
+      nextNumber: nextNumber(),
+      wind: asksWind() ? currentWind() : undefined,
       earlier: App.athlete.ends.filter((e) => e.endNumber !== App.editingEndNumber).flatMap((e) => (e.hits || []).filter(Boolean)),
       enabled,
     });
+  }
+
+  // Rüzgâr yalnızca açık havada ve yeni seride sorulur
+  const asksWind = () => getCurrentDiscipline().distanceM > 18 && App.editingEndNumber === null;
+
+  function currentWind() {
+    const saved = readJson(WIND_KEY, null);
+    return saved && Date.now() - saved.at < WIND_MS ? { from: saved.from, level: saved.level } : null;
+  }
+
+  function setWind(wind) {
+    if (wind) safeStore.set(WIND_KEY, JSON.stringify({ ...wind, at: Date.now() }));
+    else safeStore.remove(WIND_KEY);
+    renderCurrentEndSlots();
+  }
+
+  /** Oklar genelde aynı sırayla atılır: önce son serinin sırası, sonra boştaki en küçük numara. */
+  function nextNumber() {
+    const order = readJson(NUMBERS_KEY, null);
+    if (!order) return null;
+    const free = (n) => n && !App.currentNums.includes(n);
+    if (free(App.pickedNumber)) return App.pickedNumber;
+    const usual = order[App.currentNums.length];
+    if (free(usual)) return usual;
+    return Array.from({ length: 12 }, (_, i) => i + 1).find(free);
+  }
+
+  function setNumber(num) {
+    App.pickedNumber = num;
+    if (!num) safeStore.remove(NUMBERS_KEY);
+    else if (!readJson(NUMBERS_KEY, null)) safeStore.set(NUMBERS_KEY, '[]');
+    renderCurrentEndSlots();
+  }
+
+  function clearCurrentEnd() {
+    App.currentArrows = [];
+    App.currentHits = [];
+    App.currentNums = [];
+    App.pickedNumber = null;
   }
 
   function setPlotMode(on) {
@@ -1024,6 +1072,8 @@
           App.editingEndNumber = endNo;
           App.currentArrows = [...targetEnd.arrows];
           App.currentHits = targetEnd.arrows.map((_, i) => targetEnd.hits?.[i] || null);
+          App.currentNums = targetEnd.arrows.map((_, i) => targetEnd.nums?.[i] || null);
+          App.pickedNumber = null;
           switchAthleteTab('scoring');
           renderCurrentEndSlots();
           renderTargetMarkers();
@@ -1221,6 +1271,7 @@
               ? draft.arrows.slice(0, res.discipline.arrowsPerEnd)
               : [];
           App.currentHits = App.currentArrows.map((_, i) => draft.hits?.[i] || null);
+          App.currentNums = App.currentArrows.map((_, i) => draft.nums?.[i] || null);
           App.editingEndNumber = null;
         }
         App.lbMode = res.athlete.mode;
@@ -1264,8 +1315,7 @@
     safeStore.remove(STORAGE_KEY);
     App.athlete = null;
     window.RoundSummary.close();
-    App.currentArrows = [];
-    App.currentHits = [];
+    clearCurrentEnd();
     App.editingEndNumber = null;
     window.ArcheryDuel.reset();
     window.AthleteClock.reset();
@@ -1296,6 +1346,8 @@
 
     App.currentArrows.push(scoreVal);
     App.currentHits.push(hit);
+    App.currentNums.push(App.plotMode ? nextNumber() : null);
+    App.pickedNumber = null;
     renderCurrentEndSlots();
     renderTargetMarkers(scoreVal);
 
@@ -1328,7 +1380,7 @@
       const endNum = App.editingEndNumber;
       App.socket.emit(
         'score:updateEnd',
-        { athleteId: ath.id, endNumber: endNum, arrows: App.currentArrows, hits: App.currentHits, ...ownershipProof() },
+        { athleteId: ath.id, endNumber: endNum, arrows: App.currentArrows, hits: App.currentHits, nums: App.currentNums, ...ownershipProof() },
         (res) => {
           if (!res || !res.ok) {
             showToast(res?.error || 'Seri güncellenemedi.', 'error');
@@ -1338,8 +1390,7 @@
           App.athlete = res.athlete;
           App.rankInfo = res.rankInfo;
           App.editingEndNumber = null;
-          App.currentArrows = [];
-          App.currentHits = [];
+          clearCurrentEnd();
           window.ArcherySound.playEndSaved(false);
           showToast(`Seri #${endNum} güncellendi.`, 'success');
           renderAthleteWorkspace();
@@ -1349,9 +1400,16 @@
       return;
     }
 
-    Pending.items.push({ clientEndId: randomId(), athleteId: ath.id, arrows: App.currentArrows, hits: App.currentHits });
-    App.currentArrows = [];
-    App.currentHits = [];
+    if (App.currentNums.every(Boolean)) safeStore.set(NUMBERS_KEY, JSON.stringify(App.currentNums));
+    Pending.items.push({
+      clientEndId: randomId(),
+      athleteId: ath.id,
+      arrows: App.currentArrows,
+      hits: App.currentHits,
+      nums: App.currentNums,
+      wind: App.plotMode && asksWind() ? currentWind() : null,
+    });
+    clearCurrentEnd();
     savePending();
     renderCurrentEndSlots();
     renderTargetMarkers();
@@ -1494,12 +1552,13 @@
       window.ArcherySound.playClick();
       App.currentArrows.pop();
       App.currentHits.pop();
+      App.currentNums.pop();
       renderCurrentEndSlots();
       renderTargetMarkers();
     });
 
     els.submitEndBtn.addEventListener('click', handleSubmitEnd);
-    window.PlotPad.init({ onShot: handleArrowTap });
+    window.PlotPad.init({ onShot: handleArrowTap, onWind: setWind, onNumber: setNumber });
     $('plot-toggle').addEventListener('click', () => {
       window.ArcherySound.playClick();
       setPlotMode(!App.plotMode);
@@ -1507,8 +1566,7 @@
 
     els.cancelEditBtn.addEventListener('click', () => {
       App.editingEndNumber = null;
-      App.currentArrows = [];
-      App.currentHits = [];
+      clearCurrentEnd();
       renderCurrentEndSlots();
       renderTargetMarkers();
     });
@@ -1593,6 +1651,21 @@
         window.RoundSummary.close();
         setPlotMode(true);
         switchAthleteTab('scoring');
+      },
+    });
+    window.TrainingLab.init({
+      showToast,
+      getDisciplines: () => App.config?.disciplines || {},
+      // Prova: resmî seri sayısıyla antrenman kartı hazırlar, sporcu yalnızca başlatır
+      startRehearsal: (disciplineId) => {
+        const go = () => {
+          if (App.athlete) leaveWorkspace();
+          App.selectedDiscipline = disciplineId;
+          openSetup('training');
+          const ends = App.config.disciplines[disciplineId].officialEnds;
+          els.trainingTargetChips.querySelector(`[data-ends="${ends}"]`).click();
+        };
+        wipe(go);
       },
     });
     document.querySelectorAll('.show-summary').forEach((btn) => btn.addEventListener('click', () => wipe(openSummary)));

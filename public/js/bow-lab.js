@@ -1,5 +1,5 @@
 /* ==========================================================================
-   Yay ve Atış ekranı: atış değerlendirmesi, yay kartı ve ayar testleri.
+   Yay ve Atış ekranı: atış değerlendirmesi, yay kartı, ayar testleri ve oklar.
    Kurallar tuning.js içindedir; burası yalnızca gösterir ve kaydeder.
    ========================================================================== */
 
@@ -16,7 +16,7 @@
 
   const signedIn = () => Boolean(window.ArcheryProfile.getToken());
   const bowOf = (type) => window.ArcheryProfile.getBows()[type] || null;
-  const dateText = (iso) => new Date(iso).toLocaleString('tr-TR', { day: '2-digit', month: '2-digit', hour: '2-digit', minute: '2-digit' });
+  const { dateText } = window.ShotView;
   const chip = (attr, value, label, active) => `<button type="button" class="chip-btn ${active ? 'active' : ''}" aria-pressed="${active}" data-${attr}="${escapeHtml(value)}">${escapeHtml(label)}</button>`;
 
   /** Solak bilgisi yay kartından gelir; misafirde bu telefonda tutulur. */
@@ -42,21 +42,6 @@
   }
 
   // ---- Değerlendirme ------------------------------------------------------------
-  function groupSvg(ends, discipline, stats) {
-    const hits = ends.flatMap((e) => (e.hits || []).filter(Boolean));
-    // Bütün okları gösterecek kadar yakınlaş
-    const reach = Math.max(0.3, ...hits.flat().map(Math.abs)) * 2.2;
-    const size = Math.min(window.PlotPad.fullSize(discipline), reach);
-    const unit = size / 100;
-    const center = stats.center;
-    return `
-      <svg class="lab-target" viewBox="${-size / 2} ${-size / 2} ${size} ${size}" role="img" aria-label="Okların hedefteki dağılımı">
-        ${window.PlotPad.faceSvg(discipline)}
-        ${hits.map(([x, y]) => `<circle class="plot-hit" cx="${x}" cy="${-y}" r="${unit * 1.3}"/>`).join('')}
-        ${center ? `<g transform="translate(${center[0]} ${-center[1]}) scale(${unit})" class="lab-center"><path d="M-9 0H9M0-9V9"/></g>` : ''}
-      </svg>`;
-  }
-
   function reviewHtml() {
     const list = sources();
     const disciplines = Lab.opts.getDisciplines();
@@ -73,8 +58,7 @@
     const type = T.bowTypeOf(chosen.disciplineId);
     const previous = list.slice(at + 1).filter((s) => s.disciplineId === chosen.disciplineId).slice(0, 3).map((s) => s.ends);
     const { action, findings, stats } = T.evaluate({ ends: chosen.ends, discipline, bow: bowOf(type), previous });
-    const cm = (v) => `${T.trNumber(Math.abs(v) * discipline.faceRadiusCm)} cm`;
-    const offset = (axis, neg, pos) => (Math.abs(stats.center[axis]) * discipline.faceRadiusCm < 0.05 ? 'ortada' : `${cm(stats.center[axis])} ${stats.center[axis] < 0 ? neg : pos}`);
+    const advice = window.ArcheryProfile.getTraining().advice;
 
     return `
       ${list.length > 1 ? `
@@ -82,6 +66,12 @@
         <select id="lab-source" class="input-field lab-select">
           ${list.map((s, i) => `<option value="${escapeHtml(s.id)}" ${i === at ? 'selected' : ''}>${s.open ? 'Açık skor kartım' : dateText(s.updatedAt)}, ${escapeHtml(disciplines[s.disciplineId].shortName)}</option>`).join('')}
         </select>` : ''}
+      ${advice?.sessionId === chosen.id ? `
+        <section class="lab-coach">
+          <h3>${advice.status === 'approved' ? 'Antrenörün bu öneriyi onayladı' : 'Antrenöründen not'}</h3>
+          ${advice.status === 'approved' && advice.title ? `<p>${escapeHtml(advice.title)}</p>` : ''}
+          ${advice.note ? `<p>${escapeHtml(advice.note)}</p>` : ''}
+        </section>` : ''}
       <section class="lab-action is-${action.kind}">
         <h3>${escapeHtml(action.title)}</h3>
         <p>${escapeHtml(action.body)}</p>
@@ -89,56 +79,18 @@
         ${action.kind === 'sight' ? '<button type="button" class="btn-secondary" data-act="to-card">Ayarladım, Yay Kartım\'a yaz</button>' : ''}
         ${chosen.open && action.kind.startsWith('need') ? plotButton : ''}
       </section>
-      ${stats.center ? `
-        <div class="lab-figure">
-          ${groupSvg(chosen.ends, discipline, stats)}
-          <dl>
-            <div><dt>İşaretli ok</dt><dd>${stats.arrows}</dd></div>
-            <div><dt>Grup merkezi, yatay</dt><dd>${offset(0, 'solda', 'sağda')}</dd></div>
-            <div><dt>Grup merkezi, dikey</dt><dd>${offset(1, 'aşağıda', 'yukarıda')}</dd></div>
-            <div><dt>Okların merkeze ortalama uzaklığı</dt><dd>${cm(stats.radius)}</dd></div>
-          </dl>
-        </div>` : ''}
-      ${findings.length ? `<h3 class="form-section-label">Diğer bulgular</h3><ul class="lab-findings">${findings.map((f) => `<li><strong>${escapeHtml(f.title)}</strong>${escapeHtml(f.body)}</li>`).join('')}</ul>` : ''}
+      ${window.ShotView.groupHtml(chosen.ends, discipline, stats)}
+      ${window.ShotView.findingsHtml(findings)}
       <p class="profile-hint">Öneriler okların yerinden hesaplanır, kesin teşhis değildir. Her seferinde tek ayar değiştir, büyük değişikliği antrenörüne danış.</p>`;
   }
 
   // ---- Yay kartı ----------------------------------------------------------------
   const typeChips = () => `<div class="chip-row lab-types">${TYPES.map(([id, label]) => chip('type', id, label, Lab.type === id)).join('')}</div>`;
-  const shown = (v) => (v === null || v === undefined || v === '' ? 'boş' : typeof v === 'number' ? T.trNumber(v, 3) : v);
   const inputValue = (v) => (typeof v === 'number' ? T.trNumber(v, 3) : v ?? '');
 
   function sightRow(distance = '', v = null, h = null) {
     const input = (name, value, label, extra = '') => `<input class="input-field" name="${name}" value="${escapeHtml(inputValue(value))}" inputmode="decimal" aria-label="${label}" ${extra}>`;
     return `<div class="sight-row">${input('distance', distance, 'Mesafe, metre', 'maxlength="3"')}${input('v', v, 'Yükseklik değeri', 'maxlength="9"')}${input('h', h, 'Yan değeri', 'maxlength="9"')}</div>`;
-  }
-
-  function logHtml(bow) {
-    const steps = T.changeSteps(bow.log);
-    if (steps.length === 0) return '';
-    const sessions = sources();
-    const mine = sessions.filter((s) => T.bowTypeOf(s.disciplineId) === Lab.type);
-    const values = { ...bow.values };
-    for (const [d, s] of Object.entries(bow.sights)) Object.assign(values, { [`sight:${d}:v`]: s.v, [`sight:${d}:h`]: s.h });
-    return `
-      <h3 class="form-section-label">Ayar geçmişi</h3>
-      <ul class="lab-findings">
-        ${steps.slice(0, 12).map((step, i) => {
-          const onlySight = step.entries.every((e) => e.key.startsWith('sight:') || e.key === 'eyeToSight');
-          const result = onlySight ? null : T.compareStep(steps, i, mine, Lab.opts.getDisciplines());
-          return `
-            <li>
-              <small>${dateText(step.at)}</small>
-              ${step.entries.map((e) => {
-                const f = T.fieldOf(Lab.type, e.key);
-                const canRevert = i === 0 && (values[e.key] ?? null) === e.to;
-                return `<div class="log-line"><span><strong>${escapeHtml(f?.label || e.key)}</strong>${escapeHtml(shown(e.from))} yerine ${escapeHtml(shown(e.to))} ${escapeHtml(f?.unit || '')}</span>${canRevert ? `<button type="button" class="btn-secondary" data-revert="${escapeHtml(e.key)}">Geri dön</button>` : ''}</div>`;
-              }).join('')}
-              ${!onlySight && step.entries.length > 1 ? '<p class="lab-why">Aynı anda birden çok ayar değişmiş; sonucun hangisinden geldiği anlaşılamaz.</p>' : ''}
-              ${result ? `<p class="lab-verdict is-${result.verdict}">${escapeHtml(result.text)}</p>` : ''}
-            </li>`;
-        }).join('')}
-      </ul>`;
   }
 
   function cardHtml() {
@@ -173,7 +125,7 @@
         </div>
         <button type="submit" class="btn-primary">Yay Kartımı Kaydet</button>
       </form>
-      ${logHtml(bow)}`;
+      ${window.ShotView.historyHtml({ bow, type: Lab.type, sessions: sources(), disciplines: Lab.opts.getDisciplines(), canRevert: true })}`;
   }
 
   function readForm() {
@@ -242,8 +194,34 @@
         </section>` : '<p class="profile-hint lab-gap">Bütün soruları yanıtlayınca öneri burada çıkar.</p>'}`;
   }
 
+  // ---- Oklarım ------------------------------------------------------------------------
+  function arrowsHtml() {
+    const disciplines = Lab.opts.getDisciplines();
+    const numbered = sources().filter((s) => s.ends.some((e) => e.nums));
+    const how = `
+      <ol class="lab-steps">
+        <li>Oklarının üstüne 1'den başlayarak numara yaz.</li>
+        <li>Atış ekranında "Hedefte işaretle"yi aç ve "Ok no" düğmesinden ilk numarayı seç.</li>
+        <li>Okları işaretle. Sonraki numara kendiliğinden gelir; farklı bir ok atarsan değiştir.</li>
+      </ol>`;
+    if (numbered.length === 0) {
+      return `
+        <p class="lab-lead">Takımındaki bozuk ya da farklı uçan oku bulmak için oklarını numarala.</p>
+        ${how}
+        ${Lab.opts.getAthlete() ? '<button type="button" class="btn-primary" data-act="plot">Ok yerlerini işaretle</button>' : ''}`;
+    }
+    const ids = [...new Set(numbered.map((s) => s.disciplineId))];
+    const id = ids.includes(Lab.arrowDiscipline) ? Lab.arrowDiscipline : ids[0];
+    const type = T.bowTypeOf(id);
+    const rows = window.ShotView.arrowRows(numbered, id, bowOf(type));
+    return `
+      ${ids.length > 1 ? `<div class="chip-row lab-types">${ids.map((d) => chip('arrowdisc', d, disciplines[d].shortName, d === id)).join('')}</div>` : ''}
+      ${rows.length ? window.ShotView.arrowsHtml(rows, disciplines[id]) : `<p class="lab-lead">Karşılaştırma için en az ${T.MIN_ARROWS} işaretli ok gerekir.</p>${how}`}
+      ${signedIn() && rows.length ? `<button type="button" class="btn-secondary" data-newset="${type}">Yeni ok takımına geçtim</button><p class="profile-hint">Eski atışların silinmez, yalnızca bu karşılaştırma sıfırdan başlar.</p>` : ''}`;
+  }
+
   // ---- Ekran -----------------------------------------------------------------------
-  const PANES = { review: reviewHtml, card: cardHtml, tests: testsHtml };
+  const PANES = { review: reviewHtml, card: cardHtml, tests: testsHtml, arrows: arrowsHtml };
 
   function render() {
     document.querySelectorAll('#bow-lab .lab-tabs [data-lab]').forEach((b) => {
@@ -324,7 +302,16 @@
     else if (d.lab) show(d.lab);
     else if (d.act) ACTIONS[d.act]();
     else if (d.revert) revert(d.revert);
-    else if (d.type) {
+    else if (d.arrowdisc) {
+      Lab.arrowDiscipline = d.arrowdisc;
+      render();
+    } else if (d.newset) {
+      const bow = bowOf(d.newset) || { hand: handOf(d.newset), values: {}, sights: {} };
+      if (!confirm('Ok karşılaştırması bugünden itibaren yeniden başlasın mı?')) return;
+      Lab.type = d.newset;
+      const sights = Object.entries(bow.sights).map(([distance, s]) => ({ distance, ...s }));
+      saveCard({ hand: bow.hand, values: bow.values, sights, newArrowSet: true }, 'Yeni ok takımın kaydedildi.');
+    } else if (d.type) {
       Lab.type = d.type;
       render();
     } else if (d.hand) {

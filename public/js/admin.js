@@ -953,7 +953,7 @@
         .map(
           (p) => `
           <tr>
-            <td><strong>${escapeHtml(p.name)}</strong>${p.rankTitle ? `<div style="font-size:0.74rem; color:var(--text-secondary);">${escapeHtml(p.rankTitle)}</div>` : ''}</td>
+            <td><strong>${escapeHtml(p.name)}</strong>${p.rankTitle ? `<div style="font-size:0.74rem; color:var(--text-secondary);">${escapeHtml(p.rankTitle)}</div>` : ''}${p.flags.map((f) => `<div class="profile-flag">${escapeHtml(f)}</div>`).join('')}</td>
             <td class="mono">${escapeHtml(p.username)}</td>
             <td class="mono">${p.totals.sessions}</td>
             <td class="mono">${p.totals.arrows}</td>
@@ -963,6 +963,7 @@
             <td class="mono" style="font-size:0.74rem;">${p.lastShotAt ? formatDateTimeTR(p.lastShotAt) : '—'}</td>
             <td><input type="checkbox" data-profile-compare="${escapeHtml(p.id)}" aria-label="${escapeHtml(p.name)} karşılaştır" ${window.ArcheryCoach.isPicked(p.id) ? 'checked' : ''} style="width:20px; height:20px;" /></td>
             <td style="white-space:nowrap;">
+              <button type="button" class="btn-primary" data-profile-view="${escapeHtml(p.id)}" style="padding:5px 10px; width:auto; min-height:0;">Sporcuyu Aç</button>
               <button type="button" class="btn-secondary" data-profile-goals="${escapeHtml(p.id)}" style="padding:5px 10px;">🎯 Hedef / Not</button>
               <button type="button" class="btn-secondary" data-profile-reset="${escapeHtml(p.id)}" data-name="${escapeHtml(p.name)}" style="padding:5px 10px;">Şifre Sıfırla</button>
               <button type="button" class="btn-secondary" data-profile-delete="${escapeHtml(p.id)}" data-name="${escapeHtml(p.name)}" style="padding:5px 10px; color:#fda4af;">Sil</button>
@@ -1003,6 +1004,8 @@
     els.profilesTbody.addEventListener('click', handleProfileAction);
     els.profilesTbody.addEventListener('click', (e) => {
       const goals = e.target.closest('[data-profile-goals]');
+      const view = e.target.closest('[data-profile-view]');
+      if (view) window.CoachView.open(view.dataset.profileView);
       if (goals) window.ArcheryCoach.openGoals(goals.dataset.profileGoals);
     });
     els.profilesTbody.addEventListener('change', (e) => {
@@ -1018,6 +1021,7 @@
       getDisciplines: () => Admin.config.disciplineOrder.map(getDiscipline),
       reload: loadProfiles,
     });
+    window.CoachView.init({ adminFetch, showToast, getDisciplines: () => Admin.config.disciplines, reload: loadProfiles });
     window.ArcheryAdminClock.init({
       showToast,
       getToken: () => Admin.token,
