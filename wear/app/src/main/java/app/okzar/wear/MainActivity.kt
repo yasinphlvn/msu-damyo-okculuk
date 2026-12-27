@@ -313,7 +313,7 @@ class MainActivity : Activity() {
         val opponent = card.getString("opponent")
         val footer = if (card.isNull("target")) opponent else "$opponent\nHedef ${card.getInt("target")}"
         show("match$cardId$round$score$message", keepOn = status != "judge") {
-            MessageScreen(this, title.uppercase(Locale("tr")), score, message, footer = footer)
+            MessageScreen(this, title.uppercase(Locale.forLanguageTag("tr")), score, message, footer = footer)
         }
     }
 

@@ -31,7 +31,7 @@ private val RED = Color.parseColor("#E01B36")
 private val BLUE = Color.parseColor("#1B63D6")
 private val GREEN = Color.parseColor("#22C55E")
 private val MUTED = Color.parseColor("#A9B4CC")
-private val TURKISH = Locale("tr")
+private val TURKISH = Locale.forLanguageTag("tr")
 
 /** Yuvarlak ekrana çizen ekranların ortak temeli. Ölçüler ekran yarıçapına göredir. */
 abstract class RoundScreen(context: Context) : View(context) {

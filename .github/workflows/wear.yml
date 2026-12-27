@@ -53,7 +53,7 @@ jobs:
         working-directory: wear
         run: |
           ./gradlew --no-daemon lintRelease assembleRelease
-          ./gradlew --no-daemon assembleDebug -PokzarSites=http://10.0.2.2:3995
+          ./gradlew --no-daemon assembleDebug -PokzarSites=http://localhost:3995
           mkdir -p ../out
           cp app/build/outputs/apk/release/app-release.apk ../out/okzar-saat.apk
 
