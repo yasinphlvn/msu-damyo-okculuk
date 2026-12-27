@@ -65,7 +65,7 @@ Sporcuların kendi telefonlarından anlık bağlanarak seri puanlarını girebil
 
 ### Seçenek 1: Render.com (7/24 Kalıcı HTTPS Link — Ücretsiz)
 1. Yukarıdaki **Deploy to Render** butonuna tıklayın veya Render.com üzerinden `render.yaml` Blueprint ile dağıtın.
-2. Oluşan `https://msu-damyo-okculuk.onrender.com` linkini tüm cihazlarda kullanın.
+2. Render'ın verdiği `https://….onrender.com` linkini tüm cihazlarda kullanın.
 
 ### Seçenek 2: Bilgisayardan Tek Tıkla Online (`START-FREE-ONLINE.bat` / `.command`)
 - Masaüstündeki başlatma kısayoluna çift tıklayın — Cloudflare Tunnel anında ücretsiz HTTPS linki üretir ve QR kodunu günceller.
