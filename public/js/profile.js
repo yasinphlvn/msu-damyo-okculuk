@@ -64,7 +64,13 @@
       Profile.token = data.token;
       Profile.opts.store.set(Profile.opts.tokenKey, data.token);
     }
-    Profile.data = { profile: data.profile, stats: data.stats, progress: data.progress, watch: data.watch };
+    Profile.data = {
+      profile: data.profile,
+      stats: data.stats,
+      progress: data.progress,
+      watch: data.watch,
+      pulseAnalysis: data.pulseAnalysis,
+    };
     renderEntryBox();
   }
 
@@ -287,7 +293,7 @@
 
   // ---- Akıllı saat ----------------------------------------------------------
   function renderWatch() {
-    const { watch, stats } = Profile.data;
+    const { watch, stats, pulseAnalysis } = Profile.data;
     $('watch-link-form').classList.toggle('hidden', Boolean(watch));
     $('watch-linked').classList.toggle('hidden', !watch);
     if (watch) {
@@ -296,6 +302,8 @@
         : 'Saatin bağlı. Yalnızca puanın kaydediliyor, nabız kaydı kapalı.';
       $('watch-consent-btn').textContent = watch.pulseConsent ? 'Nabız Kaydını Kapat' : 'Nabız Kaydına İzin Ver';
     }
+
+    window.PulseAnalysis.render(pulseAnalysis, { getDiscipline: Profile.opts.getDiscipline, escapeHtml });
 
     const session = stats.sessions.find((s) => s.pulse);
     $('watch-pulse').classList.toggle('hidden', !session);

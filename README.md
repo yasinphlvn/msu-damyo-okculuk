@@ -65,7 +65,7 @@ Sporcuların kendi telefonlarından anlık bağlanarak seri puanlarını girebil
 
 ### Seçenek 1: Render.com (7/24 Kalıcı HTTPS Link — Ücretsiz)
 1. Yukarıdaki **Deploy to Render** butonuna tıklayın veya Render.com üzerinden `render.yaml` Blueprint ile dağıtın.
-2. Oluşan `https://msu-damyo-okculuk.onrender.com` linkini tüm cihazlarda kullanın.
+2. Render'ın verdiği `https://….onrender.com` linkini tüm cihazlarda kullanın.
 
 ### Seçenek 2: Bilgisayardan Tek Tıkla Online (`START-FREE-ONLINE.bat` / `.command`)
 - Masaüstündeki başlatma kısayoluna çift tıklayın — Cloudflare Tunnel anında ücretsiz HTTPS linki üretir ve QR kodunu günceller.
@@ -79,6 +79,7 @@ Saat uygulaması `wear/` klasöründedir (Wear OS 3+). Antrenmanda her okta **AT
 - **Derleme:** GitHub'daki "Saat uygulaması" iş akışı `okzar-saat.apk` dosyasını üretir ve Wear OS emülatöründe dener. Yerelde: `cd wear && ./gradlew assembleRelease` (Android SDK gerekir).
 - **Kurulum:** Saatte geliştirici seçenekleri ve kablosuz hata ayıklama açılır, aynı Wi-Fi'deki bilgisayardan `adb pair`, `adb connect` ve `adb install okzar-saat.apk` çalıştırılır.
 - **Eşleştirme:** Saatteki 6 haneli kod telefonda **Profilim > Saatim** bölümüne yazılır.
+- **Nabız ve puan analizi:** Aynı bölümde seriler nabza göre düşük, orta ve yüksek diye üçe ayrılıp ok ortalamaları karşılaştırılır. Her kategori ayrı hesaplanır ve en az 12 nabızlı seri ister (`lib/pulse-analysis.js`).
 - **Nabız:** Sağlık verisidir. Yalnızca açık izinle saklanır, sadece sporcunun kendi profilinde görünür.
 
 ---

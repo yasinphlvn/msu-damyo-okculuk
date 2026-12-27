@@ -516,6 +516,17 @@
               <button type="button" id="watch-unlink-btn" class="btn-secondary">Saati Kaldır</button>
             </div>
           </div>
+          <div id="pulse-analysis" class="pulse-analysis hidden">
+            <h3 class="form-section-label">Nabzım ve puanım</h3>
+            <select id="pulse-discipline" class="input-field" aria-label="Kategori"></select>
+            <p id="pulse-verdict" class="pa-verdict"></p>
+            <dl id="pulse-groups" class="pa-groups"></dl>
+            <div class="pa-axis">Serideki ok ortalaması</div>
+            <div id="pulse-chart" class="compare-chart"></div>
+            <p id="pulse-point" class="pa-point" role="status"></p>
+            <div id="pulse-legend" class="compare-legend"></div>
+            <p class="profile-hint">Yorgunluk, hava ve o günkü form da puanı etkiler. Bu analizi yalnızca sen görürsün.</p>
+          </div>
           <div id="watch-pulse" class="hidden">
             <h3 class="form-section-label">Son antrenmandaki nabzım</h3>
             <div class="table-scroll">
@@ -586,6 +597,7 @@
   <script src="/js/sound-engine.js"></script>
   <script src="/js/intro.js"></script>
   <script src="/js/ui.js"></script>
+  <script src="/js/pulse.js"></script>
   <script src="/js/profile.js"></script>
   <script src="/js/bracket-view.js"></script>
   <script src="/js/match.js"></script>

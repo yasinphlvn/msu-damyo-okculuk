@@ -8,6 +8,7 @@ const os = require('os');
 const path = require('path');
 const { spawn } = require('child_process');
 const { io } = require('socket.io-client');
+const { analyzePoints, buildPulseAnalysis } = require('../lib/pulse-analysis');
 
 const PORT = 3991;
 const BASE = `http://localhost:${PORT}`;
@@ -72,7 +73,43 @@ async function pair(profileToken, pulseConsent) {
 
 const lastPulse = async (token) => (await call('GET', '/api/profile/me', { token })).stats.sessions[0].pulse;
 
+function testAnalysis() {
+  const points = (list) => list.map(([bpm, average]) => ({ bpm, average }));
+  const repeat = (n, make) => Array.from({ length: n }, (_, i) => make(i));
+  const calmBetter = points([
+    ...repeat(5, (i) => [80 + i, i % 2 ? 9 : 9.33]),
+    ...repeat(5, (i) => [95 + i, i % 2 ? 8.67 : 9]),
+    ...repeat(5, (i) => [110 + i, i % 2 ? 8 : 8.33]),
+  ]);
+  const result = analyzePoints(calmBetter);
+  assert.deepStrictEqual([result.status, result.better], ['ready', 'low']);
+  assert.deepStrictEqual(result.groups.map((g) => [g.key, g.ends, g.minBpm, g.maxBpm, g.average]), [
+    ['low', 5, 80, 84, 9.2],
+    ['mid', 5, 95, 99, 8.87],
+    ['high', 5, 110, 114, 8.2],
+  ]);
+  const mirrored = calmBetter.map((p) => ({ ...p, bpm: 200 - p.bpm }));
+  assert.strictEqual(analyzePoints(mirrored).better, 'high');
+  const noisy = points(repeat(15, (i) => [80 + i * 2, i % 2 ? 7 : 10]));
+  assert.deepStrictEqual([analyzePoints(noisy).status, analyzePoints(noisy).better], ['ready', null], 'Rastlantı fark diye sunulmamalı');
+  assert.strictEqual(analyzePoints(calmBetter.slice(0, 11)).status, 'few');
+  assert.strictEqual(analyzePoints(points(repeat(15, (i) => [90, i % 2 ? 7 : 10]))).status, 'narrow');
+  assert.strictEqual(analyzePoints(points(repeat(15, (i) => [90 + (i % 3), 9]))).status, 'narrow');
+
+  // Kategoriler karışmaz, ölçülemeyen atış ortalamaya girmez, en son atılan kategori başta gelir
+  const end = (endTotal, shots) => ({ endNumber: 1, endTotal, shots });
+  const disciplines = { a: { id: 'a', arrowsPerEnd: 3 }, b: { id: 'b', arrowsPerEnd: 6 } };
+  const views = buildPulseAnalysis({ sessions: {
+    1: { disciplineId: 'a', updatedAt: '2026-01-01T00:00:00Z', pulse: { x: end(27, [90, null, 100]) } },
+    2: { disciplineId: 'b', updatedAt: '2026-01-02T00:00:00Z', pulse: { y: end(48, [80, 80, 80, 80, 80, 80]) } },
+    3: { disciplineId: 'a', updatedAt: '2026-01-03T00:00:00Z' },
+  } }, disciplines);
+  assert.deepStrictEqual(views.map((v) => [v.disciplineId, v.points[0].bpm, v.points[0].average]), [['b', 80, 8], ['a', 95, 9]]);
+  console.log('✅ 0. Nabız ve puan analizi hesabı');
+}
+
 async function run() {
+  testAnalysis();
   await start();
   const deniz = await register('deniz', 'Deniz Demir');
   const mert = await register('mert', 'Mert Kaya');
@@ -123,6 +160,12 @@ async function run() {
   ]);
   assert.ok(!/pulse|shots"/.test(publicViews), 'Nabız herkese açık yanıtta olmamalı');
   const proof = { athleteId: athlete.id, profileToken: deniz };
+  const analysis = async () => (await call('GET', '/api/profile/me', { token: deniz })).pulseAnalysis;
+  assert.deepStrictEqual((await analysis()).map((a) => [a.status, a.points[0].bpm, a.points[0].average]), [['few', 94, 9.67]]);
+  const { token: admin } = await call('POST', '/api/admin/login', { body: { pin: '2026' } });
+  const adminView = await call('GET', '/api/admin/profiles', { token: admin });
+  assert.strictEqual(adminView.profiles.length, 2);
+  assert.ok(!/pulse|bpm/i.test(JSON.stringify(adminView)), 'Antrenör nabzı görmemeli');
   await emit(phone, 'score:updateEnd', { ...proof, endNumber: 1, arrows: ['9', '9', '9'] });
   assert.strictEqual((await lastPulse(deniz))[endId(1)].endTotal, 27);
   const odd = { ...first, clientEndId: endId(4), shots: [500, '90', 101, 102] };
@@ -139,6 +182,7 @@ async function run() {
   assert.deepStrictEqual(Object.keys(await lastPulse(deniz)), [endId(1)]);
   await call('DELETE', '/api/profile/pulse', { token: deniz });
   assert.strictEqual(await lastPulse(deniz), undefined);
+  assert.deepStrictEqual(await analysis(), []);
   console.log('✅ 5. Nabız izni ve silme');
 
   // 6. Müsabakada saat kapalı, sunucu yeniden başlayınca bağlantı sürüyor
