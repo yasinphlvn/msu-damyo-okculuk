@@ -37,6 +37,10 @@ Sporcuların kendi telefonlarından anlık bağlanarak seri puanlarını girebil
 - **🔥 Düello:** Sporcu, **Düello** sekmesinden kendi kategorisindeki çevrimiçi rakibini davet eder veya bağlantı göndererek çağırır. VS girişiyle başlayan maçta oklar set tamamlanınca iki telefonda aynı anda açılır; eşitlikte tek ok atılır. Düello skor kartını ve sıralamayı etkilemez, son hareketten 24 saat sonra silinir.
 - **⏱️ Resmî Atış Süresi:** Yönetici panelindeki **Atış Süresi** sekmesinden yürütülür, `/sure` adresi projeksiyona yansıtılır. World Archery Kitap 3 (27.01.2026) kurallarıyla: 10 sn hazırlık (2 sinyal), atış (1 sinyal), son 30 sn sarı ışık, puanlama (3 sinyal), acil durdurma (5 sinyal). Salonda 3, açık havada 6 ok; ok başına 30 veya 40 sn; AB/CD dönüşümü; finalde ok başına 20 sn sıralı atış. Düelloda iki taraf hazır olunca başlar, antrenmanda isteğe bağlıdır.
 - **🎯 Hedefler, Rozetler ve Karşılaştırma:** Yönetici, kayıtlı sporcuya hedef ve not verir. Sporcu ilerlemesini ve rozetlerini **Profilim** ekranında görür. En çok 4 sporcunun 12 haftalık ortalaması karşılaştırılabilir.
+- **🏹 Yay Ayarı ve Atış Değerlendirme:** Sporcu **Hedefte işaretle** ile okun yerini dokunarak girer, istediğinde **Atışlarımı Değerlendir**'e basar. Kurallar `public/js/tuning.js` içindedir, kaynakları dosyanın başında yazar.
+  - Nişangâh önerisi en az 3 seri ve 9 okta aynı yöndeki belirgin kaymada çıkar; dağınık grupta önce tekrar önerilir. Dikey/yatay uzama, son serilerde açılma ve aşağı inme ayrıca bildirilir.
+  - **Yay Kartım** klasik ve makaralı yay ayarlarını, mesafe başına nişangâh değerlerini ve ayar geçmişini profilde saklar; ayar öncesi ve sonrası grupları karşılaştırır.
+  - **Ayar Testleri:** klasikte tüysüz ok ve uzaklaşarak atış; makaralıda kâğıt, tüysüz ok ve uzaklaşarak atış. Sağ ve sol el ayrı yorumlanır.
 - **☁️ Google Drive Otomatik Bulut Hafıza:**
   - `scripts/google-drive-sync.gs` Apps Script köprüsü ile kişisel Google Drive'ınızda otomatik **`OKZAR_Kayitlari`** klasörü, canlı **Google E-Tablo (Sheets)** ve tek tıkla geri yüklenebilir **JSON Bulut Yedeği** oluşturur.
   - **24 saat sonra arşiv:** Son atışının üzerinden 24 saat geçen kayıtlar Drive'daki aylık `Atis_Arsivi_YYYY-AA.json` dosyasına ve E-Tablo'nun **Kalıcı Arşiv** sekmesine yazılır. Kayıt Drive'dan geri okunup doğrulandıktan sonra uygulamadan silinir; doğrulanamazsa silinmez. Yönetici analizleri ve CSV çıktıları arşivi de içerir. Sunucu uykudaysa arşivleme uyandığında yapılır.
@@ -103,3 +107,4 @@ npm start
 - **Eleme, Hedef ve Bağlantı Testi (kendi sunucusunu açar):** `npm run test:features`
 - **Akıllı Saat Testi (kendi sunucusunu açar):** `npm run test:watch`
 - **Atış Süresi Testi (kendi sunucusunu açar):** `npm run test:clock`
+- **Yay Ayarı ve Değerlendirme Testi (kendi sunucusunu açar):** `npm run test:tuning`

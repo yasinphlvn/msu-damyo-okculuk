@@ -14,7 +14,8 @@
     "test:features": "node scripts/features-test.js",
     "test:duel": "node scripts/duel-test.js",
     "test:watch": "node scripts/watch-test.js",
-    "test:clock": "node scripts/clock-test.js"
+    "test:clock": "node scripts/clock-test.js",
+    "test:tuning": "node scripts/tuning-test.js"
   },
   "engines": {
     "node": ">=18.0.0"
