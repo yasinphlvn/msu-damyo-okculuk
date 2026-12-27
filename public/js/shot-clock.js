@@ -69,14 +69,14 @@
     const total = seg?.ms ? Math.round((clock.arrows * clock.perArrowMs) / 1000) : 0;
     return {
       idle: ['Beklemede', 'Sıradaki atış için hakemin işaretini bekleyin.'],
-      prepare: ['Hatta geçin', `${clock?.alternate ? `İlk oku ${who} atacak.` : `${who} atış çizgisine.`} Yeşil ışık yanmadan yay kolunu kaldırmayın.`],
+      prepare: ['Hatta geçin', `${clock?.alternate ? `İlk oku ${who} atacak.` : `${who} atış çizgisine.`} Yeşil yanmadan yayı kaldırmayın.`],
       shoot: clock?.alternate
         ? [seg.turn ? clock.names[seg.turn] : '', `${seg.arrow}. ok, 20 saniye. Ok çıkınca sıra rakibe geçer.`]
         : ['Atış serbest', `${clock?.arrows} ok için ${total} saniye.`],
-      warning: ['Son 30 saniye', 'Kalan okları tamamlayın. Süre bitince ok atılmaz.'],
+      warning: ['Son 30 saniye', 'Süre bitince ok atılmaz.'],
       wait: ['Sıra rakipte', 'Yay kolunu indir, sıranı bekle.'],
-      score: ['Atış bitti', 'Yayları bırakın. Hedefe gidip okları puanlayın.'],
-      halt: ['Atışı durdurun', 'Yayları indirin, çizgiden geri çekilin ve devam sinyalini bekleyin.'],
+      score: ['Atış bitti', 'Hedefe gidip okları puanlayın.'],
+      halt: ['Atışı durdurun', 'Yayları indirin, geri çekilin.'],
     }[phase];
   }
 
@@ -161,11 +161,11 @@
   function sceneSvg() {
     const lanes = [0, 1, 2];
     return `
-      <svg class="sc-scene" viewBox="0 0 1500 240" preserveAspectRatio="xMinYMax slice" aria-hidden="true">
-        <path class="sc-ground" d="M0 148H1500V240H0Z"/>
-        <g class="sc-mark wait"><path d="M26 148-190 240"/><text x="-150" y="234">Bekleme çizgisi</text></g>
-        <g class="sc-mark shoot"><path d="M26 148-190 240"/><text x="-70" y="234">Atış çizgisi</text></g>
-        <g class="sc-mark butts"><text x="-110" y="234">Hedef</text></g>
+      <svg class="sc-scene" viewBox="0 0 1 240" preserveAspectRatio="xMinYMax meet" aria-hidden="true">
+        <path class="sc-ground" d="M0 148H4000V240H0Z"/>
+        <g class="sc-mark wait"><path d="M42 148-250 240"/><text class="wait" x="62" y="176">Bekleme çizgisi</text></g>
+        <g class="sc-mark shoot"><path d="M42 148-250 240"/><text x="62" y="176">Atış çizgisi</text></g>
+        <g class="sc-mark butts"><text x="-340" y="176">Hedef</text></g>
         ${lanes.map(butt).join('')}
         ${lanes.map((i) => archer(i, ['a', 'b', 'c'][i])).join('')}
         <g class="sc-stop"><path d="M-26-63h52l37 37v52l-37 37h-52l-37-37v-52Z"/><text x="0" y="15" text-anchor="middle">DUR</text></g>

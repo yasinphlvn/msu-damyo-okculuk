@@ -559,6 +559,7 @@
     els.projectorGrid.classList.toggle('hidden', showBrackets || showClock);
     $('projector-brackets').classList.toggle('hidden', !showBrackets);
     $('proj-clock').classList.toggle('hidden', !showClock);
+    els.projectorOverlay.classList.toggle('clocking', showClock);
     window.ArcheryAdminClock.setProjecting(showClock);
     if (showBrackets || showClock) return;
 
@@ -1017,7 +1018,20 @@
       getDisciplines: () => Admin.config.disciplineOrder.map(getDiscipline),
       reload: loadProfiles,
     });
-    window.ArcheryAdminClock.init({ showToast, getToken: () => Admin.token });
+    window.ArcheryAdminClock.init({
+      showToast,
+      getToken: () => Admin.token,
+      onLive(on) {
+        if (on && Admin.projMode !== 'clock') {
+          Admin.projBack = Admin.projMode;
+          Admin.projMode = 'clock';
+        } else if (!on && Admin.projBack) {
+          Admin.projMode = Admin.projBack;
+          Admin.projBack = null;
+        } else return;
+        renderProjector();
+      },
+    });
     window.ArcheryAdminBrackets.init({ adminFetch, showToast, getDiscipline, formatDateTime: formatDateTimeTR });
 
     // Gate Login
@@ -1430,7 +1444,8 @@
 
     // Projector Broadcast Mode
     els.openProjectorBtn.addEventListener('click', () => {
-      Admin.projMode = Admin.activeTab === 'clock' ? 'clock' : Admin.mode;
+      Admin.projMode = Admin.activeTab === 'clock' || window.ArcheryAdminClock.isLive() ? 'clock' : Admin.mode;
+      Admin.projBack = null;
       els.projectorOverlay.classList.remove('hidden');
       renderProjector();
     });
@@ -1448,6 +1463,7 @@
     document.querySelectorAll('.proj-mode-btn').forEach((btn) => {
       btn.addEventListener('click', () => {
         Admin.projMode = btn.dataset.projMode;
+        Admin.projBack = null; // elle seçilen görünüm süre bitince değişmesin
         renderProjector();
       });
     });
