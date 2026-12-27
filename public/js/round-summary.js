@@ -43,6 +43,7 @@
         </dl>
         <div class="rs-actions">
           <button type="button" class="btn-primary btn-hero" data-rs="share">${icon('share')} Paylaş</button>
+          <button type="button" class="btn-secondary" data-rs="advice">${icon('target')} Atışlarımı Değerlendir</button>
           <button type="button" class="btn-secondary" data-rs="close">Kapat</button>
         </div>
       </div>`;
@@ -140,6 +141,7 @@
     $('round-summary').addEventListener('click', (e) => {
       const button = e.target.closest('[data-rs]');
       if (button?.dataset.rs === 'close') close();
+      if (button?.dataset.rs === 'advice') window.BowLab.open('review');
       if (button?.dataset.rs === 'share') share(button, showToast);
     });
   }

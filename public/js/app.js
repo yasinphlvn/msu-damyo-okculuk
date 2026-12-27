@@ -12,6 +12,7 @@
   const DEVICE_KEY = 'msu_damyo_device_key_v1';
   const PENDING_KEY = 'msu_damyo_pending_ends_v1';
   const DRAFT_KEY = 'msu_damyo_draft_arrows_v1';
+  const PLOT_KEY = 'msu_damyo_plot_mode_v1';
 
   // Safe storage wrapper for iOS/Android QR in-app browsers & Private Mode
   const memStore = {};
@@ -109,6 +110,8 @@
     athlete: null,
     rankInfo: null,
     currentArrows: [],
+    currentHits: [], // currentArrows ile aynı sırada; tuşla girilen okta null
+    plotMode: safeStore.get(PLOT_KEY) === '1',
     editingEndNumber: null,
     activeTab: 'scoring',
     tabAfterJoin: 'scoring',
@@ -521,7 +524,7 @@
 
   function saveDraft() {
     if (!App.athlete || App.editingEndNumber !== null) return;
-    safeStore.set(DRAFT_KEY, JSON.stringify({ athleteId: App.athlete.id, arrows: App.currentArrows }));
+    safeStore.set(DRAFT_KEY, JSON.stringify({ athleteId: App.athlete.id, arrows: App.currentArrows, hits: App.currentHits }));
   }
 
   function renderPendingBar() {
@@ -579,7 +582,7 @@
     Pending.inFlight = true;
     App.socket.timeout(10000).emit(
       'score:submitEnd',
-      { athleteId: next.athleteId, arrows: next.arrows, clientEndId: next.clientEndId, ...ownershipProof() },
+      { athleteId: next.athleteId, arrows: next.arrows, hits: next.hits, clientEndId: next.clientEndId, ...ownershipProof() },
       (err, res) => {
         Pending.inFlight = false;
         // No answer: the same id is sent again later and the server never counts it twice
@@ -607,10 +610,11 @@
   const Stage = { scene: null, loading: false, replaying: null };
   const FLIGHT_FALLBACK_MS = 95;
   const HIT_COLORS = { 'ring-x': '#fff1a8', 'ring-gold': '#ffc928', 'ring-red': '#ff5a6c', 'ring-blue': '#5aa2ff', 'ring-black': '#aab6cc', 'ring-white': '#ffffff', 'ring-miss': '#8d9cb6' };
-  const toStage = (val, idx) => {
-    const { x, y } = arrowPosition(val, idx);
+  const toStage = (val, idx, hit) => {
+    const { x, y } = placeArrow(val, idx, hit);
     return { x: (x - 110) / 100, y: (110 - y) / 100 };
   };
+  const stagePoints = (arrows, hits = []) => arrows.map((val, idx) => toStage(val, idx, hits[idx]));
 
   function dropStage() {
     Stage.scene?.dispose();
@@ -621,7 +625,7 @@
 
   function showStage() {
     Stage.scene.attach($('shot-3d'), 0.24);
-    Stage.scene.set(App.currentArrows.map(toStage));
+    Stage.scene.set(stagePoints(App.currentArrows, App.currentHits));
   }
 
   async function loadStage() {
@@ -640,13 +644,13 @@
   }
 
   /** Mükemmel seri: kamera saplanan okların etrafında döner. Dokununca geçilir. */
-  function playPerfectReplay(arrows, sub) {
+  function playPerfectReplay({ arrows, hits }, sub) {
     const box = $('cinematic');
     const length = 2900;
     $('cinematic-sub').textContent = sub;
     box.classList.remove('hidden');
     Stage.scene.attach($('cinematic-3d'), 0, 1.5);
-    Stage.scene.cinematic(arrows.map(toStage), length);
+    Stage.scene.cinematic(stagePoints(arrows, hits), length);
     return new Promise((resolve) => {
       const finish = () => {
         clearTimeout(timer);
@@ -691,7 +695,7 @@
     const sub = `${endTotal} / ${endTotal} tam puan`;
     // Sporcu sonraki seriye başladıysa ekranı kapatma
     const canReplay = res.isPerfectEnd && Stage.scene && !Stage.replaying && App.activeTab === 'scoring' && App.currentArrows.length === 0 && !prefersReducedMotion();
-    const replay = canReplay ? playPerfectReplay(res.lastEnd.arrows, sub) : null;
+    const replay = canReplay ? playPerfectReplay(res.lastEnd, sub) : null;
     if (res.isPerfectEnd && !replay) FX.showBanner('fx-perfect', 'Mükemmel Seri', sub);
     if (justFinished) {
       (replay || new Promise((done) => setTimeout(done, 1500))).then(() => {
@@ -768,6 +772,7 @@
         const idx = Number(btn.dataset.slotIdx);
         if (!Number.isNaN(idx)) {
           App.currentArrows.splice(idx, 1);
+          App.currentHits.splice(idx, 1);
           window.ArcherySound.playClick();
           renderCurrentEndSlots();
           renderTargetMarkers();
@@ -783,6 +788,27 @@
     els.undoArrowBtn.disabled = !canInput || App.currentArrows.length === 0;
     els.submitEndBtn.disabled = !canInput || App.currentArrows.length !== disc.arrowsPerEnd;
     els.submitEndBtn.textContent = isEditing ? 'Düzeltmeyi Kaydet' : 'Seriyi Kaydet';
+    renderPlot(canInput && App.currentArrows.length < disc.arrowsPerEnd);
+  }
+
+  function renderPlot(enabled) {
+    els.paneScoring.classList.toggle('plot-mode', App.plotMode);
+    $('plot-toggle').setAttribute('aria-pressed', String(App.plotMode));
+    $('plot-toggle').querySelector('span').textContent = App.plotMode ? 'Tuşlarla gir' : 'Hedefte işaretle';
+    if (!App.plotMode) return;
+    window.PlotPad.render({
+      discipline: getCurrentDiscipline(),
+      hits: App.currentHits,
+      earlier: App.athlete.ends.filter((e) => e.endNumber !== App.editingEndNumber).flatMap((e) => (e.hits || []).filter(Boolean)),
+      enabled,
+    });
+  }
+
+  function setPlotMode(on) {
+    App.plotMode = on;
+    safeStore.set(PLOT_KEY, on ? '1' : '0');
+    renderCurrentEndSlots();
+    renderTargetMarkers();
   }
 
   /** Okun 220x220 hedef üzerindeki yeri; sıraya göre dağıtılır ki noktalar üst üste binmesin */
@@ -791,6 +817,11 @@
     const angle = ((idx * 137.5 + (ARROW_SCORE_MAP[val] || 0) * 29) * Math.PI) / 180;
     const radius = rMin + (rMax - rMin) * 0.55;
     return { x: 110 + Math.cos(angle) * radius, y: 110 + Math.sin(angle) * radius };
+  }
+
+  /** İşaretlenen okun gerçek yeri, yoksa puanına göre temsili yeri */
+  function placeArrow(val, idx, hit) {
+    return hit ? { x: 110 + hit[0] * 100, y: 110 - hit[1] * 100 } : arrowPosition(val, idx);
   }
 
   /** Kamera, atılan bütün okları gösterecek kadar merkeze yaklaşır. */
@@ -806,7 +837,7 @@
     const last = App.currentArrows.length - 1;
     els.targetImpactMarkers.innerHTML = App.currentArrows
       .map((val, idx) => {
-        const { x, y } = arrowPosition(val, idx);
+        const { x, y } = placeArrow(val, idx, App.currentHits[idx]);
         const landing = flashVal && idx === last;
         return `
           <g transform="translate(${x.toFixed(1)} ${y.toFixed(1)}) scale(${(1.3 / zoom).toFixed(2)})">
@@ -819,8 +850,8 @@
       .join('');
 
     if (Stage.scene && !Stage.replaying) {
-      if (flashVal) Stage.scene.shoot(toStage(flashVal, last), { color: HIT_COLORS[arrowColorClass(flashVal)], big: ARROW_SCORE_MAP[flashVal] === 10 });
-      else Stage.scene.set(App.currentArrows.map(toStage));
+      if (flashVal) Stage.scene.shoot(toStage(flashVal, last, App.currentHits[last]), { color: HIT_COLORS[arrowColorClass(flashVal)], big: ARROW_SCORE_MAP[flashVal] === 10 });
+      else Stage.scene.set(stagePoints(App.currentArrows, App.currentHits));
     }
 
     const ringEl = flashVal && els.waTargetSvg.querySelector(`[data-ring="${flashVal}"]`);
@@ -992,6 +1023,7 @@
           if (!targetEnd) return;
           App.editingEndNumber = endNo;
           App.currentArrows = [...targetEnd.arrows];
+          App.currentHits = targetEnd.arrows.map((_, i) => targetEnd.hits?.[i] || null);
           switchAthleteTab('scoring');
           renderCurrentEndSlots();
           renderTargetMarkers();
@@ -1188,6 +1220,7 @@
             draft.athleteId === res.athlete.id && Array.isArray(draft.arrows)
               ? draft.arrows.slice(0, res.discipline.arrowsPerEnd)
               : [];
+          App.currentHits = App.currentArrows.map((_, i) => draft.hits?.[i] || null);
           App.editingEndNumber = null;
         }
         App.lbMode = res.athlete.mode;
@@ -1232,6 +1265,7 @@
     App.athlete = null;
     window.RoundSummary.close();
     App.currentArrows = [];
+    App.currentHits = [];
     App.editingEndNumber = null;
     window.ArcheryDuel.reset();
     window.AthleteClock.reset();
@@ -1251,7 +1285,8 @@
     joinAsAthlete({ athleteId: id, name, rankTitle, mode, disciplineId, trainingTargetEnds }, true);
   }
 
-  function handleArrowTap(scoreVal) {
+  /** @param {number[]|null} hit Hedefte işaretlendiyse okun yeri */
+  function handleArrowTap(scoreVal, hit = null) {
     const disc = getCurrentDiscipline();
     if (!disc || App.currentArrows.length >= disc.arrowsPerEnd) return;
 
@@ -1260,6 +1295,7 @@
     window.ArcherySound.playArrowShot(scoreVal, flightMs / 1000);
 
     App.currentArrows.push(scoreVal);
+    App.currentHits.push(hit);
     renderCurrentEndSlots();
     renderTargetMarkers(scoreVal);
 
@@ -1292,7 +1328,7 @@
       const endNum = App.editingEndNumber;
       App.socket.emit(
         'score:updateEnd',
-        { athleteId: ath.id, endNumber: endNum, arrows: App.currentArrows, ...ownershipProof() },
+        { athleteId: ath.id, endNumber: endNum, arrows: App.currentArrows, hits: App.currentHits, ...ownershipProof() },
         (res) => {
           if (!res || !res.ok) {
             showToast(res?.error || 'Seri güncellenemedi.', 'error');
@@ -1303,6 +1339,7 @@
           App.rankInfo = res.rankInfo;
           App.editingEndNumber = null;
           App.currentArrows = [];
+          App.currentHits = [];
           window.ArcherySound.playEndSaved(false);
           showToast(`Seri #${endNum} güncellendi.`, 'success');
           renderAthleteWorkspace();
@@ -1312,8 +1349,9 @@
       return;
     }
 
-    Pending.items.push({ clientEndId: randomId(), athleteId: ath.id, arrows: App.currentArrows });
+    Pending.items.push({ clientEndId: randomId(), athleteId: ath.id, arrows: App.currentArrows, hits: App.currentHits });
     App.currentArrows = [];
+    App.currentHits = [];
     savePending();
     renderCurrentEndSlots();
     renderTargetMarkers();
@@ -1455,15 +1493,22 @@
       if (App.currentArrows.length === 0) return;
       window.ArcherySound.playClick();
       App.currentArrows.pop();
+      App.currentHits.pop();
       renderCurrentEndSlots();
       renderTargetMarkers();
     });
 
     els.submitEndBtn.addEventListener('click', handleSubmitEnd);
+    window.PlotPad.init({ onShot: handleArrowTap });
+    $('plot-toggle').addEventListener('click', () => {
+      window.ArcherySound.playClick();
+      setPlotMode(!App.plotMode);
+    });
 
     els.cancelEditBtn.addEventListener('click', () => {
       App.editingEndNumber = null;
       App.currentArrows = [];
+      App.currentHits = [];
       renderCurrentEndSlots();
       renderTargetMarkers();
     });
@@ -1540,6 +1585,16 @@
     });
 
     window.RoundSummary.init({ showToast });
+    window.BowLab.init({
+      showToast,
+      getAthlete: () => App.athlete,
+      getDisciplines: () => App.config?.disciplines || {},
+      startPlotting: () => {
+        window.RoundSummary.close();
+        setPlotMode(true);
+        switchAthleteTab('scoring');
+      },
+    });
     document.querySelectorAll('.show-summary').forEach((btn) => btn.addEventListener('click', () => wipe(openSummary)));
     window.ArcheryMatch.init({
       getAthlete: () => App.athlete,

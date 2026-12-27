@@ -71,6 +71,7 @@
       watch: data.watch,
       pulseAnalysis: data.pulseAnalysis,
       latestPulse: data.latestPulse,
+      bows: data.bows,
     };
     renderEntryBox();
   }
@@ -470,6 +471,14 @@
     refresh,
     getToken: () => Profile.token,
     getProfile: () => Profile.data?.profile || null,
+    getSessions: () => Profile.data?.stats?.sessions || [],
+    getBows: () => Profile.data?.bows || {},
+    async saveBow(type, body) {
+      const { bows } = await api('PUT', `/api/profile/bows/${type}`, body);
+      Profile.data.bows = bows;
+    },
+    open: openModal,
+    close: closeModal,
     /** Sunucu oturumu geçersiz saydığında çağrılır. */
     invalidate() {
       clear();

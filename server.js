@@ -14,6 +14,7 @@ const { createDriveArchive, canonicalJson, recordTime } = require('./lib/drive-a
 const { createMatchEngine, mergeBrackets } = require('./lib/matches');
 const { createDuelManager } = require('./lib/duels');
 const { createShotClock } = require('./lib/shot-clock');
+const { sortWithHits } = require('./lib/arrow-plot');
 
 const PORT = Number(process.env.PORT) || 3000;
 const DATA_DIR = process.env.DATA_DIR || path.join(__dirname, 'data');
@@ -93,6 +94,9 @@ const DISCIPLINES = {
     venue: 'Kapalı Salon',
     distance: '18m',
     targetFace: '40 cm (10 Bölge / 3-Spot)',
+    distanceM: 18,
+    faceRadiusCm: 20,
+    faceMinRing: 1,
     arrowsPerEnd: 3,
     officialEnds: 20,
     halfEnds: 10,
@@ -113,6 +117,9 @@ const DISCIPLINES = {
     venue: 'Açık Hava',
     distance: '70m',
     targetFace: '122 cm (10 Bölge)',
+    distanceM: 70,
+    faceRadiusCm: 61,
+    faceMinRing: 1,
     arrowsPerEnd: 6,
     officialEnds: 12,
     halfEnds: 6,
@@ -133,6 +140,9 @@ const DISCIPLINES = {
     venue: 'Kapalı Salon',
     distance: '18m',
     targetFace: '40 cm Triple Spot (İç 10)',
+    distanceM: 18,
+    faceRadiusCm: 20,
+    faceMinRing: 6,
     arrowsPerEnd: 3,
     officialEnds: 20,
     halfEnds: 10,
@@ -153,6 +163,9 @@ const DISCIPLINES = {
     venue: 'Açık Hava',
     distance: '50m',
     targetFace: '80 cm 6-Halka (10-5)',
+    distanceM: 50,
+    faceRadiusCm: 40,
+    faceMinRing: 5,
     arrowsPerEnd: 6,
     officialEnds: 12,
     halfEnds: 6,
@@ -447,8 +460,10 @@ function normalizeArrow(val) {
   return null;
 }
 
+const arrowWeight = (arrow) => ARROW_SORT_WEIGHT[arrow] ?? 0;
+
 function sortArrowsWA(arrows) {
-  return [...arrows].sort((a, b) => (ARROW_SORT_WEIGHT[b] ?? 0) - (ARROW_SORT_WEIGHT[a] ?? 0));
+  return [...arrows].sort((a, b) => arrowWeight(b) - arrowWeight(a));
 }
 
 function computeEndMetrics(arrows) {
@@ -489,7 +504,7 @@ function recomputeAthleteStats(athlete) {
 
   const ends = Array.isArray(athlete.ends) ? athlete.ends : [];
   athlete.ends = ends.map((end, idx) => {
-    const sorted = sortArrowsWA(end.arrows.map(normalizeArrow).filter(Boolean));
+    const { arrows: sorted, hits } = sortWithHits(end.arrows.map(normalizeArrow).filter(Boolean), end.hits, arrowWeight);
     const m = computeEndMetrics(sorted);
     runningTotal += m.total;
     totalScore += m.total;
@@ -514,6 +529,7 @@ function recomputeAthleteStats(athlete) {
       recordedAt: end.recordedAt || new Date().toISOString(),
       editedAt: end.editedAt || null,
       ...(end.clientEndId ? { clientEndId: end.clientEndId } : {}),
+      ...(hits ? { hits } : {}),
     };
   });
 
@@ -2845,8 +2861,10 @@ function submitEnd(athlete, payload) {
 
   const prevRank = getAthleteRankInfo(athlete.id)?.rank || null;
 
+  const { arrows, hits } = sortWithHits(normalized, payload.hits, arrowWeight);
   athlete.ends.push({
-    arrows: sortArrowsWA(normalized),
+    arrows,
+    ...(hits ? { hits } : {}),
     recordedAt: new Date().toISOString(),
     editedAt: null,
     ...(clientEndId ? { clientEndId } : {}),
@@ -3240,13 +3258,18 @@ io.on('connection', (socket) => {
       }
 
       const before = athlete.ends[idx].arrows;
-      const after = sortArrowsWA(normalized);
-      if (before.join() !== after.join()) {
+      const { arrows: after, hits } = sortWithHits(normalized, payload.hits, arrowWeight);
+      const isChanged = before.join() !== after.join();
+      if (isChanged) {
         scoreGuard.recordCorrection(athlete, { action: 'edit', endNumber, before, after, by: editor });
       }
+      // Puan yersiz düzeltildiyse eski yerler artık o oklara ait değildir
+      const { hits: oldHits, ...rest } = athlete.ends[idx];
+      const keptHits = hits || (isChanged ? null : oldHits);
       athlete.ends[idx] = {
-        ...athlete.ends[idx],
+        ...rest,
         arrows: after,
+        ...(keptHits ? { hits: keptHits } : {}),
         editedAt: new Date().toISOString(),
       };
       athlete.updatedAt = new Date().toISOString();
