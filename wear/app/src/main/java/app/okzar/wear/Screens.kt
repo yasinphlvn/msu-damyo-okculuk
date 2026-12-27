@@ -29,6 +29,7 @@ private val PANEL = Color.parseColor("#1B2744")
 private val GOLD = Color.parseColor("#FFC928")
 private val RED = Color.parseColor("#E01B36")
 private val BLUE = Color.parseColor("#1B63D6")
+private val GREEN = Color.parseColor("#22C55E")
 private val MUTED = Color.parseColor("#A9B4CC")
 private val TURKISH = Locale("tr")
 
@@ -144,7 +145,7 @@ class MessageScreen(
     }
 }
 
-/** Atış ekranı: canlı nabız, müsabaka veya maç bilgisi ve her oktan sonra basılan ATTIM düğmesi. */
+/** Atış ekranı: canlı nabız, varsa resmî süre ve her oktan sonra basılan ATTIM düğmesi. */
 @SuppressLint("ViewConstructor")
 class ShootScreen(
     context: Context,
@@ -165,6 +166,11 @@ class ShootScreen(
             field = value
             update()
         }
+    var clock: Clock? = null
+        set(value) {
+            field = value
+            update()
+        }
     var note = ""
         set(value) {
             field = value
@@ -176,11 +182,53 @@ class ShootScreen(
     }
 
     private fun update() {
-        contentDescription = "$label atış ekranı. $shotCount/$arrowsPerEnd ok. $note. Nabız ${bpm ?: "aranıyor"}"
+        contentDescription = "$label atış ekranı. $shotCount/$arrowsPerEnd ok. $note. Nabız ${bpm ?: "aranıyor"}" +
+            clock?.let { ". Süre ${it.label}" }.orEmpty()
         invalidate()
     }
 
     override fun onDraw(canvas: Canvas) {
+        val current = clock
+        if (current == null) drawPulse(canvas) else drawClock(canvas, current)
+    }
+
+    /** Resmî süre: kenardaki halka boşalır, rengi aşamayı gösterir. */
+    private fun drawClock(canvas: Canvas, clock: Clock) {
+        val color = when (clock.phase) {
+            "shoot" -> GREEN
+            "warning" -> GOLD
+            "wait" -> MUTED
+            else -> RED
+        }
+        val remaining = clock.remainingMs
+        val ring = RectF(cx - 0.94f * r, cy - 0.94f * r, cx + 0.94f * r, cy + 0.94f * r)
+        paint.style = Paint.Style.STROKE
+        paint.strokeWidth = 0.09f * r
+        paint.color = PANEL
+        canvas.drawArc(ring, 0f, 360f, false, paint)
+        paint.color = color
+        val share = if (clock.phase == "stop") 1f else remaining.toFloat() / clock.totalMs.coerceAtLeast(1)
+        canvas.drawArc(ring, -90f, -360f * share.coerceIn(0f, 1f), false, paint)
+
+        text(canvas, clock.label.uppercase(TURKISH), cx, y(0.34f), 0.17f, if (color == RED) Color.WHITE else color, maxWidth = 1.05f * r)
+        val value = if (clock.phase == "stop") "DUR" else "${(remaining + 999) / 1000}"
+        text(canvas, value, cx, y(0.73f), 0.62f, if (clock.phase == "stop") RED else Color.WHITE, maxWidth = 1.4f * r)
+
+        val arrow = if (arrowsPerEnd > 1) "OK ${shotCount + 1}/$arrowsPerEnd" else label.uppercase(TURKISH)
+        val pulse = bpm
+        text(canvas, if (pulse == null) arrow else "$arrow · $pulse", cx + if (pulse == null) 0f else 0.1f * r, y(1.1f), 0.18f, Color.WHITE)
+        if (pulse != null) drawHeart(canvas, cx - 0.54f * r, y(1.11f), 0.07f * r)
+
+        when {
+            clock.canShoot -> button(canvas, "ATTIM", y(1.43f), 0.56f * r, 0.19f * r)
+            clock.phase == "stop" && !clock.halted -> button(canvas, "PUAN GİR", y(1.43f), 0.56f * r, 0.19f * r)
+            else -> text(canvas, note.ifEmpty { label }, cx, y(1.4f), 0.14f, MUTED, bold = false)
+        }
+        if (clock.canShoot) text(canvas, "Puan gir", cx, y(1.74f), 0.13f, Color.WHITE, bold = false)
+        if (clock.running) postInvalidateDelayed(FRAME_MS)
+    }
+
+    private fun drawPulse(canvas: Canvas) {
         // Kenardaki halka: atılan ok başına bir dilim
         val ring = RectF(cx - 0.95f * r, cy - 0.95f * r, cx + 0.95f * r, cy + 0.95f * r)
         val sweep = 360f / arrowsPerEnd
@@ -212,7 +260,17 @@ class ShootScreen(
     }
 
     override fun onTap(x: Float, y: Float) {
-        if (y > y(1.63f)) onSkip() else if (y > y(1.2f)) onShot()
+        val current = clock
+        when {
+            y <= y(1.2f) || current?.halted == true -> return
+            current != null && !current.canShoot -> if (current.phase == "stop") onSkip()
+            y > y(1.63f) -> onSkip()
+            else -> onShot()
+        }
+    }
+
+    private companion object {
+        const val FRAME_MS = 100L
     }
 }
 

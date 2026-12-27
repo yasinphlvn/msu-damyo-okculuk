@@ -17,7 +17,13 @@ class Api(private val site: String, private val token: String?) {
     fun pollPairing(pairId: String): JSONObject =
         request("POST", "/api/watch/pair/poll", JSONObject().put("pairId", pairId))
 
-    fun state(): JSONObject = request("GET", "/api/watch/state", null)
+    /** Sunucu, [seen] sürümünden farklı bir durum oluşana kadar yanıtı en çok 20 saniye bekletir. */
+    fun state(seen: String?): JSONObject =
+        request("GET", "/api/watch/state" + if (seen == null) "" else "?seen=$seen", null)
+
+    /** Sıralı atışta okun atıldığını bildirir, süre rakibe geçer. */
+    fun shot(clock: Clock): JSONObject =
+        request("POST", "/api/watch/shot", JSONObject().put("clockId", clock.id).put("remainingMs", clock.remainingMs))
 
     fun submitEnd(end: JSONObject): JSONObject = request("POST", "/api/watch/end", end)
 

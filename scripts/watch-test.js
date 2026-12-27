@@ -284,15 +284,28 @@ async function run() {
   assert.strictEqual((await call('GET', '/api/profile/me', { token: deniz })).latestPulse, null);
   console.log('✅ 8. Eleme maçı saatten oynanıyor');
 
-  // 9. Sunucu yeniden başlayınca bağlantı sürüyor
+  // 9. Bekletilen soru: değişiklik olmadan yanıtlanmaz, olunca hemen yanıtlanır
+  view = await state();
+  assert.strictEqual(view.clock, null);
+  const asked = Date.now();
+  const held = call('GET', `/api/watch/state?seen=${view.version}`, { token: watch }).then((v) => ({ ...v, tookMs: Date.now() - asked }));
+  await new Promise((r) => setTimeout(r, 2500));
+  await emit(phone, 'score:submitEnd', { ...myProof, arrows: ['9', '9', '9'] });
+  const woken = await held;
+  assert.ok(woken.tookMs >= 2500 && woken.tookMs < 5000, `Yanıt süresi: ${woken.tookMs}`);
+  assert.strictEqual(woken.card.endsCompleted, 2);
+  assert.strictEqual((await call('POST', '/api/watch/shot', { token: watch, body: {} })).passed, false);
+  console.log('✅ 9. Değişiklik saate beklemeden ulaşıyor');
+
+  // 10. Sunucu yeniden başlayınca bağlantı sürüyor
   const gone = new Promise((r) => server.once('exit', r));
   server.kill('SIGKILL');
   await gone;
   await start();
   assert.strictEqual((await state()).status, 200);
-  console.log('✅ 9. Yeniden başlatma');
+  console.log('✅ 10. Yeniden başlatma');
 
-  // 10. Saat kaldırılınca, yeni saat bağlanınca veya şifre değişince eski saat düşer
+  // 11. Saat kaldırılınca, yeni saat bağlanınca veya şifre değişince eski saat düşer
   const status = async () => (await call('GET', '/api/watch/state', { token: watch })).status;
   await call('DELETE', '/api/profile/watch', { token: deniz });
   assert.strictEqual(await status(), 401);
@@ -303,14 +316,14 @@ async function run() {
   assert.strictEqual(await status(), 200);
   await call('PUT', '/api/profile/me', { token: deniz, body: { currentPassword: 'okcu-123', newPassword: 'okcu-456' } });
   assert.strictEqual(await status(), 401);
-  console.log('✅ 10. Saatin bağlantısı kesilebiliyor');
+  console.log('✅ 11. Saatin bağlantısı kesilebiliyor');
 
-  // 11. Kod tahmini sınırlı
+  // 12. Kod tahmini sınırlı
   for (let i = 0; i < 8; i += 1) {
     assert.strictEqual((await call('POST', '/api/profile/watch', { token: mert, body: { code: 'yok' } })).status, 404);
   }
   assert.strictEqual((await call('POST', '/api/profile/watch', { token: mert, body: { code: 'yok' } })).status, 429);
-  console.log('✅ 11. Kod deneme sınırı');
+  console.log('✅ 12. Kod deneme sınırı');
 }
 
 run()

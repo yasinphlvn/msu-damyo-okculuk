@@ -32,12 +32,13 @@ class MainActivity : Activity() {
     private lateinit var store: Store
     private lateinit var pulse: PulseSensor
     private val main = Handler(Looper.getMainLooper())
-    private val network = Executors.newSingleThreadExecutor()
+    private val network = Executors.newCachedThreadPool()
 
     private var pairing: JSONObject? = null // { pairId, code }
     private var watchState: JSONObject? = null // sunucudan gelen son görünüm
     private var offline = false
-    private var busy = false
+    private var clock: Clock? = null
+    private var active: Request? = null // yanıtı beklenen istek
     private var visible = false
     private var notice: String? = null // sunucunun reddettiği serinin açıklaması
     private var matchResult: JSONObject? = null // biten düello veya elemenin sonucu
@@ -80,26 +81,34 @@ class MainActivity : Activity() {
         if (visible) main.postDelayed(syncTask, delayMs)
     }
 
-    /** Aynı anda tek istek gider; her yanıt bir sonrakini zamanlar. */
+    private class Request(val isListening: Boolean)
+
+    /**
+     * Aynı anda tek istek geçerlidir; her yanıt bir sonrakini zamanlar. Durum sorusu sunucuda
+     * bekletildiği için yeni kaydedilen seri onun bitmesini beklemez, yanıtı yok sayılır.
+     */
     private fun sync() {
-        if (busy || !visible) return
+        val running = active
+        if (!visible || (running != null && !(running.isListening && store.pending.isNotEmpty()))) return
         val site = store.site
         val token = store.token
         val pairId = pairing?.getString("pairId")
         val end = store.pending.firstOrNull()
         val api = Api(site, token)
-        busy = true
+        val seen = watchState?.optString("version")
+        val request = Request(isListening = token != null && end == null).also { active = it }
         network.execute {
             val outcome = runCatching {
                 when {
                     token == null && pairId == null -> api.startPairing()
                     token == null -> api.pollPairing(pairId!!)
                     end != null -> api.submitEnd(end)
-                    else -> api.state()
+                    else -> api.state(seen)
                 }
             }
             main.post {
-                busy = false
+                if (active !== request) return@post
+                active = null
                 // İstek sürerken site değiştirildiyse yanıt artık geçersiz
                 if (site != store.site) return@post sync()
                 outcome.fold(
@@ -130,8 +139,9 @@ class MainActivity : Activity() {
                 if (end != null) store.pending = store.pending.drop(1)
                 val before = watchState?.optJSONObject("card")
                 watchState = reply
+                onClock(reply.optJSONObject("clock")?.let(::Clock))
                 if (before != null && isMatch(before)) onMatchProgress(before, reply)
-                syncIn(nextSyncDelay(reply))
+                syncIn(if (store.pending.isNotEmpty()) 0 else 200)
             }
         }
     }
@@ -151,13 +161,17 @@ class MainActivity : Activity() {
         buzz(400)
     }
 
-    private fun nextSyncDelay(reply: JSONObject): Long {
-        val card = reply.optJSONObject("card")
-        return when {
-            store.pending.isNotEmpty() -> 0
-            card == null || card.optString("status") == "waiting" -> 4_000
-            isMatch(card) || card.optBoolean("locked") -> 8_000
-            else -> 15_000
+    /** Hakem düdüğüyle aynı sayıda titreşim: hazırlık 2, atış 1, bitiş 3, acil durdurma 5. */
+    private fun onClock(next: Clock?) {
+        val changed = next != null && next.step != clock?.step
+        clock = next
+        if (next == null || !changed) return
+        when {
+            next.halted -> buzzTimes(5)
+            next.phase == "prepare" -> buzzTimes(2)
+            next.phase == "shoot" -> buzz(500)
+            next.phase == "warning" -> buzz(80)
+            next.phase == "stop" -> buzzTimes(3)
         }
     }
 
@@ -171,6 +185,7 @@ class MainActivity : Activity() {
             error is ApiException && error.status == 401 -> {
                 store.forgetPairing()
                 watchState = null
+                clock = null
                 syncIn(0)
             }
             error is ApiException && end != null -> {
@@ -326,14 +341,15 @@ class MainActivity : Activity() {
     private fun showTurn(turn: Turn, pulseConsent: Boolean) {
         if (store.draft.key != turn.key) store.draft = Draft(turn.key)
         val draft = store.draft
-        val measuring = pulseConsent && pulse.isAvailable && !draft.shootingDone && draft.shots.size < turn.arrows
+        val shooting = !draft.shootingDone && draft.shots.size < turn.arrows
+        val measuring = shooting && pulseConsent && pulse.isAvailable
         if (measuring && checkSelfPermission(Manifest.permission.BODY_SENSORS) != PackageManager.PERMISSION_GRANTED) {
             show("permission", keepOn = false) {
                 MessageScreen(this, "NABIZ İZNİ", null, "Atış anındaki nabzını kaydetmek için saatte izin ver.", button = "DEVAM") {
                     requestPermissions(arrayOf(Manifest.permission.BODY_SENSORS), 1)
                 }
             }
-        } else if (measuring) {
+        } else if (measuring || (shooting && clock != null)) {
             val shoot = show("shoot${turn.key}${turn.label}", keepOn = true) {
                 ShootScreen(this, turn.label, turn.arrows, onShot = ::recordShot, onSkip = {
                     store.draft = store.draft.copy(shootingDone = true)
@@ -343,7 +359,8 @@ class MainActivity : Activity() {
             shoot.shotCount = draft.shots.size
             shoot.bpm = pulse.current
             shoot.note = turn.note
-            if (visible) pulse.start()
+            shoot.clock = clock
+            if (visible && measuring) pulse.start()
         } else {
             val score = show("score${turn.key}${turn.label}", keepOn = true) {
                 ScoreScreen(this, turn.label, turn.arrows, onArrow = { value ->
@@ -383,6 +400,11 @@ class MainActivity : Activity() {
     private fun recordShot() {
         buzz(40)
         store.draft = store.draft.let { it.copy(shots = it.shots + pulse.atShot()) }
+        clock?.let { shotClock ->
+            val api = Api(store.site, store.token)
+            // Ulaşmazsa sorun değil: süre dolunca sıra kendiliğinden geçer
+            network.execute { runCatching { api.shot(shotClock) } }
+        }
         render()
     }
 
@@ -423,6 +445,11 @@ class MainActivity : Activity() {
     private fun randomId(): String {
         val bytes = ByteArray(12).also(SecureRandom()::nextBytes)
         return bytes.joinToString("") { "%02x".format(it) }
+    }
+
+    private fun buzzTimes(count: Int) {
+        val pattern = LongArray(count * 2) { if (it % 2 == 0) 150 else 250 }
+        getSystemService(Vibrator::class.java)!!.vibrate(VibrationEffect.createWaveform(pattern, -1))
     }
 
     private fun buzz(ms: Long) {
