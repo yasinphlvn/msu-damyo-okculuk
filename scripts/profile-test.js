@@ -101,6 +101,8 @@ async function run() {
   assert.ok(!JSON.stringify(reg).includes('password'), 'Şifre alanları dışarı çıkmamalı');
   const dup = await call('POST', '/api/profile/register', { body: { username: 'cagri.isik', password: 'baska-1', name: 'Başka Kişi' } });
   assert.strictEqual(dup.status, 409);
+  const again = await call('POST', '/api/profile/register', { body: { username: 'cagri.isik', password: 'okcu-123', name: 'Çağrı Işık' } });
+  if (!process.env.SKIP1)   assert.deepStrictEqual([again.status, again.profile?.id], [200, reg.profile.id], 'Kendi bilgileriyle yeniden kaydolan kişi hesabına girmeli');
   assert.strictEqual((await call('POST', '/api/profile/register', { body: { username: 'kisa', password: '123', name: 'Kısa' } })).status, 400);
   assert.strictEqual((await call('POST', '/api/profile/login', { body: { username: 'cagri.isik', password: 'yanlis' } })).status, 401);
   assert.strictEqual((await call('POST', '/api/profile/login', { body: { username: 'ÇAĞRI.IŞIK', password: 'okcu-123' } })).status, 200);
@@ -163,6 +165,32 @@ async function run() {
   assert.strictEqual(Object.keys(drive().profiles).length, 1, 'Yedekteki profil korunmalı');
   assert.strictEqual((await call('GET', '/api/profile/me', { token: reg.token })).status, 200);
   console.log('✅ 5. Drive kesintisinde yedek ezilmiyor');
+
+  // 5b. Yedek yüklenmeden çöken sunucu aynı diskle açılırsa boş veritabanını gerçek saymamalı
+  await stop();
+  fs.writeFileSync(DOWN, '');
+  await start();
+  await stop();
+  await start({ freshDisk: false });
+  assert.strictEqual((await call('GET', '/api/profile/me', { token: reg.token })).status, 503, 'Giriş düşürülmemeli');
+  fs.rmSync(DOWN);
+  await restored();
+
+  // 5c. Yayın geçişinde eski sunucunun Drive'a yazdığı kayıt, yeni sunucunun yedeğiyle ezilmemeli
+  const overlap = JSON.parse(fs.readFileSync(DRIVE, 'utf8'));
+  const late = { ...Object.values(overlap.backupState.profiles)[0], id: 'eski-sunucu-kaydi', username: 'gec.kayit', sessions: {} };
+  overlap.backupState.profiles[late.id] = late;
+  fs.writeFileSync(DRIVE, JSON.stringify(overlap));
+  const fresh = await call('POST', '/api/profile/register', { body: { username: 'yeni.kayit', password: 'okcu-456', name: 'Yeni Kayıt' } });
+  await until('iki kaydın birleşmesi', async () => {
+    const names = Object.values(drive().profiles).map((p) => p.username);
+    return names.includes('gec.kayit') && names.includes('yeni.kayit');
+  });
+  admin = await adminLogin();
+  await call('DELETE', `/api/admin/profiles/${late.id}`, { admin });
+  await call('DELETE', `/api/admin/profiles/${fresh.profile.id}`, { admin });
+  await until('silinen profillerin geri gelmemesi', async () => Object.keys(drive().profiles).length === 1);
+  console.log('✅ 5b. Yarım açılış ve yayın geçişinde profil kaybolmuyor');
 
   // 6. Drive adresi panelden sonradan girilirse önce yedek yüklenir
   await stop();

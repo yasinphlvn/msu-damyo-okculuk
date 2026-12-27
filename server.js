@@ -226,7 +226,7 @@ function createDefaultState() {
 }
 
 let state = createDefaultState();
-let localDbLoaded = false; // false on a fresh disk (e.g. after a Render restart)
+let localDbLoaded = false; // false on a fresh disk whose Drive backup has not been read yet
 
 /** Sessions opened before the rename carry the old default title in the local DB and Drive backup. */
 function renameLegacyTitle(title) {
@@ -377,7 +377,8 @@ function loadDatabase() {
         brackets: parsed.brackets && typeof parsed.brackets === 'object' ? parsed.brackets : {},
         duels: parsed.duels && typeof parsed.duels === 'object' ? parsed.duels : {},
       };
-      localDbLoaded = true;
+      // A process that crashed before the restore leaves an empty file behind: not real local data
+      localDbLoaded = !state.awaitingDriveRestore;
       state.settings.sessionTitle = renameLegacyTitle(state.settings.sessionTitle);
       // Ensure persistent token secret exists
       if (!state.settings.tokenSecret) {
@@ -400,12 +401,14 @@ function loadDatabase() {
         `[DB] Loaded ${Object.keys(state.athletes).length} active athletes, ${Object.keys(state.history).length} history records, ${state.archives.length} archived sessions.`
       );
     } else {
+      state.awaitingDriveRestore = true;
       ensureAdminPinHashed();
       saveDatabaseNow();
     }
   } catch (err) {
     console.error('[DB] Failed to load database, initializing fresh state:', err.message);
     state = createDefaultState();
+    state.awaitingDriveRestore = true;
     ensureAdminPinHashed();
     saveDatabaseNow();
   }
@@ -849,6 +852,7 @@ async function syncToGoogleDrive(triggerReason = 'manual', options = {}) {
 
   driveSyncInFlight = true;
   driveSyncPending = false;
+  if (Date.now() < deployOverlapUntil && !shuttingDown) await mergeOverlapProfiles();
   const payload = buildCloudSnapshot(triggerReason);
 
   try {
@@ -1070,6 +1074,36 @@ async function restoreFromGoogleDrive(options = {}) {
   }
 }
 
+// During a deploy the old server keeps serving (and writing its backup) for a while after this
+// one has read Drive. Profiles registered there are picked up instead of being overwritten.
+const DEPLOY_OVERLAP_MS = 5 * 60 * 1000;
+let deployOverlapUntil = 0;
+
+/** @returns {Promise<boolean>} true if Drive and this server held different profiles */
+async function mergeOverlapProfiles() {
+  try {
+    const url = new URL(state.settings.driveWebhookUrl);
+    url.searchParams.set('action', 'restore');
+    const resp = await fetch(url.href, { redirect: 'follow', signal: AbortSignal.timeout(30000) });
+    const cloud = (await resp.json()).backupState?.profiles || {};
+    const ids = (profiles) => Object.keys(profiles).sort().join();
+    const differed = ids(cloud) !== ids(state.profiles);
+    profileStore.mergeFrom(cloud, { skipDeleted: true });
+    if (differed) saveDatabaseNow();
+    return differed;
+  } catch (err) {
+    console.error('[DRIVE] Yayın geçişinde profiller okunamadı:', err.message);
+    return false;
+  }
+}
+
+function watchDeployOverlap() {
+  deployOverlapUntil = Date.now() + DEPLOY_OVERLAP_MS;
+  setTimeout(async () => {
+    if (await mergeOverlapProfiles()) scheduleDriveAutoSync('deploy_overlap');
+  }, DEPLOY_OVERLAP_MS - 30000).unref();
+}
+
 let driveBootRestoreRun = 0;
 
 // Keeps retrying until the backup is read (or Drive confirms there is none). Auto-sync stays
@@ -1095,6 +1129,9 @@ async function bootAutoRestoreFromDrive() {
     if (run !== driveBootRestoreRun) return;
   }
   driveBootRestoreDone = true;
+  delete state.awaitingDriveRestore;
+  saveDatabaseNow();
+  if (state.settings.driveWebhookUrl) watchDeployOverlap();
   broadcastAdminMeta();
   if (driveSyncPending) {
     const reason = driveSyncPendingReason || 'post_boot_flush';
