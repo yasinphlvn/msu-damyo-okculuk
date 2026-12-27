@@ -58,13 +58,28 @@
 
   const isOver = (clock) => !clock || (() => {
     const s = read(clock);
-    return s.phase === 'score' && s.age >= FINISHED_SHOWN_MS;
+    // Ok toplama geri sayarken yönetici ve perde süreyi göstermeyi sürdürür
+    return s.phase === 'score' && s.age >= FINISHED_SHOWN_MS && !clock.collecting;
   })();
 
   const LIGHT = { prepare: 'red', shoot: 'green', warning: 'yellow', wait: 'red', score: 'red', halt: 'red', idle: 'off' };
 
+  /** Ok toplama: sıradaki seri kendiliğinden başlayana kadar. */
+  function collectTexts({ collecting: { hold, missing }, end, kind }, { seconds }) {
+    const next = `${end + 1}. ${kind === 'qualification' ? 'seri' : 'set'}`;
+    const names = missing.slice(0, 2).join(', ') + (missing.length > 2 ? ` ve ${missing.length - 2} kişi daha` : '');
+    if (hold === 'judge') return ['Bekleyin', `${next} hakemin işaretiyle başlayacak.`];
+    if (hold) return ['Puan bekleniyor', names];
+    if (missing.length) return ['Okları toplayın', `Puan bekleniyor: ${names}`];
+    return seconds <= 30 ? ['Hedeften dönün', `${next} birazdan başlıyor.`] : ['Okları toplayın', `Sonra ${next} başlayacak.`];
+  }
+
+  const minutes = (sec) => `${Math.floor(sec / 60)}:${String(sec % 60).padStart(2, '0')}`;
+  const digitsOf = ({ phase, seconds }) => (phase === 'score' ? minutes(seconds) : seconds);
+
   function texts(clock, state) {
     const { phase, seg } = state;
+    if (phase === 'score' && clock.collecting) return collectTexts(clock, state);
     const who = seg?.group ? `${seg.group} grubu` : seg?.turn ? clock.names[seg.turn] : 'Sporcular';
     const total = seg?.ms ? Math.round((clock.arrows * clock.perArrowMs) / 1000) : 0;
     return {
@@ -232,7 +247,7 @@
       root.classList.toggle('last', running && phase !== 'prepare' && state.seconds <= 10);
       setText(parts.title, clock?.title || 'Resmî Atış Süresi');
       setText(parts.round, clock?.round || '');
-      setText(parts.digits, running ? state.seconds : { score: '0', halt: 'DUR', idle: '' }[phase]);
+      setText(parts.digits, running ? digitsOf(state) : { score: clock?.collecting ? '–' : '0', halt: 'DUR', idle: '' }[phase]);
       setText(parts.say, say);
       setText(parts.note, note);
       parts.bar.style.transform = `scaleX(${state.share.toFixed(4)})`;
@@ -272,9 +287,9 @@
       root.dataset.light = LIGHT[state.phase];
       const [title, text] = texts(clock, state);
       const myTurn = state.phase === 'shoot' && clock.alternate;
-      setText(digits, state.running ? state.seconds : { halt: 'DUR', score: '0' }[state.phase] || '–');
+      setText(digits, state.running ? digitsOf(state) : { halt: 'DUR', score: '0' }[state.phase] || '–');
       setText(say, state.seg?.group ? `${state.seg.group}: ${title}` : myTurn && clock.side ? 'Sıra sende' : title);
-      setText(note, myTurn ? `${state.seg.arrow}. ok` : state.running && state.phase !== 'wait' ? clock.round : text);
+      setText(note, myTurn ? `${state.seg.arrow}. ok` : state.running && !['wait', 'score'].includes(state.phase) ? clock.round : text);
       fill.style.transform = `scaleX(${state.share.toFixed(4)})`;
     };
   }
@@ -291,7 +306,7 @@
 
   /** Perdede ne gösterilsin: süren ortak sayaç, yoksa süren düello, yoksa ortak sayacın son hâli. */
   function pickPublic({ range, duels }) {
-    if (range && read(range).phase !== 'score') return range;
+    if (range && (range.collecting || read(range).phase !== 'score')) return range;
     return duels.at(-1) || range;
   }
 
