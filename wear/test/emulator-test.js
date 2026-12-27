@@ -1,6 +1,6 @@
 /* ==========================================================================
    Saat uygulamasını Wear OS emülatöründe gerçek sunucuyla uçtan uca dener:
-   eşleştirme, nabızlı atış, puan girişi, bağlantı kopması, müsabaka ve düello.
+   eşleştirme, nabızlı atış, puan girişi, bağlantı kopması, müsabaka, düello ve resmî süre.
    Kullanım: node emulator-test.js <uygulama.apk> <ekran görüntüsü klasörü>
    ========================================================================== */
 const assert = require('assert');
@@ -68,7 +68,7 @@ async function waitFor(pattern, timeoutMs = 60000) {
 async function startServer() {
   server = spawn(process.execPath, ['server.js'], {
     cwd: path.join(__dirname, '..', '..'),
-    env: { ...process.env, PORT: String(PORT), DATA_DIR: TMP, GDRIVE_WEBHOOK_URL: '', JOIN_CODE: '' },
+    env: { ...process.env, PORT: String(PORT), DATA_DIR: TMP, GDRIVE_WEBHOOK_URL: '', ADMIN_PIN: '2026', JOIN_CODE: '' },
     stdio: 'ignore',
   });
   for (let i = 0; ; i += 1) {
@@ -230,9 +230,36 @@ async function run() {
   await waitFor(/Seri 1 atış ekranı.*Müsabaka/);
   console.log('✅ 4. Müsabaka ve düello saatten oynanıyor');
 
+  // Resmî süre: aşamalar saate anında gelir, süre bitince puan girişine geçilir
+  const { token: admin } = await call('POST', '/api/admin/login', { body: { pin: '2026' } });
+  const clock = async (action, data) => {
+    const res = await phone.emitWithAck('clock:admin', { token: admin, action, ...data });
+    assert.ok(res.ok, res.error);
+  };
+  await clock('start', { kind: 'qualification', venue: 'indoor', end: 1 });
+  await waitFor(/Süre Hatta geç/);
+  screenshot('sure-hazirlik');
+  await waitFor(/Süre Atış serbest/);
+  tap(0, 1.43);
+  await waitFor(/1\/3 ok.*Süre Atış serbest/);
+  screenshot('sure-atis');
+  await clock('halt');
+  await waitFor(/Süre Atışı durdur/);
+  tap(0, 1.43); // durdurulmuşken ok sayılmaz
+  await waitFor(/1\/3 ok/);
+  screenshot('sure-durduruldu');
+  await clock('resume', { arrowsLeft: 2 });
+  await waitFor(/Süre Atış serbest/);
+  await clock('finish');
+  await waitFor(/Süre Atış bitti/);
+  screenshot('sure-bitti');
+  tap(0, 1.43);
+  await waitFor(/Seri 1 puan girişi/);
+  console.log('✅ 5. Resmî süre saatte görünüyor');
+
   await call('DELETE', '/api/profile/watch', { token });
   await waitFor(/SAATİ BAĞLA/);
-  console.log('✅ 5. Telefondan kaldırılınca saat eşleştirmeye dönüyor');
+  console.log('✅ 6. Telefondan kaldırılınca saat eşleştirmeye dönüyor');
 }
 
 run()
