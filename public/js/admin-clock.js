@@ -10,7 +10,7 @@
   const $ = (id) => document.getElementById(id);
 
   const C = { opts: null, socket: null, data: { range: null, duels: [], perArrowSec: 30 }, brackets: [], buttons: '', views: [] };
-  const form = { kind: 'qualification', venue: 'indoor', groups: '1', shootOff: '0', perArrow: '30' };
+  const form = { kind: 'qualification', venue: 'indoor', groups: '1', shootOff: '0', perArrow: '30', auto: '1' };
 
   const liveMatches = () =>
     C.brackets.flatMap((bracket) =>
@@ -67,13 +67,13 @@
       venue: form.venue,
       twoGroups: form.groups === '2',
       shootOff: form.shootOff === '1',
+      auto: form.auto === '1',
       end,
       bracketId,
       matchId,
       first: $('clock-first').value || undefined,
     });
     if (!ok) return;
-    if (form.kind !== 'alternate') $('clock-end').value = end + 1;
     $('clock-first').value = '';
   }
 
@@ -93,6 +93,10 @@
       const last = clock.segments[index + 1].phase === 'score';
       const label = clock.alternate && !last ? 'Ok Atıldı, Sırayı Geçir' : last ? 'Hat Boşaldı, Puanlama' : 'Hat Boşaldı, Sıradaki Grup';
       return `${button('advance', label, 'btn-primary')}${stopAll}${last ? '' : button('finish', 'Atışı Bitir')}`;
+    }
+    if (clock?.collecting) {
+      const { hold } = clock.collecting;
+      return `${button('next', 'Hemen Başlat', 'btn-primary')}${button('more', hold ? '1 dk Sonra Başlat' : '+1 dk')}${hold === 'judge' ? '' : button('wait', 'Beklet')}${button('clear', 'Bitir')}`;
     }
     return `${button('start', 'Atışı Başlat', 'btn-primary')}${clock ? button('clear', 'Ekranı Temizle') : ''}`;
   }
@@ -173,6 +177,8 @@
       Clock.sync(socket);
       socket.on('connect', () => socket.emit('clock:watch'));
       socket.on('clock:public', (data) => {
+        // Seri kendiliğinden ilerlerse formdaki sıra numarası da ilerler
+        if (data.range && data.range.id !== C.data.range?.id && data.range.kind === form.kind) $('clock-end').value = Math.min(99, data.range.end + 1);
         C.data = data;
         form.perArrow = String(data.perArrowSec);
         refresh();

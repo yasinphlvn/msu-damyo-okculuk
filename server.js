@@ -1424,6 +1424,7 @@ function requireAdmin(req, res, next) {
 function broadcastLeaderboards() {
   const data = buildAllLeaderboards();
   io.emit('leaderboards:update', data);
+  shotClock.scoresChanged();
 }
 
 const matchEngine = createMatchEngine({
@@ -1446,6 +1447,7 @@ function broadcastBrackets() {
 function bracketsChanged(reason) {
   saveDatabaseNow();
   broadcastBrackets();
+  shotClock.scoresChanged();
   sendClocks(onlineAthletes.keys()); // who is in a live match may have changed
   scheduleDriveAutoSync(reason);
 }
@@ -1510,6 +1512,28 @@ const shotClock = createShotClock({
     return null;
   },
   getDuel: (athleteId) => duelManager.liveMatchOf(athleteId),
+  getScorers(program) {
+    if (program.kind === 'qualification') {
+      return Object.values(state.athletes)
+        .filter((a) => a.mode === 'competition' && a.disciplineId.endsWith(`_${program.venue}`))
+        // A card that was opened and never used is not shooting
+        .filter((a) => a.ends.length || isAthleteOnline(a.id))
+        .map((a) => ({ id: a.id, name: a.name, mark: String(a.ends.length), done: a.ends.length >= DISCIPLINES[a.disciplineId].officialEnds }));
+    }
+    return Object.values(state.brackets).flatMap((bracket) =>
+      matchEngine
+        .view(bracket)
+        .matches.filter((m) => !m.winner && m.a?.athleteId && m.b?.athleteId)
+        .filter((m) => program.kind !== 'alternate' || (bracket.id === program.bracketId && m.id === program.matchId))
+        .map((m) => ({
+          id: `${bracket.id}/${m.id}`,
+          name: `${m.a.name} - ${m.b.name}`,
+          mark: `${m.status.phase}/${m.status.setIndex}`,
+          shootOff: m.status.phase !== 'set',
+          outdoor: bracket.disciplineId.endsWith('_outdoor'),
+        }))
+    );
+  },
   onRangeChanged() {
     sendClocks(onlineAthletes.keys());
     sendClockScreens();
