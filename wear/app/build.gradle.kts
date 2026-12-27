@@ -4,7 +4,7 @@ plugins {
 
 // Virgülle ayrılmış site adresleri. Birden fazlaysa eşleştirme ekranından değiştirilir.
 val okzarSites = providers.gradleProperty("okzarSites")
-    .getOrElse("https://msu-damyo-okculuk.onrender.com,https://msu-damyo-okculuk-rmy4.onrender.com")
+    .getOrElse("https://msu-damyo-okculuk-rmy4.onrender.com")
 
 android {
     namespace = "app.okzar.wear"
@@ -15,8 +15,8 @@ android {
         minSdk = 30 // Wear OS 3: Galaxy Watch 4 ve üzeri
         // 36'da nabız izni READ_HEART_RATE'e ayrılıyor; 35'te sistem ikisini de BODY_SENSORS ile karşılıyor
         targetSdk = 35
-        versionCode = 1
-        versionName = "0.1"
+        versionCode = 2
+        versionName = "0.2"
         buildConfigField("String", "SITES", "\"$okzarSites\"")
     }
 
