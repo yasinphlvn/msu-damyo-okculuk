@@ -70,6 +70,7 @@
       progress: data.progress,
       watch: data.watch,
       pulseAnalysis: data.pulseAnalysis,
+      latestPulse: data.latestPulse,
     };
     renderEntryBox();
   }
