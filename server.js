@@ -8,6 +8,7 @@ const crypto = require('crypto');
 const QRCode = require('qrcode');
 const { createProfileStore, mountProfileRoutes } = require('./lib/profiles');
 const { mountWatchRoutes } = require('./lib/watch');
+const { createWatchMatches } = require('./lib/watch-matches');
 const scoreGuard = require('./lib/score-guard');
 const { createDriveArchive, canonicalJson, recordTime } = require('./lib/drive-archive');
 const { createMatchEngine, mergeBrackets } = require('./lib/matches');
@@ -1446,6 +1447,11 @@ function bracketsChanged(reason) {
   scheduleDriveAutoSync(reason);
 }
 
+function submitMatch(bracket, matchId, side, entry) {
+  matchEngine.submit(bracket, matchId, side, entry);
+  bracketsChanged('match_score');
+}
+
 // Every athlete gets their own view of their duels (the opponent's arrows stay hidden until the set is complete)
 const athleteRoom = (athleteId) => `athlete:${athleteId}`;
 
@@ -1459,7 +1465,8 @@ const duelManager = createDuelManager({
   engine: matchEngine,
   getDuels: () => state.duels,
   getAthlete: (id) => state.athletes[id],
-  isOnline: isAthleteOnline,
+  // Telefon cepteyken bağlantısı uyur; saatinden oynayan sporcu ayrılmış sayılmaz
+  isOnline: (id) => isAthleteOnline(id) || watch.isActive(id),
   onInvitesChanged: sendDuelState,
   onDuelChanged(athleteIds) {
     saveDatabaseNow();
@@ -2702,10 +2709,19 @@ mountProfileRoutes(app, {
 });
 
 // Smartwatch: pairing with a profile, live training card, scores & consented heart rate
-mountWatchRoutes(app, {
+const watch = mountWatchRoutes(app, {
   store: profileStore,
   disciplines: DISCIPLINES,
   getAthlete: (id) => state.athletes[id],
+  matches: createWatchMatches({
+    engine: matchEngine,
+    getDuels: () => state.duels,
+    getBrackets: () => state.brackets,
+    submitDuel: duelManager.submit,
+    submitMatch,
+  }),
+  isCompetitionLocked: () => state.settings.competitionLocked,
+  points: (arrow) => ARROW_SCORE_MAP[arrow] ?? 0,
   submitEnd,
   onSubmitted: (athlete) =>
     io.to(athleteRoom(athlete.id)).emit('athlete:sync', { athlete, rankInfo: getAthleteRankInfo(athlete.id) }),
@@ -3028,8 +3044,7 @@ io.on('connection', (socket) => {
         return athlete && editorOf(athlete, payload) === 'athlete';
       });
       if (!side) return reply({ ok: false, error: 'Bu maça yalnızca maçın sporcuları puan girebilir.' });
-      matchEngine.submit(bracket, match.id, side, payload);
-      bracketsChanged('match_score');
+      submitMatch(bracket, match.id, side, payload);
       return reply({ ok: true });
     } catch (err) {
       return reply({ ok: false, error: err.status ? err.message : 'Maç puanı kaydedilemedi.' });

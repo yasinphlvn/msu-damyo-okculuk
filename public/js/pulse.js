@@ -84,7 +84,7 @@
       focus.setAttribute('cy', cy);
       focus.setAttribute('visibility', 'visible');
       const day = new Date(p.at).toLocaleDateString('tr-TR', { day: '2-digit', month: '2-digit', year: 'numeric' });
-      tip.textContent = `${p.bpm} atım/dk, ortalama ${num(p.average)} (${day}, ${p.endNumber}. seri)`;
+      tip.textContent = `${p.bpm} atım/dk, ortalama ${num(p.average)} (${day}, ${p.label})`;
       return undefined;
     };
     hide();

@@ -74,7 +74,7 @@ Sporcuların kendi telefonlarından anlık bağlanarak seri puanlarını girebil
 
 ## ⌚ Samsung Saat (Galaxy Watch 4 ve üzeri, deneme sürümü)
 
-Saat uygulaması `wear/` klasöründedir (Wear OS 3+). Antrenmanda her okta **ATTIM**'a basılır, seri sonunda puan saatten girilir; puan ve izin verildiyse atış anı nabzı sporcunun profiline kaydedilir.
+Saat uygulaması `wear/` klasöründedir (Wear OS 3+). Antrenman, müsabaka, düello ve eleme maçlarında her okta **ATTIM**'a basılır, seri sonunda puan saatten girilir. Süren düello veya eleme maçı skor kartının önüne geçer, biten maçın sonucu saatte görünür; puan ve izin verildiyse atış anı nabzı sporcunun profiline kaydedilir.
 
 - **Derleme:** GitHub'daki "Saat uygulaması" iş akışı `okzar-saat.apk` dosyasını üretir ve Wear OS emülatöründe dener. Yerelde: `cd wear && ./gradlew assembleRelease` (Android SDK gerekir).
 - **Kurulum:** Saatte geliştirici seçenekleri ve kablosuz hata ayıklama açılır, aynı Wi-Fi'deki bilgisayardan `adb pair`, `adb connect` ve `adb install okzar-saat.apk` çalıştırılır.

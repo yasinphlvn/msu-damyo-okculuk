@@ -13,6 +13,7 @@ import android.text.StaticLayout
 import android.text.TextPaint
 import android.view.MotionEvent
 import android.view.View
+import java.util.Locale
 import kotlin.math.PI
 import kotlin.math.abs
 import kotlin.math.atan2
@@ -29,6 +30,7 @@ private val GOLD = Color.parseColor("#FFC928")
 private val RED = Color.parseColor("#E01B36")
 private val BLUE = Color.parseColor("#1B63D6")
 private val MUTED = Color.parseColor("#A9B4CC")
+private val TURKISH = Locale("tr")
 
 /** Yuvarlak ekrana çizen ekranların ortak temeli. Ölçüler ekran yarıçapına göredir. */
 abstract class RoundScreen(context: Context) : View(context) {
@@ -142,11 +144,11 @@ class MessageScreen(
     }
 }
 
-/** Atış ekranı: canlı nabız ve her oktan sonra basılan ATTIM düğmesi. */
+/** Atış ekranı: canlı nabız, müsabaka veya maç bilgisi ve her oktan sonra basılan ATTIM düğmesi. */
 @SuppressLint("ViewConstructor")
 class ShootScreen(
     context: Context,
-    private val endNumber: Int,
+    private val label: String,
     private val arrowsPerEnd: Int,
     private val onShot: () -> Unit,
     private val onSkip: () -> Unit,
@@ -166,7 +168,7 @@ class ShootScreen(
     var note = ""
         set(value) {
             field = value
-            invalidate()
+            update()
         }
 
     init {
@@ -174,7 +176,7 @@ class ShootScreen(
     }
 
     private fun update() {
-        contentDescription = "Seri $endNumber atış ekranı. $shotCount/$arrowsPerEnd ok. Nabız ${bpm ?: "aranıyor"}"
+        contentDescription = "$label atış ekranı. $shotCount/$arrowsPerEnd ok. $note. Nabız ${bpm ?: "aranıyor"}"
         invalidate()
     }
 
@@ -188,7 +190,8 @@ class ShootScreen(
             paint.color = if (i < shotCount) GOLD else PANEL
             canvas.drawArc(ring, -90f + i * sweep + 3f, sweep - 6f, false, paint)
         }
-        text(canvas, "SERİ $endNumber · OK ${shotCount + 1}/$arrowsPerEnd", cx, y(0.36f), 0.17f, MUTED, maxWidth = 1.2f * r)
+        val arrow = if (arrowsPerEnd > 1) " · OK ${shotCount + 1}/$arrowsPerEnd" else ""
+        text(canvas, label.uppercase(TURKISH) + arrow, cx, y(0.36f), 0.17f, MUTED, maxWidth = 1.2f * r)
 
         drawHeart(canvas, cx - 0.52f * r, y(0.82f), 0.15f * r)
         text(canvas, bpm?.toString() ?: "--", cx + 0.12f * r, y(0.8f), 0.6f, Color.WHITE)
@@ -217,7 +220,7 @@ class ShootScreen(
 @SuppressLint("ViewConstructor")
 class ScoreScreen(
     context: Context,
-    private val endNumber: Int,
+    private val label: String,
     private val arrowsPerEnd: Int,
     private val onArrow: (String) -> Unit,
     private val onUndo: () -> Unit,
@@ -227,7 +230,7 @@ class ScoreScreen(
     var arrows: List<String> = emptyList()
         set(value) {
             field = value
-            contentDescription = "Seri $endNumber puan girişi. ${value.joinToString(" ")}"
+            contentDescription = "$label puan girişi. ${value.joinToString(" ")}"
             invalidate()
         }
     private val isFull get() = arrows.size == arrowsPerEnd
@@ -253,13 +256,13 @@ class ScoreScreen(
         rows.forEachIndexed { row, values ->
             values.forEachIndexed { col, value ->
                 val y = y(if (rows.size == 1) 0.82f else 0.67f + row * 0.2f)
-                text(canvas, value, cx + (col - 1) * 0.28f * r, y, if (rows.size == 1) 0.24f else 0.19f, Color.WHITE)
+                text(canvas, value, cx + (col - (values.size - 1) / 2f) * 0.28f * r, y, if (rows.size == 1) 0.24f else 0.19f, Color.WHITE)
             }
         }
         if (isFull) {
             button(canvas, "KAYDET", y(1.14f), 0.45f * r, 0.14f * r)
         } else {
-            text(canvas, "SERİ $endNumber", cx, y(0.53f), 0.11f, MUTED)
+            text(canvas, label.uppercase(TURKISH), cx, y(0.53f), 0.11f, MUTED)
             text(canvas, "${total(arrows)}", cx, y(1.14f), 0.25f, GOLD)
         }
         if (arrows.isNotEmpty()) text(canvas, "Geri al", cx, y(1.42f), 0.14f, MUTED, bold = false)

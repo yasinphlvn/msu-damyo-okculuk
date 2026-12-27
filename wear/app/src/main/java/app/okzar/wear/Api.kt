@@ -28,6 +28,7 @@ class Api(private val site: String, private val token: String?) {
             connection.connectTimeout = 20_000
             connection.readTimeout = 90_000 // Render'ın ücretsiz sunucusu uykudan geç uyanır
             connection.setRequestProperty("Accept", "application/json")
+            connection.setRequestProperty("X-Okzar-Watch", BuildConfig.VERSION_CODE.toString())
             if (token != null) connection.setRequestProperty("Authorization", "Bearer $token")
             if (body != null) {
                 connection.doOutput = true

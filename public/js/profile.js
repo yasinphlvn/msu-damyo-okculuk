@@ -293,29 +293,29 @@
 
   // ---- Akıllı saat ----------------------------------------------------------
   function renderWatch() {
-    const { watch, stats, pulseAnalysis } = Profile.data;
+    const { watch, latestPulse, pulseAnalysis } = Profile.data;
     $('watch-link-form').classList.toggle('hidden', Boolean(watch));
     $('watch-linked').classList.toggle('hidden', !watch);
     if (watch) {
       $('watch-status').textContent = watch.pulseConsent
-        ? 'Saatin bağlı. Antrenmanda puanın ve nabzın kaydediliyor.'
+        ? 'Saatin bağlı. Antrenman, müsabaka, düello ve elemede puanın ve nabzın kaydediliyor.'
         : 'Saatin bağlı. Yalnızca puanın kaydediliyor, nabız kaydı kapalı.';
       $('watch-consent-btn').textContent = watch.pulseConsent ? 'Nabız Kaydını Kapat' : 'Nabız Kaydına İzin Ver';
     }
 
     window.PulseAnalysis.render(pulseAnalysis, { getDiscipline: Profile.opts.getDiscipline, escapeHtml });
 
-    const session = stats.sessions.find((s) => s.pulse);
-    $('watch-pulse').classList.toggle('hidden', !session);
-    if (!session) return;
-    $('watch-pulse-rows').innerHTML = Object.values(session.pulse)
-      .sort((a, b) => a.endNumber - b.endNumber)
+    $('watch-pulse').classList.toggle('hidden', !latestPulse);
+    if (!latestPulse) return;
+    const kinds = { training: 'antrenmandaki', competition: 'müsabakadaki', duel: 'düellodaki', match: 'eleme maçındaki' };
+    $('watch-pulse-title').textContent = `Son ${kinds[latestPulse.kind]} nabzım`;
+    $('watch-pulse-rows').innerHTML = latestPulse.rows
       .map((end) => {
         const measured = end.shots.filter((bpm) => bpm !== null);
         const avg = Math.round(measured.reduce((sum, bpm) => sum + bpm, 0) / measured.length);
         return `
         <tr>
-          <td class="mono">${end.endNumber}</td>
+          <td class="mono">${end.label}</td>
           <td class="mono" style="font-weight:800; color:var(--gold-300);">${end.endTotal}</td>
           <td class="mono">${end.shots.map((bpm) => bpm ?? '–').join(' · ')}</td>
           <td class="mono">${avg}</td>

@@ -47,13 +47,20 @@ function emit(socket, event, payload) {
   });
 }
 
-async function call(method, url, { body, token } = {}) {
+async function call(method, url, { body, token, version = '4' } = {}) {
   const resp = await fetch(BASE + url, {
     method,
-    headers: { 'Content-Type': 'application/json', ...(token ? { Authorization: `Bearer ${token}` } : {}) },
+    headers: { 'Content-Type': 'application/json', ...(version ? { 'X-Okzar-Watch': version } : {}), ...(token ? { Authorization: `Bearer ${token}` } : {}) },
     body: body ? JSON.stringify(body) : undefined,
   });
   return { status: resp.status, ...(await resp.json()) };
+}
+
+async function until(check) {
+  for (let i = 0; !check(); i += 1) {
+    assert.ok(i < 100, 'Beklenen durum gelmedi');
+    await new Promise((r) => setTimeout(r, 20));
+  }
 }
 
 const register = async (username, name) =>
@@ -116,7 +123,8 @@ async function run() {
 
   // 1. Eşleştirme
   let watch = await pair(deniz, true);
-  let view = await call('GET', '/api/watch/state', { token: watch });
+  const state = () => call('GET', '/api/watch/state', { token: watch });
+  let view = await state();
   assert.deepStrictEqual([view.name, view.card, view.reason], ['Deniz Demir', null, 'none']);
   assert.strictEqual((await call('GET', '/api/watch/state', { token: `${watch}x` })).status, 401);
   assert.strictEqual((await call('GET', '/api/watch/state')).status, 401);
@@ -185,18 +193,106 @@ async function run() {
   assert.deepStrictEqual(await analysis(), []);
   console.log('✅ 5. Nabız izni ve silme');
 
-  // 6. Müsabakada saat kapalı, sunucu yeniden başlayınca bağlantı sürüyor
-  await emit(phone, 'athlete:join', { ...board, mode: 'competition' });
-  view = await call('GET', '/api/watch/state', { token: watch });
-  assert.deepStrictEqual([view.card, view.reason], [null, 'competition']);
+  // 6. Müsabaka: resmî seri sayısı ve yönetici kilidi
+  await call('PUT', '/api/profile/watch', { token: deniz, body: { pulseConsent: true } });
+  const comp = (await emit(phone, 'athlete:join', { ...board, mode: 'competition' })).athlete;
+  const sendEnd = (body, options = {}) => call('POST', '/api/watch/end', { token: watch, body, ...options });
+  const compEnd = { cardId: comp.id, clientEndId: endId(6), arrows: ['10', '9', '9'], shots: [110, 112, 114] };
+  view = await sendEnd(compEnd);
+  assert.deepStrictEqual([view.status, view.card.kind, view.card.targetEnds, view.card.totalScore], [200, 'competition', 20, 28]);
+  assert.deepStrictEqual((await call('GET', '/api/profile/me', { token: deniz })).latestPulse.kind, 'competition');
+  await call('PUT', '/api/admin/settings', { token: admin, body: { competitionLocked: true } });
+  view = await state();
+  assert.strictEqual(view.card.locked, true);
+  assert.match((await sendEnd({ ...compEnd, clientEndId: endId(7) })).error, /kilitlendi/);
+  await call('PUT', '/api/admin/settings', { token: admin, body: { competitionLocked: false } });
+  console.log('✅ 6. Müsabaka ve yönetici kilidi');
+
+  // 7. Düello: saatten set, rakibin okları ve nabız gizli, sonuç saate gelir
+  const rival = (await emit(other, 'athlete:join', { ...board, mode: 'competition', profileToken: mert })).athlete;
+  const theirProof = { athleteId: rival.id, profileToken: mert };
+  const myProof = { athleteId: comp.id, profileToken: deniz };
+  let rivalDuels = [];
+  other.on('duel:state', (s) => (rivalDuels = s.duels));
+  await emit(other, 'duel:invite', { ...theirProof, opponentId: comp.id });
+  await emit(phone, 'duel:invite', { ...myProof, opponentId: rival.id });
+  view = await state();
+  const duelCard = view.card;
+  assert.deepStrictEqual(
+    [duelCard.kind, duelCard.round, duelCard.arrowsPerEnd, duelCard.status, duelCard.opponent],
+    ['duel', 'set:0', 3, 'shoot', 'Mert Kaya']
+  );
+  const duelId = duelCard.id.slice(5);
+  const old = await call('GET', '/api/watch/state', { token: watch, version: null });
+  assert.strictEqual(old.card.id, comp.id, 'Eski saat uygulaması maç kartını tanımaz');
+  await emit(other, 'duel:submit', { ...theirProof, duelId, setIndex: 0, arrows: ['8', '8', '8'] });
+  assert.ok(!JSON.stringify(await state()).includes('"8"'), 'Rakibin okları saate erken gelmemeli');
+  const duelSet = { cardId: duelCard.id, round: 'set:0', clientEndId: endId(8), arrows: ['9', '10', 'X'], shots: [120, 121, 122] };
+  assert.strictEqual((await sendEnd({ ...duelSet, cardId: `duel:${comp.id}` })).status, 409);
+  assert.strictEqual((await sendEnd({ ...duelSet, round: '__proto__' })).status, 409);
+  const mertWatch = await pair(mert, false);
+  const guest = connect();
+  await emit(guest, 'athlete:join', { ...board, mode: 'training', profileToken: mert });
+  view = await sendEnd(duelSet);
+  assert.deepStrictEqual([view.status, view.endTotal, view.card.round, view.card.score], [200, 29, 'set:1', { me: 2, opponent: 0 }]);
+  assert.strictEqual((await sendEnd(duelSet)).status, 200, 'Yeniden gönderilen set hata vermemeli');
+  assert.strictEqual((await sendEnd({ ...duelSet, arrows: ['1', '1', '1'] })).status, 400, 'Kaydedilen set değişmemeli');
+  await until(() => rivalDuels[0]?.sets[0]?.opponent);
+  assert.ok(!/12[012]|shots|pulse/.test(JSON.stringify([rivalDuels, await call('GET', '/api/leaderboards')])), 'Rakip nabzı görmemeli');
+  view = await sendEnd({ ...duelSet, round: 'set:1', clientEndId: endId(9) });
+  assert.strictEqual(view.card.status, 'waiting');
+  // Rakip kendi saatinden oynar; telefonu başka kartta olsa da set doğru maça yazılır
+  assert.strictEqual((await sendEnd({ ...duelSet, round: 'set:1', arrows: ['7', '7', '7'] }, { token: mertWatch })).status, 200);
+  await sendEnd({ ...duelSet, round: 'set:2', arrows: ['7', '7', '7'] }, { token: mertWatch });
+  view = await sendEnd({ ...duelSet, round: 'set:2', clientEndId: endId(10) });
+  assert.deepStrictEqual([view.card.id, view.finished], [
+    comp.id,
+    [{ id: duelCard.id, won: true, forfeit: false, opponent: 'Mert Kaya', score: { me: 6, opponent: 0 } }],
+  ]);
+  let me = await call('GET', '/api/profile/me', { token: deniz });
+  assert.deepStrictEqual(me.latestPulse.rows.map((r) => [r.label, r.endTotal]), [['1. set', 29], ['2. set', 29], ['3. set', 29]]);
+  assert.deepStrictEqual(me.pulseAnalysis[0].points.map((p) => p.label), ['düello, 3. set', 'düello, 2. set', 'düello, 1. set', '1. seri']);
+  assert.strictEqual((await call('GET', '/api/profile/me', { token: mert })).latestPulse, null, 'İzin yoksa maç nabzı yazılmaz');
+  assert.ok(!/pulse|bpm/i.test(JSON.stringify(await call('GET', '/api/admin/profiles', { token: admin }))));
+  console.log('✅ 7. Düello saatten oynanıyor');
+
+  // 8. Eleme: setler, tek ok, hakem kararı ve sonuç
+  await emit(other, 'athlete:join', { ...board, mode: 'competition', profileToken: mert });
+  await emit(other, 'score:submitEnd', { ...theirProof, arrows: ['8', '8', '8'] });
+  const { id: bracketId } = await call('POST', '/api/admin/brackets', { token: admin, body: { disciplineId: 'recurve_indoor', size: 2 } });
+  view = await state();
+  const matchCard = view.card;
+  assert.deepStrictEqual([matchCard.id, matchCard.title, matchCard.target], [`match:${bracketId}:r2-1`, 'Final', 1]);
+  const both = async (round, arrows, theirs) => {
+    const res = await sendEnd({ cardId: matchCard.id, round, clientEndId: endId(11), arrows, shots: [130] });
+    assert.strictEqual(res.status, 200, res.error);
+    const them = await sendEnd({ cardId: matchCard.id, round, clientEndId: endId(12), arrows: theirs }, { token: mertWatch });
+    assert.strictEqual(them.status, 200, them.error);
+  };
+  for (let i = 0; i < 5; i += 1) await both(`set:${i}`, ['9', '9', '9'], ['9', '9', '9']);
+  view = await state();
+  assert.deepStrictEqual([view.card.round, view.card.arrowsPerEnd, view.card.score], ['shootoff:0', 1, { me: 5, opponent: 5 }]);
+  await both('shootoff:0', ['10'], ['10']);
+  assert.strictEqual((await state()).card.status, 'judge');
+  await call('POST', `/api/admin/brackets/${bracketId}/matches/r2-1/winner`, { token: admin, body: { side: 'b' } });
+  view = await state();
+  assert.strictEqual(view.card.id, comp.id);
+  assert.strictEqual(view.finished.find((m) => m.id === matchCard.id).won, false);
+  me = await call('GET', '/api/profile/me', { token: deniz });
+  assert.deepStrictEqual([me.latestPulse.kind, me.latestPulse.rows.at(-1).label], ['match', 'Tek ok']);
+  await call('DELETE', '/api/profile/pulse', { token: deniz });
+  assert.strictEqual((await call('GET', '/api/profile/me', { token: deniz })).latestPulse, null);
+  console.log('✅ 8. Eleme maçı saatten oynanıyor');
+
+  // 9. Sunucu yeniden başlayınca bağlantı sürüyor
   const gone = new Promise((r) => server.once('exit', r));
   server.kill('SIGKILL');
   await gone;
   await start();
-  assert.strictEqual((await call('GET', '/api/watch/state', { token: watch })).status, 200);
-  console.log('✅ 6. Müsabaka engeli ve yeniden başlatma');
+  assert.strictEqual((await state()).status, 200);
+  console.log('✅ 9. Yeniden başlatma');
 
-  // 7. Saat kaldırılınca, yeni saat bağlanınca veya şifre değişince eski saat düşer
+  // 10. Saat kaldırılınca, yeni saat bağlanınca veya şifre değişince eski saat düşer
   const status = async () => (await call('GET', '/api/watch/state', { token: watch })).status;
   await call('DELETE', '/api/profile/watch', { token: deniz });
   assert.strictEqual(await status(), 401);
@@ -207,14 +303,14 @@ async function run() {
   assert.strictEqual(await status(), 200);
   await call('PUT', '/api/profile/me', { token: deniz, body: { currentPassword: 'okcu-123', newPassword: 'okcu-456' } });
   assert.strictEqual(await status(), 401);
-  console.log('✅ 7. Saatin bağlantısı kesilebiliyor');
+  console.log('✅ 10. Saatin bağlantısı kesilebiliyor');
 
-  // 8. Kod tahmini sınırlı
+  // 11. Kod tahmini sınırlı
   for (let i = 0; i < 8; i += 1) {
     assert.strictEqual((await call('POST', '/api/profile/watch', { token: mert, body: { code: 'yok' } })).status, 404);
   }
   assert.strictEqual((await call('POST', '/api/profile/watch', { token: mert, body: { code: 'yok' } })).status, 429);
-  console.log('✅ 8. Kod deneme sınırı');
+  console.log('✅ 11. Kod deneme sınırı');
 }
 
 run()
