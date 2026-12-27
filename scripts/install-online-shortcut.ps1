@@ -1,6 +1,6 @@
 $ErrorActionPreference = 'Stop'
 
-$appUrl = 'https://msu-damyo-okculuk-rmy4.onrender.com'
+$appUrl = 'https://okzar.onrender.com'
 $adminUrl = "$appUrl/admin"
 $desktop = [Environment]::GetFolderPath('Desktop')
 
