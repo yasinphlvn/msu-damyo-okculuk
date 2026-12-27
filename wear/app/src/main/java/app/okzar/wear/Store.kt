@@ -7,7 +7,8 @@ import org.json.JSONObject
 
 /** Girilmekte olan seri. Uygulama kapanıp açılsa da kaybolmaz. */
 data class Draft(
-    val cardId: String = "",
+    /** Kart; maçta kart ve set. Telefonda set ilerlerse yarım kalan giriş eskir. */
+    val key: String = "",
     val shots: List<Int?> = emptyList(),
     val arrows: List<String> = emptyList(),
     val shootingDone: Boolean = false,
@@ -38,7 +39,7 @@ class Store(context: Context) {
             val shots = json.optJSONArray("shots") ?: JSONArray()
             val arrows = json.optJSONArray("arrows") ?: JSONArray()
             return Draft(
-                cardId = json.optString("cardId"),
+                key = json.optString("key"),
                 shots = List(shots.length()) { if (shots.isNull(it)) null else shots.getInt(it) },
                 arrows = List(arrows.length()) { arrows.getString(it) },
                 shootingDone = json.optBoolean("shootingDone"),
@@ -46,7 +47,7 @@ class Store(context: Context) {
         }
         set(value) {
             val json = JSONObject()
-                .put("cardId", value.cardId)
+                .put("key", value.key)
                 .put("shots", shotsJson(value.shots))
                 .put("arrows", JSONArray(value.arrows))
                 .put("shootingDone", value.shootingDone)

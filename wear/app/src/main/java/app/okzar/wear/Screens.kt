@@ -13,6 +13,7 @@ import android.text.StaticLayout
 import android.text.TextPaint
 import android.view.MotionEvent
 import android.view.View
+import java.util.Locale
 import kotlin.math.PI
 import kotlin.math.abs
 import kotlin.math.atan2
@@ -28,7 +29,9 @@ private val PANEL = Color.parseColor("#1B2744")
 private val GOLD = Color.parseColor("#FFC928")
 private val RED = Color.parseColor("#E01B36")
 private val BLUE = Color.parseColor("#1B63D6")
+private val GREEN = Color.parseColor("#22C55E")
 private val MUTED = Color.parseColor("#A9B4CC")
+private val TURKISH = Locale("tr")
 
 /** Yuvarlak ekrana çizen ekranların ortak temeli. Ölçüler ekran yarıçapına göredir. */
 abstract class RoundScreen(context: Context) : View(context) {
@@ -142,11 +145,11 @@ class MessageScreen(
     }
 }
 
-/** Atış ekranı: canlı nabız ve her oktan sonra basılan ATTIM düğmesi. */
+/** Atış ekranı: canlı nabız, varsa resmî süre ve her oktan sonra basılan ATTIM düğmesi. */
 @SuppressLint("ViewConstructor")
 class ShootScreen(
     context: Context,
-    private val endNumber: Int,
+    private val label: String,
     private val arrowsPerEnd: Int,
     private val onShot: () -> Unit,
     private val onSkip: () -> Unit,
@@ -163,10 +166,15 @@ class ShootScreen(
             field = value
             update()
         }
+    var clock: Clock? = null
+        set(value) {
+            field = value
+            update()
+        }
     var note = ""
         set(value) {
             field = value
-            invalidate()
+            update()
         }
 
     init {
@@ -174,11 +182,53 @@ class ShootScreen(
     }
 
     private fun update() {
-        contentDescription = "Seri $endNumber atış ekranı. $shotCount/$arrowsPerEnd ok. Nabız ${bpm ?: "aranıyor"}"
+        contentDescription = "$label atış ekranı. $shotCount/$arrowsPerEnd ok. $note. Nabız ${bpm ?: "aranıyor"}" +
+            clock?.let { ". Süre ${it.label}" }.orEmpty()
         invalidate()
     }
 
     override fun onDraw(canvas: Canvas) {
+        val current = clock
+        if (current == null) drawPulse(canvas) else drawClock(canvas, current)
+    }
+
+    /** Resmî süre: kenardaki halka boşalır, rengi aşamayı gösterir. */
+    private fun drawClock(canvas: Canvas, clock: Clock) {
+        val color = when (clock.phase) {
+            "shoot" -> GREEN
+            "warning" -> GOLD
+            "wait" -> MUTED
+            else -> RED
+        }
+        val remaining = clock.remainingMs
+        val ring = RectF(cx - 0.94f * r, cy - 0.94f * r, cx + 0.94f * r, cy + 0.94f * r)
+        paint.style = Paint.Style.STROKE
+        paint.strokeWidth = 0.09f * r
+        paint.color = PANEL
+        canvas.drawArc(ring, 0f, 360f, false, paint)
+        paint.color = color
+        val share = if (clock.phase == "stop") 1f else remaining.toFloat() / clock.totalMs.coerceAtLeast(1)
+        canvas.drawArc(ring, -90f, -360f * share.coerceIn(0f, 1f), false, paint)
+
+        text(canvas, clock.label.uppercase(TURKISH), cx, y(0.34f), 0.17f, if (color == RED) Color.WHITE else color, maxWidth = 1.05f * r)
+        val value = if (clock.phase == "stop") "DUR" else "${(remaining + 999) / 1000}"
+        text(canvas, value, cx, y(0.73f), 0.62f, if (clock.phase == "stop") RED else Color.WHITE, maxWidth = 1.4f * r)
+
+        val arrow = if (arrowsPerEnd > 1) "OK ${shotCount + 1}/$arrowsPerEnd" else label.uppercase(TURKISH)
+        val pulse = bpm
+        text(canvas, if (pulse == null) arrow else "$arrow · $pulse", cx + if (pulse == null) 0f else 0.1f * r, y(1.1f), 0.18f, Color.WHITE)
+        if (pulse != null) drawHeart(canvas, cx - 0.54f * r, y(1.11f), 0.07f * r)
+
+        when {
+            clock.canShoot -> button(canvas, "ATTIM", y(1.43f), 0.56f * r, 0.19f * r)
+            clock.phase == "stop" && !clock.halted -> button(canvas, "PUAN GİR", y(1.43f), 0.56f * r, 0.19f * r)
+            else -> text(canvas, note.ifEmpty { label }, cx, y(1.4f), 0.14f, MUTED, bold = false)
+        }
+        if (clock.canShoot) text(canvas, "Puan gir", cx, y(1.74f), 0.13f, Color.WHITE, bold = false)
+        if (clock.running) postInvalidateDelayed(FRAME_MS)
+    }
+
+    private fun drawPulse(canvas: Canvas) {
         // Kenardaki halka: atılan ok başına bir dilim
         val ring = RectF(cx - 0.95f * r, cy - 0.95f * r, cx + 0.95f * r, cy + 0.95f * r)
         val sweep = 360f / arrowsPerEnd
@@ -188,7 +238,8 @@ class ShootScreen(
             paint.color = if (i < shotCount) GOLD else PANEL
             canvas.drawArc(ring, -90f + i * sweep + 3f, sweep - 6f, false, paint)
         }
-        text(canvas, "SERİ $endNumber · OK ${shotCount + 1}/$arrowsPerEnd", cx, y(0.36f), 0.17f, MUTED, maxWidth = 1.2f * r)
+        val arrow = if (arrowsPerEnd > 1) " · OK ${shotCount + 1}/$arrowsPerEnd" else ""
+        text(canvas, label.uppercase(TURKISH) + arrow, cx, y(0.36f), 0.17f, MUTED, maxWidth = 1.2f * r)
 
         drawHeart(canvas, cx - 0.52f * r, y(0.82f), 0.15f * r)
         text(canvas, bpm?.toString() ?: "--", cx + 0.12f * r, y(0.8f), 0.6f, Color.WHITE)
@@ -209,7 +260,17 @@ class ShootScreen(
     }
 
     override fun onTap(x: Float, y: Float) {
-        if (y > y(1.63f)) onSkip() else if (y > y(1.2f)) onShot()
+        val current = clock
+        when {
+            y <= y(1.2f) || current?.halted == true -> return
+            current != null && !current.canShoot -> if (current.phase == "stop") onSkip()
+            y > y(1.63f) -> onSkip()
+            else -> onShot()
+        }
+    }
+
+    private companion object {
+        const val FRAME_MS = 100L
     }
 }
 
@@ -217,7 +278,7 @@ class ShootScreen(
 @SuppressLint("ViewConstructor")
 class ScoreScreen(
     context: Context,
-    private val endNumber: Int,
+    private val label: String,
     private val arrowsPerEnd: Int,
     private val onArrow: (String) -> Unit,
     private val onUndo: () -> Unit,
@@ -227,7 +288,7 @@ class ScoreScreen(
     var arrows: List<String> = emptyList()
         set(value) {
             field = value
-            contentDescription = "Seri $endNumber puan girişi. ${value.joinToString(" ")}"
+            contentDescription = "$label puan girişi. ${value.joinToString(" ")}"
             invalidate()
         }
     private val isFull get() = arrows.size == arrowsPerEnd
@@ -253,13 +314,13 @@ class ScoreScreen(
         rows.forEachIndexed { row, values ->
             values.forEachIndexed { col, value ->
                 val y = y(if (rows.size == 1) 0.82f else 0.67f + row * 0.2f)
-                text(canvas, value, cx + (col - 1) * 0.28f * r, y, if (rows.size == 1) 0.24f else 0.19f, Color.WHITE)
+                text(canvas, value, cx + (col - (values.size - 1) / 2f) * 0.28f * r, y, if (rows.size == 1) 0.24f else 0.19f, Color.WHITE)
             }
         }
         if (isFull) {
             button(canvas, "KAYDET", y(1.14f), 0.45f * r, 0.14f * r)
         } else {
-            text(canvas, "SERİ $endNumber", cx, y(0.53f), 0.11f, MUTED)
+            text(canvas, label.uppercase(TURKISH), cx, y(0.53f), 0.11f, MUTED)
             text(canvas, "${total(arrows)}", cx, y(1.14f), 0.25f, GOLD)
         }
         if (arrows.isNotEmpty()) text(canvas, "Geri al", cx, y(1.42f), 0.14f, MUTED, bold = false)
