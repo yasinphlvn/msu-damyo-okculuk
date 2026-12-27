@@ -13,6 +13,7 @@ const scoreGuard = require('./lib/score-guard');
 const { createDriveArchive, canonicalJson, recordTime } = require('./lib/drive-archive');
 const { createMatchEngine, mergeBrackets } = require('./lib/matches');
 const { createDuelManager } = require('./lib/duels');
+const { createShotClock } = require('./lib/shot-clock');
 
 const PORT = Number(process.env.PORT) || 3000;
 const DATA_DIR = process.env.DATA_DIR || path.join(__dirname, 'data');
@@ -209,6 +210,7 @@ function createDefaultState() {
       publicUrl: normalizePublicUrl(process.env.PUBLIC_URL || ''),
       tokenSecret: crypto.randomBytes(24).toString('hex'),
       competitionLocked: false,
+      clockPerArrowSec: 30,
       driveWebhookUrl: process.env.GDRIVE_WEBHOOK_URL || '',
       driveAutoSync: true,
       driveFolderUrl: '',
@@ -1444,6 +1446,7 @@ function broadcastBrackets() {
 function bracketsChanged(reason) {
   saveDatabaseNow();
   broadcastBrackets();
+  sendClocks(onlineAthletes.keys()); // who is in a live match may have changed
   scheduleDriveAutoSync(reason);
 }
 
@@ -1471,10 +1474,51 @@ const duelManager = createDuelManager({
   onDuelChanged(athleteIds) {
     saveDatabaseNow();
     sendDuelState(athleteIds);
+    shotClock.duelChanged(athleteIds);
+    sendClocks(athleteIds);
     broadcastLeaderboards();
     scheduleDriveAutoSync('duel_changed');
   },
   notify: (id, message) => io.to(athleteRoom(id)).emit('duel:notice', { message }),
+});
+
+// Official shooting clocks: one shared range clock (Admin), one per duel, one per training athlete
+const CLOCK_SCREENS = 'clock-screens'; // projector pages and admin panels
+
+function sendClocks(athleteIds) {
+  for (const id of new Set(athleteIds)) {
+    const athlete = state.athletes[id];
+    if (athlete && isAthleteOnline(id)) io.to(athleteRoom(id)).emit('clock:mine', { athleteId: id, ...shotClock.viewFor(athlete) });
+  }
+}
+
+const sendClockScreens = () => io.to(CLOCK_SCREENS).emit('clock:public', shotClock.publicView());
+
+const shotClock = createShotClock({
+  disciplines: DISCIPLINES,
+  getPerArrowSec: () => (state.settings.clockPerArrowSec === 40 ? 40 : 30),
+  getMatch(bracketId, matchId) {
+    const bracket = state.brackets[bracketId];
+    const match = bracket && matchEngine.view(bracket).matches.find((m) => m.id === matchId);
+    return match ? { bracket, match } : null;
+  },
+  getLiveMatch(athleteId) {
+    for (const bracket of Object.values(state.brackets)) {
+      const match = bracket.matches.find((m) => !m.winner && m.a?.athleteId && m.b?.athleteId && [m.a.athleteId, m.b.athleteId].includes(athleteId));
+      if (match) return { bracket, match };
+    }
+    return null;
+  },
+  getDuel: (athleteId) => duelManager.liveMatchOf(athleteId),
+  onRangeChanged() {
+    sendClocks(onlineAthletes.keys());
+    sendClockScreens();
+  },
+  onAthletesChanged(athleteIds) {
+    sendClocks(athleteIds);
+    sendClockScreens();
+  },
+  onTick: () => watch.clockChanged(),
 });
 
 function broadcastAdminMeta() {
@@ -2710,6 +2754,8 @@ mountProfileRoutes(app, {
 
 // Smartwatch: pairing with a profile, live training card, scores & consented heart rate
 const watch = mountWatchRoutes(app, {
+  clockFor: shotClock.clockFor,
+  clockShot: shotClock.clockShot,
   store: profileStore,
   disciplines: DISCIPLINES,
   getAthlete: (id) => state.athletes[id],
@@ -2725,6 +2771,11 @@ const watch = mountWatchRoutes(app, {
   submitEnd,
   onSubmitted: (athlete) =>
     io.to(athleteRoom(athlete.id)).emit('athlete:sync', { athlete, rankInfo: getAthleteRankInfo(athlete.id) }),
+});
+
+// Full-screen shooting clock for a projector or TV; needs no login and shows no scores
+app.get('/sure', (req, res) => {
+  res.sendFile(path.join(__dirname, 'public', 'sure.html'));
 });
 
 // Serve Admin Page
@@ -3025,6 +3076,7 @@ io.on('connection', (socket) => {
         });
       }
       sendDuelState([athlete.id, duelManager.opponentOf(athlete.id)]);
+      sendClocks([athlete.id]);
     } catch (err) {
       if (typeof ack === 'function') {
         ack({ ok: false, error: 'Katılım sırasında bir hata oluştu.' });
@@ -3051,8 +3103,8 @@ io.on('connection', (socket) => {
     }
   });
 
-  // Athlete-vs-athlete duels: every action needs proof of owning the acting scorecard
-  function onDuelAction(event, action) {
+  // Duel and shooting clock actions need proof of owning the acting scorecard
+  function onAthleteAction(event, action) {
     socket.on(event, (payload, ack) => {
       const reply = typeof ack === 'function' ? ack : () => {};
       try {
@@ -3062,16 +3114,44 @@ io.on('connection', (socket) => {
         action(athlete, data);
         return reply({ ok: true });
       } catch (err) {
-        if (!err.status) console.error('[DUEL]', err.message);
-        return reply({ ok: false, error: err.status ? err.message : 'Düello işlemi tamamlanamadı.' });
+        if (!err.status) console.error(`[${event}]`, err.message);
+        return reply({ ok: false, error: err.status ? err.message : 'İşlem tamamlanamadı.' });
       }
     });
   }
-  onDuelAction('duel:invite', (me, data) => duelManager.invite(me, data.opponentId, { viaLink: data.viaLink === true }));
-  onDuelAction('duel:respond', (me, data) => duelManager.respond(me, data.inviteId, data.accept === true));
-  onDuelAction('duel:cancelInvite', (me) => duelManager.cancelInvite(me));
-  onDuelAction('duel:submit', (me, data) => duelManager.submit(me, data.duelId, data));
-  onDuelAction('duel:leave', (me, data) => duelManager.leave(me, data.duelId));
+  onAthleteAction('duel:invite', (me, data) => duelManager.invite(me, data.opponentId, { viaLink: data.viaLink === true }));
+  onAthleteAction('duel:respond', (me, data) => duelManager.respond(me, data.inviteId, data.accept === true));
+  onAthleteAction('duel:cancelInvite', (me) => duelManager.cancelInvite(me));
+  onAthleteAction('duel:submit', (me, data) => duelManager.submit(me, data.duelId, data));
+  onAthleteAction('duel:leave', (me, data) => duelManager.leave(me, data.duelId));
+  onAthleteAction('clock:duel', (me, data) => shotClock.duel(me, data.action, data));
+  onAthleteAction('clock:training', (me, data) => shotClock.train(me, data.action, data));
+
+  // Screens measure their distance to the server clock so every light changes at the same moment
+  socket.on('clock:now', (ack) => typeof ack === 'function' && ack(Date.now()));
+
+  socket.on('clock:watch', () => {
+    socket.join(CLOCK_SCREENS);
+    socket.emit('clock:public', shotClock.publicView());
+  });
+
+  socket.on('clock:admin', (payload, ack) => {
+    const reply = typeof ack === 'function' ? ack : () => {};
+    const data = payload || {};
+    if (!isValidAdminToken(data.token)) return reply({ ok: false, error: 'Yetkisiz yönetici bağlantısı.' });
+    try {
+      if (data.action === 'perArrow') {
+        state.settings.clockPerArrowSec = data.seconds === 40 ? 40 : 30;
+        saveDatabaseNow();
+        sendClocks(onlineAthletes.keys());
+        sendClockScreens();
+      } else shotClock.admin(data.action, data);
+      return reply({ ok: true });
+    } catch (err) {
+      if (!err.status) console.error('[CLOCK]', err.message);
+      return reply({ ok: false, error: err.status ? err.message : 'Süre işlemi tamamlanamadı.' });
+    }
+  });
 
   // Submit a new end (series)
   socket.on('score:submitEnd', (payload = {}, ack) => {

@@ -253,6 +253,7 @@
     const round = (shootOff ? duel.shootOffs : duel.sets)[setIndex];
     const sent = Boolean(round?.me);
     const mine = sent ? asList(round.me) : D.arrows;
+    window.AthleteClock.setDuelReady(!sent && !round?.opponentReady && !duel.result);
 
     $('duel-round').textContent = shootOff ? '🔥 Altın Ok' : `${setIndex + 1}. Set`;
     drawScore(duel);
@@ -321,6 +322,7 @@
   }
 
   async function playReveal(duel, run) {
+    window.AthleteClock.setDuelReady(false);
     const round = completedRounds(duel).at(-1);
     const [mine, foe] = [asList(round.me), asList(round.opponent)];
     $('duel-round').textContent = round.shootOff ? '🔥 Altın Ok' : round.label;

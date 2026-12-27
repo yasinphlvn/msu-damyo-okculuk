@@ -17,6 +17,7 @@
   <link rel="stylesheet" href="/css/style.css" />
   <link rel="stylesheet" href="/css/game.css" />
   <link rel="stylesheet" href="/css/duel.css" />
+  <link rel="stylesheet" href="/css/shot-clock.css" />
   <link rel="apple-touch-icon" href="/img/icon-192.png" />
 </head>
 <body>
@@ -145,6 +146,11 @@
               <button type="button" class="chip-btn" data-ends="12">12 Seri</button>
               <button type="button" class="chip-btn" data-ends="20">20 Seri</button>
             </div>
+            <div class="form-section-label" style="margin:10px 0 2px; color:#5eead4;">Resmî Atış Süresi (İsteğe Bağlı)</div>
+            <div class="chip-row" id="training-clock-chips">
+              <button type="button" class="chip-btn" data-on="0">Kapalı</button>
+              <button type="button" class="chip-btn" data-on="1">Açık</button>
+            </div>
           </div>
 
           <div class="form-section-label">Kategori</div>
@@ -185,8 +191,10 @@
             <span><b id="ath-mode-badge" class="hud-mode">Müsabaka</b> <span id="ath-disc-badge"></span></span>
           </div>
           <button type="button" class="icon-btn sound-toggle" aria-label="Sesi aç veya kapat"><svg class="ico" aria-hidden="true"><use href="/img/icons.svg#sound-on"/></svg></button>
+          <button type="button" id="clock-toggle" class="icon-btn hidden" aria-label="Resmî atış süresi" aria-pressed="false"><svg class="ico" aria-hidden="true"><use href="/img/icons.svg#timer"/></svg></button>
           <button type="button" id="switch-session-btn" class="icon-btn" aria-label="Çıkış yap veya kartı değiştir"><svg class="ico" aria-hidden="true"><use href="/img/icons.svg#exit"/></svg></button>
         </div>
+        <div id="athlete-clock" class="hidden"></div>
         <div class="hud-board">
           <div class="hud-rank"><small>Sıra</small><strong id="ath-rank">—</strong><small id="ath-rank-of"></small></div>
           <div class="hud-total"><strong id="kpi-total">0</strong><small>Puan</small></div>
@@ -196,7 +204,7 @@
             <div><dt>X</dt><dd id="kpi-xs">0</dd></div>
           </dl>
         </div>
-        <div class="hud-progress"><span>Seri <b id="kpi-ends">0/20</b></span><div id="hud-segments" class="hud-segments" aria-hidden="true"></div></div>
+        <div class="hud-progress"><span>Seri <b id="kpi-ends">0/20</b></span><div id="hud-segments" class="hud-segments" aria-hidden="true"></div><button type="button" id="clock-start" class="btn-primary clock-start hidden"><svg class="ico" aria-hidden="true"><use href="/img/icons.svg#timer"/></svg> Süreyi Başlat</button></div>
       </section>
 
       <!-- TAB 1: SCORING PAD -->
@@ -585,11 +593,17 @@
         <div class="duel-target foe"><div id="duel-target-foe"></div><small id="duel-foe-status" role="status"></small></div>
       </div>
       <div id="duel-history" class="duel-history"></div>
+      <div id="duel-clock" class="duel-clock"><div id="duel-clock-stage" class="hidden"></div><div id="duel-clock-actions"></div></div>
       <div id="duel-entry" class="duel-entry"></div>
     </div>
     <div id="duel-stamp" class="duel-stamp" role="status"></div>
     <div id="duel-intro" class="duel-intro hidden"></div>
     <div id="duel-result" class="duel-result hidden"></div>
+  </div>
+
+  <div id="clock-full" class="sc-full hidden" role="dialog" aria-modal="true" aria-label="Resmî atış süresi">
+    <div id="clock-full-stage"></div>
+    <div id="clock-full-actions" class="sc-full-actions"></div>
   </div>
 
   <script src="/socket.io/socket.io.js"></script>
@@ -600,6 +614,8 @@
   <script src="/js/pulse.js"></script>
   <script src="/js/profile.js"></script>
   <script src="/js/bracket-view.js"></script>
+  <script src="/js/shot-clock.js"></script>
+  <script src="/js/athlete-clock.js"></script>
   <script src="/js/match.js"></script>
   <script src="/js/duel.js"></script>
   <script src="/js/round-summary.js"></script>

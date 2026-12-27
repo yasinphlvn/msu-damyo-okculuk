@@ -383,6 +383,119 @@
       osc.stop(at + 0.3);
     }
 
+    /**
+     * Resmî atış sinyali. count: 1 başla, 2 hatta geç, 3 puanlama, 5 durdur.
+     * kind: 'horn' atış alanı kornası, 'whistle' hakem düdüğü
+     */
+    playSignal(count, kind = 'horn') {
+      const ctx = this.ensureContext();
+      if (!ctx) return;
+      const urgent = count >= 5;
+      const length = urgent ? 0.5 : 0.85;
+      const gap = urgent ? 0.2 : 0.4;
+      for (let i = 0; i < count; i += 1) {
+        const at = ctx.currentTime + 0.03 + i * (length + gap);
+        if (kind === 'whistle') this._playWhistle(ctx, at, length);
+        else this._playHorn(ctx, at, length);
+      }
+    }
+
+    _signalOut(ctx, at, length, peak) {
+      const gain = ctx.createGain();
+      gain.gain.setValueAtTime(0.0001, at);
+      gain.gain.exponentialRampToValueAtTime(peak, at + 0.025);
+      gain.gain.setValueAtTime(peak, at + length - 0.07);
+      gain.gain.exponentialRampToValueAtTime(0.0001, at + length);
+      const limiter = ctx.createDynamicsCompressor();
+      gain.connect(limiter);
+      limiter.connect(ctx.destination);
+      return gain;
+    }
+
+    // Havalı korna: hafif akortsuz üç ses, diyaframın sertliği ve nefesin hışırtısı
+    _playHorn(ctx, at, length) {
+      const out = this._signalOut(ctx, at, length, 0.5);
+      const drive = ctx.createWaveShaper();
+      drive.curve = Float32Array.from({ length: 257 }, (_, i) => Math.tanh(((i - 128) / 128) * 3));
+      const body = ctx.createBiquadFilter();
+      body.type = 'lowpass';
+      body.frequency.value = 3200;
+      const presence = ctx.createBiquadFilter();
+      presence.type = 'peaking';
+      presence.frequency.value = 1250;
+      presence.Q.value = 1.1;
+      presence.gain.value = 8;
+      drive.connect(body);
+      body.connect(presence);
+      presence.connect(out);
+      [[392, 0.34], [394.5, 0.28], [494, 0.3], [784, 0.12]].forEach(([freq, level]) => {
+        const osc = ctx.createOscillator();
+        const g = ctx.createGain();
+        osc.type = 'sawtooth';
+        osc.frequency.setValueAtTime(freq * 0.93, at);
+        osc.frequency.exponentialRampToValueAtTime(freq, at + 0.06);
+        osc.frequency.setValueAtTime(freq, at + length - 0.08);
+        osc.frequency.exponentialRampToValueAtTime(freq * 0.95, at + length);
+        g.gain.value = level;
+        osc.connect(g);
+        g.connect(drive);
+        osc.start(at);
+        osc.stop(at + length + 0.02);
+      });
+      this._playBreath(ctx, out, at, length, 2600, 0.05);
+    }
+
+    // Bilyeli hakem düdüğü: iki yakın tiz ses ve bilyenin titretmesi
+    _playWhistle(ctx, at, length) {
+      const out = this._signalOut(ctx, at, length, 0.4);
+      const trill = ctx.createGain();
+      trill.gain.value = 0.62;
+      const pea = ctx.createOscillator();
+      const depth = ctx.createGain();
+      pea.type = 'triangle';
+      pea.frequency.setValueAtTime(26, at);
+      pea.frequency.linearRampToValueAtTime(38, at + length * 0.4);
+      depth.gain.value = 0.38;
+      pea.connect(depth);
+      depth.connect(trill.gain);
+      trill.connect(out);
+      [[2480, 0.5], [2710, 0.4], [4960, 0.06]].forEach(([freq, level]) => {
+        const osc = ctx.createOscillator();
+        const wobble = ctx.createGain();
+        const g = ctx.createGain();
+        osc.type = 'sine';
+        osc.frequency.setValueAtTime(freq * 0.9, at);
+        osc.frequency.exponentialRampToValueAtTime(freq, at + 0.05);
+        wobble.gain.value = freq * 0.018;
+        pea.connect(wobble);
+        wobble.connect(osc.frequency);
+        g.gain.value = level;
+        osc.connect(g);
+        g.connect(trill);
+        osc.start(at);
+        osc.stop(at + length + 0.02);
+      });
+      pea.start(at);
+      pea.stop(at + length + 0.02);
+      this._playBreath(ctx, out, at, length, 3400, 0.09);
+    }
+
+    _playBreath(ctx, out, at, length, freq, level) {
+      const air = ctx.createBufferSource();
+      air.buffer = this.noiseBuffer;
+      const band = ctx.createBiquadFilter();
+      band.type = 'bandpass';
+      band.frequency.value = freq;
+      band.Q.value = 0.9;
+      const g = ctx.createGain();
+      g.gain.value = level;
+      air.connect(band);
+      band.connect(g);
+      g.connect(out);
+      air.start(at);
+      air.stop(at + length + 0.02);
+    }
+
     playRankUp() {
       const ctx = this.ensureContext();
       if (!ctx) return;

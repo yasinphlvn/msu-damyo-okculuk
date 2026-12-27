@@ -502,6 +502,7 @@
     renderScorecard();
     renderLeaderboard();
     window.ArcheryDuel.render();
+    window.AthleteClock.render();
   }
 
   // ==========================================================================
@@ -1233,6 +1234,7 @@
     App.currentArrows = [];
     App.editingEndNumber = null;
     window.ArcheryDuel.reset();
+    window.AthleteClock.reset();
     els.athleteView.classList.add('hidden');
     els.athleteBottomNav.classList.add('hidden');
     els.entryView.classList.remove('hidden');
@@ -1547,6 +1549,12 @@
       ownershipProof,
       playClick: () => window.ArcherySound.playClick(),
     });
+    window.AthleteClock.init({
+      getAthlete: () => App.athlete,
+      getSocket: () => App.socket,
+      showToast,
+      ownershipProof,
+    });
     window.ArcheryDuel.init({
       getAthlete: () => App.athlete,
       getSocket: () => App.socket,
@@ -1700,6 +1708,7 @@
       renderLeaderboard();
     });
     window.ArcheryDuel.listen(App.socket);
+    window.AthleteClock.listen(App.socket);
     setInterval(flushPending, 5000);
 
     App.socket.on('athlete:removed', ({ athleteId, reason }) => {
@@ -1707,6 +1716,7 @@
         safeStore.remove(STORAGE_KEY);
         App.athlete = null;
         window.ArcheryDuel.reset();
+        window.AthleteClock.reset();
         els.athleteView.classList.add('hidden');
         els.athleteBottomNav.classList.add('hidden');
         els.entryView.classList.remove('hidden');
