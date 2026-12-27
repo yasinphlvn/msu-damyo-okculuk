@@ -819,3 +819,23 @@ button.bk-match:hover, button.bk-match:focus-visible { border-color: var(--gold-
 .watch-actions { display: flex; flex-wrap: wrap; gap: 8px; margin: 10px 0 16px; }
 .watch-actions button { flex: 1 1 140px; }
 #watch-pulse-delete-btn { width: 100%; margin-top: 10px; }
+.pulse-analysis { margin-bottom: 18px; }
+.pulse-analysis select { margin-bottom: 10px; }
+.pa-verdict { margin: 0 0 12px; font-size: 1rem; font-weight: 700; line-height: 1.4; }
+.pa-groups { display: grid; grid-template-columns: repeat(auto-fit, minmax(76px, 1fr)); gap: 8px; margin: 0 0 14px; }
+.pa-groups:empty { display: none; }
+.pa-groups div { padding: 10px 8px; border-radius: 10px; background: var(--surface-inset); border: 1px solid var(--border-slate); }
+.pa-groups .best { border-color: var(--border-strong); }
+.pa-groups dt { font-size: 0.78rem; color: var(--text-secondary); }
+.pa-groups dd { margin: 2px 0 4px; font-family: var(--font-display); font-weight: 800; font-size: 1.9rem; line-height: 1; }
+.pa-groups small { display: block; font-size: 0.75rem; line-height: 1.35; color: var(--text-secondary); }
+.pa-axis { margin-bottom: 2px; font-size: 0.78rem; color: var(--text-secondary); }
+#pulse-chart svg { touch-action: pan-y; }
+#pulse-chart text { font-size: 12px; }
+.pa-point { margin: 6px 0 0; font-size: 0.82rem; color: var(--text-primary); }
+.pa-dot { fill: #338ced; fill-opacity: 0.6; stroke: var(--surface-card); }
+.pa-mean-edge { stroke: var(--surface-card); stroke-width: 6; }
+.pa-mean { stroke: var(--gold-400); stroke-width: 3; stroke-linecap: round; }
+.pa-focus { fill: none; stroke: var(--text-primary); stroke-width: 2; }
+.compare-legend .pa-key-dot { background: #338ced; }
+.compare-legend .pa-key-mean { width: 16px; height: 4px; border-radius: 2px; background: var(--gold-400); vertical-align: middle; }
