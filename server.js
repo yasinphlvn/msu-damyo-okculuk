@@ -7,6 +7,7 @@ const os = require('os');
 const crypto = require('crypto');
 const QRCode = require('qrcode');
 const { createProfileStore, mountProfileRoutes } = require('./lib/profiles');
+const { mountWatchRoutes } = require('./lib/watch');
 const scoreGuard = require('./lib/score-guard');
 const { createDriveArchive, canonicalJson, recordTime } = require('./lib/drive-archive');
 const { createMatchEngine, mergeBrackets } = require('./lib/matches');
@@ -2663,10 +2664,99 @@ mountProfileRoutes(app, {
   }),
 });
 
+// Smartwatch: pairing with a profile, live training card, scores & consented heart rate
+mountWatchRoutes(app, {
+  store: profileStore,
+  disciplines: DISCIPLINES,
+  getAthlete: (id) => state.athletes[id],
+  submitEnd,
+  onSubmitted: (athlete) =>
+    io.to(athleteRoom(athlete.id)).emit('athlete:sync', { athlete, rankInfo: getAthleteRankInfo(athlete.id) }),
+});
+
 // Serve Admin Page
 app.get('/admin', (req, res) => {
   res.sendFile(path.join(__dirname, 'public', 'admin.html'));
 });
+
+/** Saves one end; phone (socket) and watch (HTTP) share it. The caller has already checked ownership. */
+function submitEnd(athlete, payload) {
+  // The phone resends an end when the reply got lost: never count it twice
+  const clientEndId = typeof payload.clientEndId === 'string' ? payload.clientEndId.slice(0, 64) : '';
+  const saved = clientEndId && athlete.ends.find((end) => end.clientEndId === clientEndId);
+  if (saved) {
+    return { ok: true, duplicate: true, athlete, rankInfo: getAthleteRankInfo(athlete.id), lastEnd: saved };
+  }
+
+  if (athlete.mode === 'competition' && state.settings.competitionLocked) {
+    return { ok: false, error: 'Müsabaka puan girişi yönetici tarafından kilitlendi.' };
+  }
+
+  const disc = DISCIPLINES[athlete.disciplineId];
+  const rawArrows = Array.isArray(payload.arrows) ? payload.arrows : [];
+  if (rawArrows.length !== disc.arrowsPerEnd) {
+    return { ok: false, error: `Bu kategori için her seride tam ${disc.arrowsPerEnd} ok girilmelidir.` };
+  }
+
+  const normalized = rawArrows.map(normalizeArrow);
+  if (normalized.some((a) => !a || !disc.validValues.includes(a))) {
+    return { ok: false, error: 'Geçersiz ok puanı tespit edildi.' };
+  }
+
+  // Check end limit for competition or fixed training
+  if (athlete.mode === 'competition' && athlete.ends.length >= disc.officialEnds) {
+    return { ok: false, error: `Resmi müsabaka (${disc.officialEnds} seri) tamamlandı. Önceki serileri düzenleyebilirsiniz.` };
+  }
+  if (
+    athlete.mode === 'training' &&
+    athlete.trainingTargetEnds > 0 &&
+    athlete.ends.length >= athlete.trainingTargetEnds
+  ) {
+    return { ok: false, error: `Seçilen antrenman hedefi (${athlete.trainingTargetEnds} seri) tamamlandı.` };
+  }
+
+  const prevRank = getAthleteRankInfo(athlete.id)?.rank || null;
+
+  athlete.ends.push({
+    arrows: sortArrowsWA(normalized),
+    recordedAt: new Date().toISOString(),
+    editedAt: null,
+    ...(clientEndId ? { clientEndId } : {}),
+  });
+  athlete.updatedAt = new Date().toISOString();
+  recomputeAthleteStats(athlete);
+  upsertHistoryFromAthlete(athlete, 'active', state.settings.sessionTitle);
+
+  const newRankInfo = getAthleteRankInfo(athlete.id);
+  const lastEnd = athlete.ends[athlete.ends.length - 1];
+  const isPerfectEnd = lastEnd.endTotal === disc.arrowsPerEnd * 10;
+
+  saveDatabaseNow();
+  broadcastLeaderboards();
+  io.to('admins').emit('admin:scorePulse', {
+    athleteId: athlete.id,
+    name: athlete.name,
+    mode: athlete.mode,
+    disciplineId: athlete.disciplineId,
+    disciplineShort: disc.shortName,
+    endNumber: lastEnd.endNumber,
+    arrows: lastEnd.arrows,
+    endTotal: lastEnd.endTotal,
+    totalScore: athlete.totalScore,
+    isPerfectEnd,
+    at: athlete.updatedAt,
+  });
+  scheduleDriveAutoSync('end_submitted');
+
+  return {
+    ok: true,
+    athlete,
+    rankInfo: newRankInfo,
+    rankImproved: prevRank !== null && newRankInfo.rank !== null && newRankInfo.rank < prevRank,
+    lastEnd,
+    isPerfectEnd,
+  };
+}
 
 // ============================================================================
 // REAL-TIME SOCKET.IO EVENTS
@@ -2851,6 +2941,7 @@ io.on('connection', (socket) => {
       }
 
       if (!athlete.profileId) scoreGuard.claimCard(athlete, deviceKey);
+      if (profile) profile.activeCardId = athlete.id; // the card a paired watch writes to
 
       // Bind socket presence
       if (boundAthleteId && boundAthleteId !== athlete.id) {
@@ -2944,99 +3035,8 @@ io.on('connection', (socket) => {
         return;
       }
 
-      // The phone resends an end when the reply got lost: never count it twice
-      const clientEndId = typeof payload.clientEndId === 'string' ? payload.clientEndId.slice(0, 64) : '';
-      const saved = clientEndId && athlete.ends.find((end) => end.clientEndId === clientEndId);
-      if (saved) {
-        if (typeof ack === 'function') {
-          ack({ ok: true, duplicate: true, athlete, rankInfo: getAthleteRankInfo(athlete.id), lastEnd: saved });
-        }
-        return;
-      }
-
-      if (athlete.mode === 'competition' && state.settings.competitionLocked) {
-        if (typeof ack === 'function') ack({ ok: false, error: 'Müsabaka puan girişi yönetici tarafından kilitlendi.' });
-        return;
-      }
-
-      const disc = DISCIPLINES[athlete.disciplineId];
-      const rawArrows = Array.isArray(payload.arrows) ? payload.arrows : [];
-      if (rawArrows.length !== disc.arrowsPerEnd) {
-        if (typeof ack === 'function') {
-          ack({ ok: false, error: `Bu kategori için her seride tam ${disc.arrowsPerEnd} ok girilmelidir.` });
-        }
-        return;
-      }
-
-      const normalized = rawArrows.map(normalizeArrow);
-      if (normalized.some((a) => !a || !disc.validValues.includes(a))) {
-        if (typeof ack === 'function') {
-          ack({ ok: false, error: 'Geçersiz ok puanı tespit edildi.' });
-        }
-        return;
-      }
-
-      // Check end limit for competition or fixed training
-      if (athlete.mode === 'competition' && athlete.ends.length >= disc.officialEnds) {
-        if (typeof ack === 'function') {
-          ack({ ok: false, error: `Resmi müsabaka (${disc.officialEnds} seri) tamamlandı. Önceki serileri düzenleyebilirsiniz.` });
-        }
-        return;
-      }
-      if (
-        athlete.mode === 'training' &&
-        athlete.trainingTargetEnds > 0 &&
-        athlete.ends.length >= athlete.trainingTargetEnds
-      ) {
-        if (typeof ack === 'function') {
-          ack({ ok: false, error: `Seçilen antrenman hedefi (${athlete.trainingTargetEnds} seri) tamamlandı.` });
-        }
-        return;
-      }
-
-      const prevRank = getAthleteRankInfo(athlete.id)?.rank || null;
-
-      athlete.ends.push({
-        arrows: sortArrowsWA(normalized),
-        recordedAt: new Date().toISOString(),
-        editedAt: null,
-        ...(clientEndId ? { clientEndId } : {}),
-      });
-      athlete.updatedAt = new Date().toISOString();
-      recomputeAthleteStats(athlete);
-      upsertHistoryFromAthlete(athlete, 'active', state.settings.sessionTitle);
-
-      const newRankInfo = getAthleteRankInfo(athlete.id);
-      const lastEnd = athlete.ends[athlete.ends.length - 1];
-      const isPerfectEnd = lastEnd.endTotal === disc.arrowsPerEnd * 10;
-
-      saveDatabaseNow();
-      broadcastLeaderboards();
-      io.to('admins').emit('admin:scorePulse', {
-        athleteId: athlete.id,
-        name: athlete.name,
-        mode: athlete.mode,
-        disciplineId: athlete.disciplineId,
-        disciplineShort: disc.shortName,
-        endNumber: lastEnd.endNumber,
-        arrows: lastEnd.arrows,
-        endTotal: lastEnd.endTotal,
-        totalScore: athlete.totalScore,
-        isPerfectEnd,
-        at: athlete.updatedAt,
-      });
-      scheduleDriveAutoSync('end_submitted');
-
-      if (typeof ack === 'function') {
-        ack({
-          ok: true,
-          athlete,
-          rankInfo: newRankInfo,
-          rankImproved: prevRank !== null && newRankInfo.rank !== null && newRankInfo.rank < prevRank,
-          lastEnd,
-          isPerfectEnd,
-        });
-      }
+      const result = submitEnd(athlete, payload);
+      if (typeof ack === 'function') ack(result);
     } catch (err) {
       if (typeof ack === 'function') ack({ ok: false, error: 'Seri kaydedilirken hata oluştu.' });
     }

@@ -72,6 +72,17 @@ Sporcuların kendi telefonlarından anlık bağlanarak seri puanlarını girebil
 
 ---
 
+## ⌚ Samsung Saat (Galaxy Watch 4 ve üzeri, deneme sürümü)
+
+Saat uygulaması `wear/` klasöründedir (Wear OS 3+). Antrenmanda her okta **ATTIM**'a basılır, seri sonunda puan saatten girilir; puan ve izin verildiyse atış anı nabzı sporcunun profiline kaydedilir.
+
+- **Derleme:** GitHub'daki "Saat uygulaması" iş akışı `okzar-saat.apk` dosyasını üretir ve Wear OS emülatöründe dener. Yerelde: `cd wear && ./gradlew assembleRelease` (Android SDK gerekir).
+- **Kurulum:** Saatte geliştirici seçenekleri ve kablosuz hata ayıklama açılır, aynı Wi-Fi'deki bilgisayardan `adb pair`, `adb connect` ve `adb install okzar-saat.apk` çalıştırılır.
+- **Eşleştirme:** Saatteki 6 haneli kod telefonda **Profilim > Saatim** bölümüne yazılır.
+- **Nabız:** Sağlık verisidir. Yalnızca açık izinle saklanır, sadece sporcunun kendi profilinde görünür.
+
+---
+
 ## 💻 Yerel Çalıştırma & Test
 
 ```bash
@@ -88,3 +99,4 @@ npm start
 - **Puan Güvenliği Testi (kendi sunucusunu açar):** `npm run test:guard`
 - **Drive Arşiv Testi (sunucu gerektirmez):** `npm run test:archive`
 - **Eleme, Hedef ve Bağlantı Testi (kendi sunucusunu açar):** `npm run test:features`
+- **Akıllı Saat Testi (kendi sunucusunu açar):** `npm run test:watch`

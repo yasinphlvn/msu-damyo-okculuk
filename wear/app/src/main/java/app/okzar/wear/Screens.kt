@@ -1,0 +1,298 @@
+package app.okzar.wear
+
+import android.annotation.SuppressLint
+import android.content.Context
+import android.graphics.Canvas
+import android.graphics.Color
+import android.graphics.Paint
+import android.graphics.Path
+import android.graphics.RectF
+import android.graphics.Typeface
+import android.text.Layout
+import android.text.StaticLayout
+import android.text.TextPaint
+import android.view.MotionEvent
+import android.view.View
+import kotlin.math.PI
+import kotlin.math.abs
+import kotlin.math.atan2
+import kotlin.math.cos
+import kotlin.math.hypot
+import kotlin.math.max
+import kotlin.math.min
+import kotlin.math.sin
+import kotlin.math.sqrt
+
+private val NAVY = Color.parseColor("#070D1C")
+private val PANEL = Color.parseColor("#1B2744")
+private val GOLD = Color.parseColor("#FFC928")
+private val RED = Color.parseColor("#E01B36")
+private val BLUE = Color.parseColor("#1B63D6")
+private val MUTED = Color.parseColor("#A9B4CC")
+
+/** Yuvarlak ekrana çizen ekranların ortak temeli. Ölçüler ekran yarıçapına göredir. */
+abstract class RoundScreen(context: Context) : View(context) {
+    protected val paint = Paint(Paint.ANTI_ALIAS_FLAG)
+    private val textPaint = TextPaint(Paint.ANTI_ALIAS_FLAG)
+    private val headline = Typeface.create("sans-serif-condensed", Typeface.BOLD_ITALIC)
+    private val body = Typeface.create("sans-serif", Typeface.NORMAL)
+
+    protected val r get() = min(width, height) / 2f
+    protected val cx get() = width / 2f
+    protected val cy get() = height / 2f
+
+    /** Ekranın üst kenarından yarıçap cinsinden uzaklık (0 üst, 1 orta, 2 alt). */
+    protected fun y(fraction: Float) = cy - r + fraction * r
+
+    init {
+        setBackgroundColor(NAVY)
+    }
+
+    /** Tek satır metin. Saatin yazı tipi geniş çıkarsa [maxWidth] içine sığacak kadar küçültülür. */
+    protected fun text(
+        canvas: Canvas, text: String, x: Float, middleY: Float, size: Float, color: Int,
+        bold: Boolean = true, maxWidth: Float = chord(middleY, size * r / 2),
+    ) {
+        textPaint.typeface = if (bold) headline else body
+        textPaint.textSize = size * r
+        textPaint.color = color
+        textPaint.textAlign = Paint.Align.CENTER
+        val measured = textPaint.measureText(text)
+        if (measured > maxWidth) textPaint.textSize *= maxWidth / measured
+        canvas.drawText(text, x, middleY - (textPaint.ascent() + textPaint.descent()) / 2, textPaint)
+    }
+
+    /** Yuvarlak ekranın o yükseklikteki kullanılabilir genişliği. */
+    private fun chord(middleY: Float, halfHeight: Float): Float {
+        val distance = abs(middleY - cy) + halfHeight
+        return 2 * 0.9f * sqrt(max(0f, r * r - distance * distance))
+    }
+
+    /** Satırlara bölünen, dikeyde [middleY] çevresine ortalanan metin. */
+    protected fun paragraph(canvas: Canvas, text: String, middleY: Float, size: Float, color: Int, widthFraction: Float) {
+        textPaint.typeface = body
+        textPaint.textSize = size * r
+        textPaint.color = color
+        textPaint.textAlign = Paint.Align.LEFT
+        val width = (widthFraction * r).toInt()
+        val layout = StaticLayout.Builder.obtain(text, 0, text.length, textPaint, width)
+            .setAlignment(Layout.Alignment.ALIGN_CENTER)
+            .build()
+        canvas.save()
+        canvas.translate(cx - width / 2f, middleY - layout.height / 2f)
+        layout.draw(canvas)
+        canvas.restore()
+    }
+
+    /** OKZAR'ın sağa eğik düğmesi. */
+    protected fun button(canvas: Canvas, label: String, middleY: Float, halfWidth: Float, halfHeight: Float) {
+        val slant = halfHeight * 0.5f
+        val shape = Path().apply {
+            moveTo(cx - halfWidth + slant, middleY - halfHeight)
+            lineTo(cx + halfWidth + slant, middleY - halfHeight)
+            lineTo(cx + halfWidth - slant, middleY + halfHeight)
+            lineTo(cx - halfWidth - slant, middleY + halfHeight)
+            close()
+        }
+        paint.style = Paint.Style.FILL
+        paint.color = GOLD
+        canvas.drawPath(shape, paint)
+        text(canvas, label, cx, middleY, 0.24f, NAVY, maxWidth = 2 * halfWidth - 2.5f * slant)
+    }
+
+    abstract fun onTap(x: Float, y: Float)
+
+    @SuppressLint("ClickableViewAccessibility")
+    override fun onTouchEvent(event: MotionEvent): Boolean {
+        if (event.actionMasked == MotionEvent.ACTION_UP) onTap(event.x, event.y)
+        return true
+    }
+}
+
+/** Başlık, büyük değer ve açıklama: eşleştirme kodu, bekleme, sonuç ve hata ekranları. */
+@SuppressLint("ViewConstructor")
+class MessageScreen(
+    context: Context,
+    private val title: String,
+    private val value: String?,
+    private val message: String,
+    private val footer: String? = null,
+    private val button: String? = null,
+    private val onAction: () -> Unit = {},
+) : RoundScreen(context) {
+
+    init {
+        contentDescription = listOfNotNull(title, value, message, button, footer).joinToString(". ")
+    }
+
+    override fun onDraw(canvas: Canvas) {
+        text(canvas, title, cx, y(0.36f), 0.2f, GOLD)
+        if (value != null) {
+            text(canvas, value, cx, y(0.78f), 0.5f, Color.WHITE)
+            paragraph(canvas, message, y(1.25f), 0.145f, MUTED, 1.5f)
+        } else {
+            paragraph(canvas, message, y(0.95f), 0.165f, Color.WHITE, 1.6f)
+        }
+        if (button != null) button(canvas, button, y(1.6f), 0.5f * r, 0.17f * r)
+        else if (footer != null) paragraph(canvas, footer, y(1.64f), 0.115f, MUTED, 1.3f)
+    }
+
+    override fun onTap(x: Float, y: Float) {
+        if (y > y(1.4f)) onAction()
+    }
+}
+
+/** Atış ekranı: canlı nabız ve her oktan sonra basılan ATTIM düğmesi. */
+@SuppressLint("ViewConstructor")
+class ShootScreen(
+    context: Context,
+    private val endNumber: Int,
+    private val arrowsPerEnd: Int,
+    private val onShot: () -> Unit,
+    private val onSkip: () -> Unit,
+) : RoundScreen(context) {
+    private val heart = Path()
+
+    var shotCount = 0
+        set(value) {
+            field = value
+            update()
+        }
+    var bpm: Int? = null
+        set(value) {
+            field = value
+            update()
+        }
+    var note = ""
+        set(value) {
+            field = value
+            invalidate()
+        }
+
+    init {
+        update()
+    }
+
+    private fun update() {
+        contentDescription = "Seri $endNumber atış ekranı. $shotCount/$arrowsPerEnd ok. Nabız ${bpm ?: "aranıyor"}"
+        invalidate()
+    }
+
+    override fun onDraw(canvas: Canvas) {
+        // Kenardaki halka: atılan ok başına bir dilim
+        val ring = RectF(cx - 0.95f * r, cy - 0.95f * r, cx + 0.95f * r, cy + 0.95f * r)
+        val sweep = 360f / arrowsPerEnd
+        paint.style = Paint.Style.STROKE
+        paint.strokeWidth = 0.06f * r
+        repeat(arrowsPerEnd) { i ->
+            paint.color = if (i < shotCount) GOLD else PANEL
+            canvas.drawArc(ring, -90f + i * sweep + 3f, sweep - 6f, false, paint)
+        }
+        text(canvas, "SERİ $endNumber · OK ${shotCount + 1}/$arrowsPerEnd", cx, y(0.36f), 0.17f, MUTED, maxWidth = 1.2f * r)
+
+        drawHeart(canvas, cx - 0.52f * r, y(0.82f), 0.15f * r)
+        text(canvas, bpm?.toString() ?: "--", cx + 0.12f * r, y(0.8f), 0.6f, Color.WHITE)
+        text(canvas, note.ifEmpty { if (bpm == null) "Nabız aranıyor" else "nabız" }, cx, y(1.14f), 0.13f, MUTED, bold = false)
+
+        button(canvas, "ATTIM", y(1.43f), 0.56f * r, 0.19f * r)
+        text(canvas, "Puan gir", cx, y(1.76f), 0.135f, Color.WHITE, bold = false)
+    }
+
+    private fun drawHeart(canvas: Canvas, x: Float, y: Float, s: Float) {
+        heart.rewind()
+        heart.moveTo(x, y + s)
+        heart.cubicTo(x - 1.9f * s, y - 0.3f * s, x - 0.8f * s, y - 1.5f * s, x, y - 0.5f * s)
+        heart.cubicTo(x + 0.8f * s, y - 1.5f * s, x + 1.9f * s, y - 0.3f * s, x, y + s)
+        paint.style = Paint.Style.FILL
+        paint.color = if (bpm == null) PANEL else RED
+        canvas.drawPath(heart, paint)
+    }
+
+    override fun onTap(x: Float, y: Float) {
+        if (y > y(1.63f)) onSkip() else if (y > y(1.2f)) onShot()
+    }
+}
+
+/** Puan kadranı: X tepede, saat yönünde 10'dan 1'e, sonda ıska. Ortası girilen oklar. */
+@SuppressLint("ViewConstructor")
+class ScoreScreen(
+    context: Context,
+    private val endNumber: Int,
+    private val arrowsPerEnd: Int,
+    private val onArrow: (String) -> Unit,
+    private val onUndo: () -> Unit,
+    private val onSave: () -> Unit,
+) : RoundScreen(context) {
+
+    var arrows: List<String> = emptyList()
+        set(value) {
+            field = value
+            contentDescription = "Seri $endNumber puan girişi. ${value.joinToString(" ")}"
+            invalidate()
+        }
+    private val isFull get() = arrows.size == arrowsPerEnd
+
+    override fun onDraw(canvas: Canvas) {
+        val outer = RectF(cx - 0.98f * r, cy - 0.98f * r, cx + 0.98f * r, cy + 0.98f * r)
+        VALUES.forEachIndexed { i, value ->
+            val (fill, ink) = colorsOf(value)
+            paint.style = Paint.Style.FILL
+            paint.color = fill
+            paint.alpha = if (isFull) 70 else 255
+            canvas.drawArc(outer, -90f + i * STEP - STEP / 2 + 0.8f, STEP - 1.6f, true, paint)
+            val angle = (-90.0 + i * STEP) * PI / 180
+            val x = cx + 0.78f * r * cos(angle).toFloat()
+            val y = cy + 0.78f * r * sin(angle).toFloat()
+            text(canvas, value, x, y, 0.25f, if (isFull) MUTED else ink)
+        }
+        paint.color = NAVY
+        canvas.drawCircle(cx, cy, INNER * r, paint)
+
+        // Altı oklu seriler iki sıraya bölünür
+        val rows = List(arrowsPerEnd) { arrows.getOrNull(it) ?: "·" }.chunked(3)
+        rows.forEachIndexed { row, values ->
+            values.forEachIndexed { col, value ->
+                val y = y(if (rows.size == 1) 0.82f else 0.67f + row * 0.2f)
+                text(canvas, value, cx + (col - 1) * 0.28f * r, y, if (rows.size == 1) 0.24f else 0.19f, Color.WHITE)
+            }
+        }
+        if (isFull) {
+            button(canvas, "KAYDET", y(1.14f), 0.45f * r, 0.14f * r)
+        } else {
+            text(canvas, "SERİ $endNumber", cx, y(0.53f), 0.11f, MUTED)
+            text(canvas, "${total(arrows)}", cx, y(1.14f), 0.25f, GOLD)
+        }
+        if (arrows.isNotEmpty()) text(canvas, "Geri al", cx, y(1.42f), 0.14f, MUTED, bold = false)
+    }
+
+    override fun onTap(x: Float, y: Float) {
+        val dx = x - cx
+        val dy = y - cy
+        if (hypot(dx, dy) > INNER * r) {
+            if (isFull) return
+            val degrees = atan2(dy, dx) * 180 / PI + 90 + STEP / 2
+            onArrow(VALUES[(((degrees + 360) % 360) / STEP).toInt()])
+        } else if (y > y(1.31f)) {
+            if (arrows.isNotEmpty()) onUndo()
+        } else if (isFull && y > y(0.98f)) {
+            onSave()
+        }
+    }
+
+    private fun colorsOf(value: String): Pair<Int, Int> = when (value) {
+        "X", "10", "9" -> GOLD to NAVY
+        "8", "7" -> RED to Color.WHITE
+        "6", "5" -> BLUE to Color.WHITE
+        "4", "3" -> Color.BLACK to Color.WHITE
+        "2", "1" -> Color.WHITE to NAVY
+        else -> PANEL to Color.WHITE
+    }
+
+    companion object {
+        private val VALUES = listOf("X", "10", "9", "8", "7", "6", "5", "4", "3", "2", "1", "M")
+        private const val STEP = 30f
+        private const val INNER = 0.57f
+
+        fun total(arrows: List<String>) = arrows.sumOf { if (it == "X") 10 else it.toIntOrNull() ?: 0 }
+    }
+}

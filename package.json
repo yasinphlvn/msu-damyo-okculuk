@@ -12,7 +12,8 @@
     "test:guard": "node scripts/score-guard-test.js",
     "test:archive": "node scripts/archive-test.js",
     "test:features": "node scripts/features-test.js",
-    "test:duel": "node scripts/duel-test.js"
+    "test:duel": "node scripts/duel-test.js",
+    "test:watch": "node scripts/watch-test.js"
   },
   "engines": {
     "node": ">=18.0.0"

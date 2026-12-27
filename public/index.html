@@ -494,6 +494,40 @@
           </div>
         </div>
 
+        <section id="profile-watch" class="watch-box">
+          <h3 class="form-section-label">Saatim</h3>
+          <form id="watch-link-form" class="profile-form">
+            <p class="profile-hint">Galaxy Watch 4 ve üzeri saatinde OKZAR'ı aç, ekrandaki 6 haneli kodu buraya yaz. Antrenmanda puanını ve nabzını saatten kaydedersin.</p>
+            <div>
+              <label for="watch-code" class="form-section-label">Saatteki kod</label>
+              <input id="watch-code" class="input-field watch-code mono" type="text" inputmode="numeric" autocomplete="off" maxlength="7" placeholder="000 000" required />
+            </div>
+            <label class="watch-consent">
+              <input id="watch-consent" type="checkbox" />
+              <span>Atış sırasındaki nabzımın profilime kaydedilmesine açık rıza veriyorum. <small>İsteğe bağlıdır; vermezsen yalnızca puan kaydedilir. Nabız sağlık verisidir: sıralamada, projeksiyonda ve antrenör ekranında görünmez, yalnızca sen görürsün. Profilinle birlikte sunucuda ve yöneticinin Google Drive yedeğinde saklanır. İznini istediğin an geri alıp kayıtları silebilirsin.</small></span>
+            </label>
+            <div id="watch-error" class="profile-error hidden" role="alert"></div>
+            <button type="submit" class="btn-primary">Saati Bağla</button>
+          </form>
+          <div id="watch-linked" class="hidden">
+            <p id="watch-status" class="profile-hint"></p>
+            <div class="watch-actions">
+              <button type="button" id="watch-consent-btn" class="btn-secondary"></button>
+              <button type="button" id="watch-unlink-btn" class="btn-secondary">Saati Kaldır</button>
+            </div>
+          </div>
+          <div id="watch-pulse" class="hidden">
+            <h3 class="form-section-label">Son antrenmandaki nabzım</h3>
+            <div class="table-scroll">
+              <table class="data-table">
+                <thead><tr><th>Seri</th><th>Puan</th><th>Atış anı nabzı</th><th>Ort.</th></tr></thead>
+                <tbody id="watch-pulse-rows"></tbody>
+              </table>
+            </div>
+            <button type="button" id="watch-pulse-delete-btn" class="btn-secondary">Nabız Kayıtlarımı Sil</button>
+          </div>
+        </section>
+
         <details id="profile-settings" class="profile-settings">
           <summary>Profil bilgilerini ve şifreyi değiştir</summary>
           <form id="profile-edit-form" class="profile-form">

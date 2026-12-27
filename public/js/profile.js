@@ -46,7 +46,7 @@
       Profile.token = data.token;
       Profile.opts.store.set(Profile.opts.tokenKey, data.token);
     }
-    Profile.data = { profile: data.profile, stats: data.stats, progress: data.progress };
+    Profile.data = { profile: data.profile, stats: data.stats, progress: data.progress, watch: data.watch };
     renderEntryBox();
   }
 
@@ -247,11 +247,59 @@
       )
       .join('');
 
+    renderWatch();
+
     const settings = $('profile-settings');
     if (!settings.open) {
       $('edit-name').value = profile.name;
       $('edit-rank').value = profile.rankTitle;
     }
+  }
+
+  // ---- Akıllı saat ----------------------------------------------------------
+  function renderWatch() {
+    const { watch, stats } = Profile.data;
+    $('watch-link-form').classList.toggle('hidden', Boolean(watch));
+    $('watch-linked').classList.toggle('hidden', !watch);
+    if (watch) {
+      $('watch-status').textContent = watch.pulseConsent
+        ? 'Saatin bağlı. Antrenmanda puanın ve nabzın kaydediliyor.'
+        : 'Saatin bağlı. Yalnızca puanın kaydediliyor, nabız kaydı kapalı.';
+      $('watch-consent-btn').textContent = watch.pulseConsent ? 'Nabız Kaydını Kapat' : 'Nabız Kaydına İzin Ver';
+    }
+
+    const session = stats.sessions.find((s) => s.pulse);
+    $('watch-pulse').classList.toggle('hidden', !session);
+    if (!session) return;
+    $('watch-pulse-rows').innerHTML = Object.values(session.pulse)
+      .sort((a, b) => a.endNumber - b.endNumber)
+      .map((end) => {
+        const measured = end.shots.filter((bpm) => bpm !== null);
+        const avg = Math.round(measured.reduce((sum, bpm) => sum + bpm, 0) / measured.length);
+        return `
+        <tr>
+          <td class="mono">${end.endNumber}</td>
+          <td class="mono" style="font-weight:800; color:var(--gold-300);">${end.endTotal}</td>
+          <td class="mono">${end.shots.map((bpm) => bpm ?? '–').join(' · ')}</td>
+          <td class="mono">${avg}</td>
+        </tr>`;
+      })
+      .join('');
+  }
+
+  function bindWatchButton(id, action) {
+    $(id).addEventListener('click', async () => {
+      $(id).disabled = true;
+      try {
+        await action();
+        await refresh();
+        renderDetails();
+      } catch (err) {
+        toast(err.message, 'error');
+      } finally {
+        $(id).disabled = false;
+      }
+    });
   }
 
   // ---- Formlar -------------------------------------------------------------
@@ -336,6 +384,28 @@
       renderDetails();
       toast(newPassword ? 'Profil ve şifre güncellendi.' : 'Profil güncellendi.', 'success');
       Profile.opts.onUpdated();
+    });
+
+    bindForm('watch-link-form', 'watch-error', async (form) => {
+      const { watch } = await api('POST', '/api/profile/watch', {
+        code: $('watch-code').value,
+        pulseConsent: $('watch-consent').checked,
+      });
+      Profile.data.watch = watch;
+      form.reset();
+      renderWatch();
+      toast('Saatin bağlandı.', 'success');
+    });
+    bindWatchButton('watch-consent-btn', async () => {
+      const allow = !Profile.data.watch.pulseConsent;
+      if (allow && !window.confirm('Atış sırasındaki nabzının profiline kaydedilmesine açık rıza veriyor musun? İznini istediğin an geri alabilirsin.')) return;
+      await api('PUT', '/api/profile/watch', { pulseConsent: allow });
+    });
+    bindWatchButton('watch-unlink-btn', () => api('DELETE', '/api/profile/watch'));
+    bindWatchButton('watch-pulse-delete-btn', async () => {
+      if (!window.confirm('Kayıtlı bütün nabız verilerin kalıcı olarak silinsin mi?')) return;
+      await api('DELETE', '/api/profile/pulse');
+      toast('Nabız kayıtların silindi.');
     });
 
     $('profile-logout-btn').addEventListener('click', () => {
