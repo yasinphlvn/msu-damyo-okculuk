@@ -14,7 +14,11 @@
     opts: null,
     view: 'login', // 'login' | 'register'
     returnFocus: null,
+    retryTimer: null,
   };
+
+  const RETRY_MS = 4000;
+  const WAKE_WAIT_MS = 90000; // Uykudan uyanan sunucu yedeği yükleyene kadar
 
   const escapeHtml = (s) => Profile.opts.escapeHtml(s);
   const toast = (msg, type) => Profile.opts.showToast(msg, type);
@@ -41,6 +45,20 @@
     return data;
   }
 
+  /** Sunucu yeni uyandıysa kayıtlar yüklenene kadar aynı isteği kendiliğinden tekrarlar. */
+  async function apiWhenReady(method, path, body, onWait) {
+    const deadline = Date.now() + WAKE_WAIT_MS;
+    for (;;) {
+      try {
+        return await api(method, path, body);
+      } catch (err) {
+        if (!err.data?.notReady || Date.now() > deadline) throw err;
+        onWait();
+        await new Promise((r) => setTimeout(r, RETRY_MS));
+      }
+    }
+  }
+
   function apply(data) {
     if (data.token) {
       Profile.token = data.token;
@@ -59,12 +77,25 @@
 
   /** Profil bilgisini tazeler; sunucu yedeği henüz yüklemediyse girişi düşürmez. */
   async function refresh() {
+    clearTimeout(Profile.retryTimer);
     if (!Profile.token) return false;
+    const token = Profile.token;
     try {
-      apply(await api('GET', '/api/profile/me'));
+      const data = await api('GET', '/api/profile/me');
+      if (token !== Profile.token) return false; // bu arada çıkış yapıldı ya da başka profile geçildi
+      apply(data);
+      if (!$('profile-modal').classList.contains('hidden')) renderModal();
       return true;
     } catch (err) {
-      if (err.status === 401) clear();
+      if (token !== Profile.token) return false;
+      if (err.status === 401) {
+        clear();
+        toast('Profil girişin sona erdi. Yeniden giriş yap.', 'error');
+        if (!$('profile-modal').classList.contains('hidden')) renderModal();
+      } else {
+        clearTimeout(Profile.retryTimer);
+        Profile.retryTimer = setTimeout(refresh, RETRY_MS);
+      }
       return false;
     }
   }
@@ -85,7 +116,7 @@
         ? [p.rankTitle, `@${p.username}`, t && t.arrows ? `${t.arrows} ok, ort. ${t.averagePerArrow.toFixed(2)}` : '']
             .filter(Boolean)
             .join(' • ')
-        : '';
+        : 'Sunucu uyanıyor, profilin silinmedi.';
     }
   }
 
@@ -96,9 +127,7 @@
     $('profile-modal').classList.remove('hidden');
     renderModal();
     if (Profile.token) {
-      refresh().then(() => {
-        if (!$('profile-modal').classList.contains('hidden')) renderModal();
-      });
+      refresh();
     } else {
       $(Profile.view === 'register' ? 'reg-name' : 'login-username').focus();
     }
@@ -308,15 +337,19 @@
     form.addEventListener('submit', async (e) => {
       e.preventDefault();
       const btn = form.querySelector('button[type="submit"]');
+      const label = btn.textContent;
       showError(errorId, '');
       btn.disabled = true;
       try {
-        await action(form);
+        await action(form, () => {
+          btn.textContent = 'Sunucu uyanıyor, bekle...';
+        });
       } catch (err) {
         if (err.data?.codeRequired) $('reg-code-box').classList.remove('hidden');
         showError(errorId, err.message);
       } finally {
         btn.disabled = false;
+        btn.textContent = label;
       }
     });
   }
@@ -348,24 +381,28 @@
       if (e.key === 'Escape' && !$('profile-modal').classList.contains('hidden')) closeModal();
     });
 
-    bindForm('profile-login-form', 'login-error', async () => {
-      const data = await api('POST', '/api/profile/login', {
-        username: $('login-username').value,
-        password: $('login-password').value,
-      });
+    bindForm('profile-login-form', 'login-error', async (form, onWait) => {
+      const body = { username: $('login-username').value, password: $('login-password').value };
+      const data = await apiWhenReady('POST', '/api/profile/login', body, onWait);
       signedIn(data, `Hoş geldin ${data.profile.name}!`);
     });
 
-    bindForm('profile-register-form', 'reg-error', async () => {
+    bindForm('profile-register-form', 'reg-error', async (form, onWait) => {
       if ($('reg-password').value !== $('reg-password2').value) throw new Error('Şifreler birbiriyle aynı değil.');
-      const data = await api('POST', '/api/profile/register', {
+      const body = {
         name: $('reg-name').value,
         rankTitle: $('reg-rank').value,
         username: $('reg-username').value,
         password: $('reg-password').value,
         joinCode: $('reg-code').value || opts.getJoinCode(),
-      });
-      signedIn(data, 'Profilin oluşturuldu. Atışların artık profiline kaydedilecek.');
+      };
+      const data = await apiWhenReady('POST', '/api/profile/register', body, onWait);
+      signedIn(
+        data,
+        data.existing
+          ? 'Bu profil zaten kayıtlıydı, giriş yaptın.'
+          : 'Profilin oluşturuldu. Atışların artık profiline kaydedilecek.'
+      );
     });
 
     bindForm('profile-edit-form', 'edit-error', async () => {
