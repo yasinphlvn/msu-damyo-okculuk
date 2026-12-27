@@ -16,6 +16,7 @@
   <link rel="stylesheet" href="/css/game.css" />
   <link rel="stylesheet" href="/css/report.css" />
   <link rel="stylesheet" href="/css/shot-clock.css" />
+  <link rel="stylesheet" href="/css/bow-lab.css" />
 </head>
 <body>
   <div id="toast-container" class="toast-container"></div>
@@ -830,10 +831,25 @@
     </form>
   </div>
 
+  <div id="coach-view" class="bow-lab hidden" role="dialog" aria-modal="true" aria-labelledby="cv-title">
+    <div class="lab-body">
+      <div class="lab-head">
+        <h2 id="cv-title"></h2>
+        <button type="button" id="cv-close" class="icon-btn" aria-label="Kapat">✕</button>
+      </div>
+      <div id="cv-body"></div>
+    </div>
+  </div>
+
   <script src="/js/bracket-view.js"></script>
   <script src="/js/admin-brackets.js"></script>
   <script src="/js/shot-clock.js"></script>
   <script src="/js/admin-clock.js"></script>
+  <script src="/js/tuning.js"></script>
+  <script src="/js/training-rules.js"></script>
+  <script src="/js/plot-pad.js"></script>
+  <script src="/js/shot-view.js"></script>
+  <script src="/js/coach-view.js"></script>
   <script src="/js/coach.js"></script>
   <script src="/js/admin.js"></script>
 </body>

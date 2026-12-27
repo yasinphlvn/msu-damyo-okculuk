@@ -310,6 +310,7 @@
         <div id="player-card" class="player-card-wrap"></div>
         <button type="button" id="open-summary-btn" class="btn-primary show-summary"><svg class="ico" aria-hidden="true"><use href="/img/icons.svg#chart"/></svg> Sonuç Ekranı ve Paylaş</button>
         <button type="button" class="btn-secondary open-bow-lab" data-lab="review"><svg class="ico" aria-hidden="true"><use href="/img/icons.svg#target"/></svg> Atışlarımı Değerlendir</button>
+        <button type="button" class="btn-secondary open-training-lab" data-tl="plan"><svg class="ico" aria-hidden="true"><use href="/img/icons.svg#timer"/></svg> Antrenman Planım</button>
         <div class="scoring-layout">
           <div class="panel-card">
             <div style="display:flex; align-items:center; justify-content:space-between; flex-wrap:wrap; gap:8px; margin-bottom:12px;">
@@ -486,6 +487,10 @@
           <button type="button" class="btn-secondary open-bow-lab" data-lab="review">Atış Değerlendirme</button>
           <button type="button" class="btn-secondary open-bow-lab" data-lab="card">Yay Kartım</button>
           <button type="button" class="btn-secondary open-bow-lab" data-lab="tests">Ayar Testleri</button>
+          <button type="button" class="btn-secondary open-bow-lab" data-lab="arrows">Oklarım</button>
+          <button type="button" class="btn-secondary open-training-lab" data-tl="plan">Haftalık Planım</button>
+          <button type="button" class="btn-secondary open-training-lab" data-tl="load">Yük ve Yorgunluk</button>
+          <button type="button" class="btn-secondary open-training-lab" data-tl="event">Müsabaka Hazırlığı</button>
         </div>
 
         <div id="profile-coach" class="hidden"></div>
@@ -622,8 +627,24 @@
         <button type="button" class="filter-tab" data-lab="review">Değerlendirme</button>
         <button type="button" class="filter-tab" data-lab="card">Yay Kartım</button>
         <button type="button" class="filter-tab" data-lab="tests">Ayar Testleri</button>
+        <button type="button" class="filter-tab" data-lab="arrows">Oklarım</button>
       </div>
       <div id="bow-lab-pane"></div>
+    </div>
+  </div>
+
+  <div id="training-lab" class="bow-lab hidden" role="dialog" aria-modal="true" aria-labelledby="training-lab-title">
+    <div class="lab-body">
+      <div class="lab-head">
+        <h2 id="training-lab-title">Antrenmanım</h2>
+        <button type="button" id="training-lab-close" class="icon-btn" aria-label="Kapat">✕</button>
+      </div>
+      <div class="lab-tabs">
+        <button type="button" class="filter-tab" data-tl="plan">Planım</button>
+        <button type="button" class="filter-tab" data-tl="load">Yüküm</button>
+        <button type="button" class="filter-tab" data-tl="event">Müsabakam</button>
+      </div>
+      <div id="training-lab-pane"></div>
     </div>
   </div>
 
@@ -646,8 +667,11 @@
   <script src="/js/duel.js"></script>
   <script src="/js/round-summary.js"></script>
   <script src="/js/tuning.js"></script>
+  <script src="/js/training-rules.js"></script>
   <script src="/js/plot-pad.js"></script>
+  <script src="/js/shot-view.js"></script>
   <script src="/js/bow-lab.js"></script>
+  <script src="/js/training-lab.js"></script>
   <script src="/js/app.js"></script>
 </body>
 </html>

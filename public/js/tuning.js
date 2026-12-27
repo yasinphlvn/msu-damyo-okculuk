@@ -11,6 +11,7 @@
    - lancasterarchery.com Paper Tuning 101; exomtngear.com, bowbuilds.com,
      archeryinsider.com (makaralı yayda ok yatağı yönleri)
    - bow-international.com, Shift Your Sights (grup merkezi, kötü oku ayırma)
+   - archerysuccess.com, Arrow Tagging and Analysis (numaralı okun grup kayması ve yayılması)
    ========================================================================== */
 (function (root, factory) {
   if (typeof module === 'object' && module.exports) module.exports = factory();
@@ -135,6 +136,23 @@
     };
   }
 
+  // Rüzgârın oku ittiği yön: [eksen, işaret]. Karşıdan esen rüzgâr oku düşürür.
+  const WIND_PUSH = { left: [0, 1], right: [0, -1], front: [1, -1], back: [1, 1] };
+
+  /** Sürekli kayma, serilerin en az yarısında işaretlenen rüzgârın ittiği yönde mi? */
+  function windAxesOf(ends, m) {
+    const plotted = ends.filter((e) => hitsOf(e).length > 0);
+    return [0, 1].map((axis) => {
+      if (!m.steady[axis]) return false;
+      const pushing = plotted.filter((e) => {
+        const push = e.wind && WIND_PUSH[e.wind.from];
+        // Hafif karşı veya arka rüzgârın yüksekliğe etkisi küçüktür
+        return push && push[0] === axis && push[1] === Math.sign(m.center[axis]) && (axis === 0 || e.wind.level >= 2);
+      });
+      return pushing.length >= plotted.length / 2;
+    });
+  }
+
   const SHAPE_TIPS = {
     recurve: {
       vertical: 'Bakılacak yerler: çekiş boyunun (klikır) ve çene altındaki referansın her okta aynı olması, yay eline basınç, bırakıştan sonra yay kolunun düşmesi. Ekipmanda gez noktasını ve gezlerin kirişe eşit oturduğunu kontrol et.',
@@ -186,6 +204,7 @@
     const changedMidway = lastChange > 0 && current.length < ends.length;
     const m = changedMidway ? measure(current) : whole;
     const enough = m.arrows >= MIN_ARROWS && m.ends >= MIN_ENDS;
+    const windAxes = enough ? windAxesOf(current, m) : [false, false];
 
     let action;
     if (whole.arrows === 0) {
@@ -207,6 +226,18 @@
         body: 'Oklar geniş bir alana dağılıyor. Bu durumda nişangâh değiştirmek grubu yalnızca başka yere taşır. Daha kısa mesafede, aynı atış sırasını tekrarlayarak grubu küçült.',
         why: `Oklar grup merkezinden ortalama ${trNumber(m.radius * 10)} halka uzakta.`,
       };
+    } else if (windAxes[0] || windAxes[1]) {
+      const rest = m.steady.map((steady, axis) => steady && !windAxes[axis]);
+      const wind = {
+        kind: 'wind',
+        title: 'Kayma rüzgârla aynı yönde',
+        body: 'Yay kartındaki nişangâh değerini değiştirme. Rüzgâr sabitse nişangâhı yalnızca bugün için al ve sonra eski değere dön; esip duruyorsa nişangâha dokunma, nişanını rüzgârın geldiği yana kaydır.',
+        why: 'Serilerin çoğunda işaretlediğin rüzgâr okları bu yöne iter. Kalıcı ayar için sakin havada en az 3 seri at.',
+      };
+      if (rest[0] || rest[1]) {
+        action = sightAction({ ...m, steady: rest }, discipline, bow);
+        findings.push(wind);
+      } else action = wind;
     } else if (m.steady[0] || m.steady[1]) {
       action = sightAction(m, discipline, bow);
       const repeats = previous
@@ -284,6 +315,49 @@
       });
     }
     return { action, findings, stats: whole, current: m };
+  }
+
+  // ---- Numaralı oklar --------------------------------------------------------
+  const ARROW_MIN_SHOTS = 8;
+  const ARROW_ERRORS = 3.2; // 12 ok ve iki eksen birlikte sınandığı için nişangâhtan sıkı
+
+  /**
+   * Hangi ok gruptan sürekli ayrılıyor? Günler arası kayma karışmasın diye her
+   * oturum kendi merkezine göre okunur.
+   * @param {object[][]} sessions Oturumların serileri: { hits, nums }
+   */
+  function arrowReport(sessions) {
+    const byNumber = new Map();
+    for (const ends of sessions) {
+      const all = ends.flatMap(hitsOf);
+      if (all.length < MIN_ARROWS) continue;
+      const c = centerOf(withoutFliers(all));
+      for (const end of ends) {
+        (end.hits || []).forEach((hit, i) => {
+          const num = end.nums?.[i];
+          if (!hit || !num) return;
+          if (!byNumber.has(num)) byNumber.set(num, []);
+          byNumber.get(num).push([hit[0] - c[0], hit[1] - c[1]]);
+        });
+      }
+    }
+    const energy = (points) => points.reduce((sum, p) => sum + p[0] ** 2 + p[1] ** 2, 0);
+    return [...byNumber]
+      .sort(([a], [b]) => a - b)
+      .map(([num, points]) => {
+        const others = [...byNumber].filter(([n]) => n !== num).flatMap(([, p]) => p);
+        const center = centerOf(points);
+        const row = { num, shots: points.length, center };
+        if (points.length < ARROW_MIN_SHOTS || others.length < 2 * ARROW_MIN_SHOTS) return { ...row, verdict: 'waiting' };
+        const sd = Math.max(0.005, Math.sqrt(energy(others) / (2 * others.length)));
+        const own = Math.max(0.005, Math.sqrt((squares(points, 0, center[0]) + squares(points, 1, center[1])) / (2 * points.length - 2)));
+        // Dağınık okun ortalaması da oynar; kendi yayılması büyükse o kullanılır
+        const limit = Math.max(OFFSET_MIN, (ARROW_ERRORS * Math.max(sd, own)) / Math.sqrt(points.length));
+        const side = [0, 1].filter((axis) => Math.abs(center[axis]) > limit).map((axis) => TO[sideWord(axis, center[axis])]);
+        if (side.length) return { ...row, verdict: 'off', side };
+        if (own / sd >= 1.5 && spreadZ(sd, 2 * others.length, own, 2 * points.length - 2) > ARROW_ERRORS) return { ...row, verdict: 'wide' };
+        return { ...row, verdict: 'fine' };
+      });
   }
 
   // ---- Yay kartı ------------------------------------------------------------
@@ -509,5 +583,5 @@
     return { title: `Ok yatağını ${to} al`, body: `Tüysüz okun olduğu yöne, yaklaşık 0,8 mm. ${again}`, why: `Ok bu ayarda ${spine} davranıyor. Birkaç adımda kapanmazsa makara eğimini ve ok sertliğini uzmana kontrol ettir.`, key: 'restSide' };
   }
 
-  return { scoreAt, measure, evaluate, compareStep, changeSteps, resolveTest, bowTypeOf, fieldOf, braceRange, BOW_FIELDS, TESTS, trNumber };
+  return { ARROW_MIN_SHOTS, MIN_ARROWS, scoreAt, measure, evaluate, arrowReport, compareStep, changeSteps, resolveTest, bowTypeOf, fieldOf, braceRange, BOW_FIELDS, TESTS, trNumber };
 });

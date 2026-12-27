@@ -14,7 +14,8 @@ const { createDriveArchive, canonicalJson, recordTime } = require('./lib/drive-a
 const { createMatchEngine, mergeBrackets } = require('./lib/matches');
 const { createDuelManager } = require('./lib/duels');
 const { createShotClock } = require('./lib/shot-clock');
-const { sortWithHits } = require('./lib/arrow-plot');
+const { sortWithPlot } = require('./lib/arrow-plot');
+const { mountTrainingRoutes } = require('./lib/training');
 
 const PORT = Number(process.env.PORT) || 3000;
 const DATA_DIR = process.env.DATA_DIR || path.join(__dirname, 'data');
@@ -504,7 +505,7 @@ function recomputeAthleteStats(athlete) {
 
   const ends = Array.isArray(athlete.ends) ? athlete.ends : [];
   athlete.ends = ends.map((end, idx) => {
-    const { arrows: sorted, hits } = sortWithHits(end.arrows.map(normalizeArrow).filter(Boolean), end.hits, arrowWeight);
+    const { arrows: sorted, plot } = sortWithPlot(end.arrows.map(normalizeArrow).filter(Boolean), end, arrowWeight);
     const m = computeEndMetrics(sorted);
     runningTotal += m.total;
     totalScore += m.total;
@@ -529,7 +530,7 @@ function recomputeAthleteStats(athlete) {
       recordedAt: end.recordedAt || new Date().toISOString(),
       editedAt: end.editedAt || null,
       ...(end.clientEndId ? { clientEndId: end.clientEndId } : {}),
-      ...(hits ? { hits } : {}),
+      ...plot,
     };
   });
 
@@ -2776,6 +2777,7 @@ app.post('/api/admin/import/json', requireAdmin, (req, res) => {
 });
 
 // Registered athlete profiles: sign-up, login, own profile & admin management
+const training = mountTrainingRoutes(app, { store: profileStore, disciplines: DISCIPLINES, requireAdmin });
 mountProfileRoutes(app, {
   store: profileStore,
   requireAdmin,
@@ -2784,6 +2786,8 @@ mountProfileRoutes(app, {
     broadcastLeaderboards();
     broadcastAdminMeta();
   },
+  getTraining: (profile) => training.view(profile),
+  getFlags: (profile) => training.flags(profile),
   getAdminInfo: () => ({
     driveConnected: Boolean(state.settings.driveWebhookUrl),
     driveUrlFromEnv: Boolean(process.env.GDRIVE_WEBHOOK_URL),
@@ -2861,10 +2865,10 @@ function submitEnd(athlete, payload) {
 
   const prevRank = getAthleteRankInfo(athlete.id)?.rank || null;
 
-  const { arrows, hits } = sortWithHits(normalized, payload.hits, arrowWeight);
+  const { arrows, plot } = sortWithPlot(normalized, payload, arrowWeight);
   athlete.ends.push({
     arrows,
-    ...(hits ? { hits } : {}),
+    ...plot,
     recordedAt: new Date().toISOString(),
     editedAt: null,
     ...(clientEndId ? { clientEndId } : {}),
@@ -3258,18 +3262,20 @@ io.on('connection', (socket) => {
       }
 
       const before = athlete.ends[idx].arrows;
-      const { arrows: after, hits } = sortWithHits(normalized, payload.hits, arrowWeight);
+      const { arrows: after, plot } = sortWithPlot(normalized, payload, arrowWeight);
       const isChanged = before.join() !== after.join();
       if (isChanged) {
         scoreGuard.recordCorrection(athlete, { action: 'edit', endNumber, before, after, by: editor });
       }
       // Puan yersiz düzeltildiyse eski yerler artık o oklara ait değildir
-      const { hits: oldHits, ...rest } = athlete.ends[idx];
-      const keptHits = hits || (isChanged ? null : oldHits);
+      const { hits, nums, wind, ...rest } = athlete.ends[idx];
+      const old = { ...(hits ? { hits } : {}), ...(nums ? { nums } : {}) };
       athlete.ends[idx] = {
         ...rest,
         arrows: after,
-        ...(keptHits ? { hits: keptHits } : {}),
+        ...(isChanged ? {} : old),
+        ...(wind ? { wind } : {}),
+        ...plot,
         editedAt: new Date().toISOString(),
       };
       athlete.updatedAt = new Date().toISOString();

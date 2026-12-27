@@ -72,6 +72,7 @@
       pulseAnalysis: data.pulseAnalysis,
       latestPulse: data.latestPulse,
       bows: data.bows,
+      training: data.training,
     };
     renderEntryBox();
   }
@@ -476,6 +477,12 @@
     async saveBow(type, body) {
       const { bows } = await api('PUT', `/api/profile/bows/${type}`, body);
       Profile.data.bows = bows;
+    },
+    getTraining: () => Profile.data?.training || { diary: {} },
+    /** Plan, yük günlüğü ve müsabaka değişiklikleri; hepsi güncel antrenman bilgisini döndürür. */
+    async saveTraining(method, path, body) {
+      const { training } = await api(method, `/api/profile/${path}`, body);
+      Profile.data.training = training;
     },
     open: openModal,
     close: closeModal,

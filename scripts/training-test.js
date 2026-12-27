@@ -1,0 +1,245 @@
+/* ==========================================================================
+   Antrenman yükü, haftalık plan, müsabaka, rüzgâr, numaralı ok ve antrenör
+   ekranı testi. Sunucu bölümü kendi sunucusunu geçici klasörde başlatır.
+   ========================================================================== */
+const assert = require('assert');
+const fs = require('fs');
+const os = require('os');
+const path = require('path');
+const { spawn } = require('child_process');
+const { io } = require('socket.io-client');
+const R = require('../public/js/training-rules');
+const T = require('../public/js/tuning');
+
+const PORT = 3993;
+const BASE = `http://localhost:${PORT}`;
+const TMP = fs.mkdtempSync(path.join(os.tmpdir(), 'okculuk-training-'));
+const DAY = 24 * 60 * 60 * 1000;
+const NOW = Date.parse('2026-12-28T09:00:00Z');
+const ago = (days) => R.dayOf(NOW - days * DAY);
+const OUTDOOR = { id: 'recurve_outdoor', distanceM: 70, faceRadiusCm: 61, faceMinRing: 1, maxArrows: 72, maxScore: 720 };
+
+function rng(seed) {
+  let s = seed;
+  const next = () => {
+    s = (s * 1664525 + 1013904223) % 4294967296;
+    return s / 4294967296;
+  };
+  return () => Math.sqrt(-2 * Math.log(next() || 1e-9)) * Math.cos(2 * Math.PI * next());
+}
+
+function testLoad() {
+  assert.strictEqual(R.dayOf(Date.parse('2026-12-27T21:30:00Z')), '2026-12-28', 'gün Türkiye saatine göre değişir');
+  const weekly = (counts) => Object.fromEntries(counts.map((n, week) => [ago(week * 7 + 1), n]));
+  assert.strictEqual(R.loadStatus(weekly([200, 100, 100, 100, 100]), NOW).kind, 'spike');
+  assert.strictEqual(R.loadStatus(weekly([130, 100, 100, 100, 100]), NOW).kind, 'steady', 'sınırın kendisi artış sayılmaz');
+  assert.strictEqual(R.loadStatus(weekly([300, 100, 100]), NOW).kind, 'learning', 'iki haftalık geçmiş yetmez');
+  assert.strictEqual(R.loadStatus(weekly([60, 20, 20, 20, 20]), NOW).kind, 'learning', 'çok az okta oran kullanılmaz');
+  const daily = Object.fromEntries(Array.from({ length: 35 }, (_, i) => [ago(i), 30]));
+  assert.strictEqual(R.loadStatus(daily, NOW).kind, 'rest');
+  // Eski oturumlarda gün dökümü yoktur; son atış günü kullanılır. Elle eklenen ok da sayılır
+  const sessions = [{ days: { [ago(0)]: 30, [ago(1)]: 6 } }, { arrowsShot: 60, updatedAt: new Date(NOW - 2 * DAY).toISOString() }];
+  assert.deepStrictEqual(R.dailyArrows(sessions, { [ago(0)]: { extra: 12 }, [ago(3)]: { shoulder: 1 } }), { [ago(0)]: 42, [ago(1)]: 6, [ago(2)]: 60 });
+}
+
+function testPlan() {
+  const review = { action: { kind: 'keep' }, findings: [{ kind: 'vertical' }, { kind: 'drop' }] };
+  const base = { type: 'recurve', review, load: { kind: 'steady' }, event: null, light: false };
+  const ids = (extra) => R.draftPlan({ ...base, ...extra }).map((t) => t.drill);
+  assert.ok(ids().includes('clicker') && ids().includes('bowRaise'));
+  assert.ok(!ids({ type: 'compound' }).includes('clicker'), 'klikır çalışması makaralıya verilmez');
+  assert.ok(ids({ type: 'compound' }).includes('backWall'));
+  assert.ok(ids({ light: true }).every((id) => !R.DRILLS[id].strength), 'yorgun omuzda güç çalışması yok');
+  assert.strictEqual(ids({ load: { kind: 'spike' } })[0], 'lightWeek');
+  assert.ok(ids({ event: { daysLeft: 12 } }).includes('simulation'));
+  assert.ok(!ids({ event: { daysLeft: 3 } }).includes('simulation'), 'son hafta tam tur verilmez');
+  assert.ok(ids({ review: null }).length >= 3);
+}
+
+function testForecast() {
+  const session = (average, days = 1, arrows = 72) => ({ disciplineId: OUTDOOR.id, arrowsShot: arrows, totalScore: average * arrows, updatedAt: new Date(NOW - days * DAY).toISOString() });
+  assert.strictEqual(R.forecast([session(8), session(8)], OUTDOOR, NOW).low, undefined);
+  assert.strictEqual(R.forecast([session(8), session(8), session(8, 90), session(8, 1, 12)], OUTDOOR, NOW).sessions, 2, 'eski ve kısa oturum sayılmaz');
+  assert.deepStrictEqual(R.forecast([session(8), session(8), session(8)], OUTDOOR, NOW), { sessions: 3, low: 576, high: 576, middle: 576 });
+  // Gerçek kapsama: aralık, sonraki puanı yaklaşık %80 içermeli
+  const g = rng(5);
+  let inside = 0;
+  for (let i = 0; i < 2000; i += 1) {
+    const list = Array.from({ length: 5 }, () => session(8 + g() * 0.2));
+    const f = R.forecast(list, OUTDOOR, NOW);
+    const next = (8 + g() * 0.2) * 72;
+    if (next >= f.low - 0.5 && next <= f.high + 0.5) inside += 1;
+  }
+  assert.ok(inside / 2000 > 0.77 && inside / 2000 < 0.84, String(inside / 2000));
+  assert.strictEqual(R.daysUntil('2026-12-31', NOW), 3);
+}
+
+function windEnds(count, x, y, wind, seed = 3) {
+  const g = rng(seed);
+  return Array.from({ length: count }, (_, i) => ({
+    recordedAt: new Date(NOW + i * 60000).toISOString(),
+    arrows: Array(6).fill('8'),
+    hits: Array.from({ length: 6 }, () => [x + g() * 0.06, y + g() * 0.06]),
+    ...(wind ? { wind } : {}),
+  }));
+}
+
+function testWind() {
+  const act = (ends) => T.evaluate({ ends, discipline: OUTDOOR }).action;
+  assert.strictEqual(act(windEnds(6, 0.25, 0)).kind, 'sight');
+  assert.strictEqual(act(windEnds(6, 0.25, 0, { from: 'left', level: 2 })).kind, 'wind', 'soldan rüzgâr sağa iter');
+  assert.strictEqual(act(windEnds(6, 0.25, 0, { from: 'right', level: 2 })).kind, 'sight', 'rüzgâra karşı kayma rüzgârdan değildir');
+  assert.strictEqual(act(windEnds(6, 0, -0.25, { from: 'front', level: 2 })).kind, 'wind', 'karşı rüzgâr düşürür');
+  assert.strictEqual(act(windEnds(6, 0, -0.25, { from: 'front', level: 1 })).kind, 'sight', 'hafif karşı rüzgâr yetmez');
+  const both = T.evaluate({ ends: windEnds(6, 0.25, 0.25, { from: 'left', level: 3 }), discipline: OUTDOOR });
+  assert.strictEqual(both.action.title, 'Nişangâhı yukarı al', 'rüzgârsız eksenin önerisi kalır');
+  assert.ok(both.findings.some((f) => f.kind === 'wind'));
+}
+
+function testArrows() {
+  // Her oturum başka yerde gruplanır; 4 numara hep sağda, 6 numara çok dağınık
+  const make = (seed, { off = 0, wide = 1 } = {}) => {
+    const g = rng(seed);
+    return Array.from({ length: 3 }, (_, s) =>
+      Array.from({ length: 6 }, () => ({
+        nums: [1, 2, 3, 4, 5, 6],
+        hits: [1, 2, 3, 4, 5, 6].map((n) => {
+          const k = n === 6 ? wide : 1;
+          return [s * 0.2 - 0.2 + (n === 4 ? off : 0) + g() * 0.07 * k, g() * 0.07 * k];
+        }),
+      }))
+    );
+  };
+  const verdicts = (sessions) => T.arrowReport(sessions).map((r) => r.verdict);
+  let report = T.arrowReport(make(1, { off: 0.18 }));
+  assert.deepStrictEqual(report.map((r) => r.verdict), ['fine', 'fine', 'fine', 'off', 'fine', 'fine']);
+  assert.deepStrictEqual(report[3].side, ['sağa']);
+  assert.strictEqual(verdicts(make(1, { wide: 2.4 }))[5], 'wide');
+  assert.deepStrictEqual([...new Set(verdicts([make(1)[0]]))], ['waiting'], 'altı atış karar için az');
+  // Sağlam takımda yanlış alarm: takım başına en çok %5
+  let alarms = 0;
+  for (let seed = 1; seed <= 400; seed += 1) if (verdicts(make(seed * 77)).some((v) => v !== 'fine')) alarms += 1;
+  assert.ok(alarms <= 20, `yanlış alarm ${alarms}/400`);
+}
+
+async function testServer() {
+  const server = spawn('node', ['server.js'], {
+    cwd: path.join(__dirname, '..'),
+    env: { ...process.env, PORT: String(PORT), DATA_DIR: TMP, GDRIVE_WEBHOOK_URL: '', ADMIN_PIN: '2026' },
+    stdio: ['ignore', 'ignore', 'inherit'],
+  });
+  const socket = io(BASE, { transports: ['websocket'] });
+  try {
+    for (let i = 0; i < 150; i += 1) {
+      if (await fetch(`${BASE}/api/health`).then((r) => r.ok, () => false)) break;
+      await new Promise((r) => setTimeout(r, 100));
+    }
+    const call = async (method, url, body, token) => {
+      const resp = await fetch(BASE + url, { method, headers: { 'Content-Type': 'application/json', ...(token ? { Authorization: `Bearer ${token}` } : {}) }, body: body ? JSON.stringify(body) : undefined });
+      return { status: resp.status, ...(await resp.json()) };
+    };
+    const emit = (event, payload) => socket.timeout(5000).emitWithAck(event, payload);
+    const { token, profile } = await call('POST', '/api/profile/register', { username: 'planci', password: 'parola1', name: 'Plan Test' });
+    const joined = await emit('athlete:join', { profileToken: token, mode: 'training', disciplineId: 'recurve_outdoor' });
+    const own = { athleteId: joined.athlete.id, profileToken: token };
+    const me = (method, url, body) => call(method, `/api/profile/${url}`, body, token);
+
+    // Numara ve rüzgâr puanla birlikte WA sırasına girer; bozuk değerler atılır
+    const hits = [[-0.25, 0], [0.01, 0.02], [0.1, 0.1], [0.1, 0], [0.1, 0], null];
+    let res = await emit('score:submitEnd', { ...own, clientEndId: 'b1', arrows: ['8', 'X', '9', '9', '9', 'M'], hits, nums: [4, 2, 2, 99, 'x', 5], wind: { from: 'left', level: 2, extra: 1 } });
+    assert.deepStrictEqual(res.lastEnd.nums, [2, null, null, null, 4, 5]);
+    assert.deepStrictEqual(res.lastEnd.wind, { from: 'left', level: 2 });
+    res = await emit('score:submitEnd', { ...own, clientEndId: 'b2', arrows: Array(6).fill('9'), nums: 'bozuk', wind: { from: 'up', level: 9 } });
+    assert.ok(!('nums' in res.lastEnd) && !('wind' in res.lastEnd));
+    res = await emit('score:updateEnd', { ...own, endNumber: 1, arrows: ['X', '7', '9', '9', '9', 'M'] });
+    assert.ok(!res.athlete.ends[0].nums && res.athlete.ends[0].wind, 'puan değişince numara silinir, rüzgâr kalır');
+    for (let i = 0; i < 4; i += 1) await emit('score:submitEnd', { ...own, clientEndId: `c${i}`, arrows: Array(6).fill('8'), hits: Array(6).fill([0.25, 0]), nums: [1, 2, 3, 4, 5, 6], wind: { from: 'left', level: 2 } });
+    const today = R.dayOf(Date.now());
+    let view = await me('GET', 'me');
+    const saved = view.stats.sessions[0];
+    assert.strictEqual(saved.days[today], 36);
+    assert.deepStrictEqual([saved.plot.at(-1).nums, saved.plot.at(-1).wind], [[1, 2, 3, 4, 5, 6], { from: 'left', level: 2 }]);
+    assert.strictEqual(view.training.shoulderConsent, false);
+
+    // Yük günlüğü ve omuz izni
+    assert.strictEqual((await me('PUT', 'diary', { day: today, extra: 40 })).training.diary[today].extra, 40);
+    assert.strictEqual((await me('PUT', 'diary', { day: today, extra: -1 })).status, 400);
+    assert.strictEqual((await me('PUT', 'diary', { day: '2099-01-01', extra: 5 })).status, 400);
+    assert.strictEqual((await me('PUT', 'diary', { day: '__proto__', extra: 5 })).status, 400);
+    assert.strictEqual((await me('PUT', 'diary', { day: today, shoulder: 2 })).status, 403, 'izinsiz omuz kaydı olmaz');
+    await me('PUT', 'shoulder-consent', { allowed: true });
+    assert.strictEqual((await me('PUT', 'diary', { day: today, shoulder: 2 })).training.diary[today].shoulder, 2);
+
+    // Antrenör
+    const admin = (await call('POST', '/api/admin/login', { pin: '2026' })).token;
+    const coach = async (method, part, body) => {
+      const resp = await fetch(`${BASE}/api/admin/profiles/${profile.id}/${part}`, { method, headers: { 'Content-Type': 'application/json', 'x-admin-token': admin }, body: body ? JSON.stringify(body) : undefined });
+      return { status: resp.status, ...(await resp.json()) };
+    };
+    assert.strictEqual((await call('GET', `/api/admin/profiles/${profile.id}/training`)).status, 401);
+    let cv = await coach('GET', 'training');
+    assert.strictEqual(cv.status, 200);
+    assert.ok(!JSON.stringify(cv).includes('"shoulder"') && !('pulse' in cv.athlete.sessions[0]), 'paylaşılmayan omuz antrenöre gitmez');
+    assert.ok(!cv.planDraft.some((t) => t.drill === 'lightWeek'), 'taslak omuz bilgisini ele vermez');
+    await me('PUT', 'shoulder-consent', { allowed: true, share: true });
+    cv = await coach('GET', 'training');
+    assert.strictEqual(cv.athlete.diary[today].shoulder, 2);
+    assert.ok(cv.planDraft.some((t) => t.drill === 'lightWeek'));
+
+    // Müsabaka
+    assert.strictEqual((await me('PUT', 'event', { name: 'Bölge', date: '2020-01-01', disciplineId: 'recurve_outdoor' })).status, 400);
+    assert.strictEqual((await me('PUT', 'event', { name: 'Bölge', date: R.dayOf(Date.now() + 12 * DAY), disciplineId: '__proto__' })).status, 400);
+    view = await me('PUT', 'event', { name: ' Bölge  Kupası ', date: R.dayOf(Date.now() + 12 * DAY), disciplineId: 'recurve_outdoor', target: '600' });
+    assert.deepStrictEqual([view.training.event.name, view.training.event.target], ['Bölge Kupası', 600]);
+
+    // Plan: taslak, sporcunun işareti, antrenör onayı
+    let { plan } = (await me('POST', 'plan', {})).training;
+    assert.strictEqual(plan.status, 'draft');
+    const task = plan.tasks.find((t) => !t.strength);
+    assert.strictEqual((await me('PUT', `plan/tasks/${task.id}`, { done: 1 })).training.plan.tasks.find((t) => t.id === task.id).done, 1);
+    assert.strictEqual((await me('PUT', `plan/tasks/${task.id}`, { done: 99 })).status, 400);
+    assert.strictEqual((await me('PUT', 'plan/tasks/yok', { done: 1 })).status, 404);
+    const list = async () => (await (await fetch(`${BASE}/api/admin/profiles`, { headers: { 'x-admin-token': admin } })).json()).profiles[0].flags;
+    assert.deepStrictEqual(await list(), ['Plan onay bekliyor', 'Müsabakaya 12 gün']);
+    assert.strictEqual((await coach('PUT', 'plan', { tasks: [] })).status, 400);
+    const strength = { drill: 'bowRaise', title: 'Yay kaldırma', detail: '', target: 2 };
+    cv = await coach('PUT', 'plan', { tasks: [{ ...task, target: 3 }, strength], note: 'Acele etme' });
+    ({ plan } = cv.athlete);
+    assert.deepStrictEqual([plan.status, plan.note, plan.tasks[0].done, plan.tasks[0].target, plan.tasks[1].strength], ['approved', 'Acele etme', 1, 3, true]);
+    assert.strictEqual((await me('POST', 'plan', {})).status, 409, 'onaylı planı sporcu ezemez');
+    assert.strictEqual((await me('PUT', `plan/tasks/${plan.tasks[1].id}`, { done: 1 })).status, 200, 'onaydan sonra güç çalışması açılır');
+
+    // Öneri onayı ve not
+    assert.strictEqual((await coach('PUT', 'advice', { sessionId: saved.id, status: 'note', note: ' ' })).status, 400);
+    assert.strictEqual((await coach('PUT', 'advice', { sessionId: '__proto__', status: 'approved' })).status, 404);
+    await coach('PUT', 'advice', { sessionId: saved.id, status: 'approved', title: 'Nişangâhı sağa al', note: 'Yavaş yap' });
+    view = await me('GET', 'me');
+    assert.deepStrictEqual([view.training.advice.status, view.training.advice.note], ['approved', 'Yavaş yap']);
+
+    // İzin kalkınca omuz kayıtları silinir, ok sayısı kalır; yay kartında yeni ok takımı
+    view = await me('PUT', 'shoulder-consent', { allowed: false });
+    assert.deepStrictEqual(view.training.diary[today], { extra: 40 });
+    const bow = (await me('PUT', 'bows/recurve', { values: { nockHeight: 5 }, newArrowSet: true })).bows.recurve;
+    assert.ok(bow.arrowSetAt);
+    assert.strictEqual((await me('PUT', 'bows/recurve', { values: { nockHeight: 6 } })).bows.recurve.arrowSetAt, bow.arrowSetAt);
+    assert.strictEqual((await call('DELETE', '/api/profile/event', null, 'yok')).status, 401);
+    assert.strictEqual((await me('DELETE', 'event')).training.event, null);
+  } finally {
+    socket.close();
+    server.kill();
+  }
+}
+
+(async () => {
+  testLoad();
+  testPlan();
+  testForecast();
+  testWind();
+  testArrows();
+  await testServer();
+  console.log('Antrenman, plan, müsabaka ve antrenör ekranı testleri geçti.');
+  process.exit(0);
+})().catch((err) => {
+  console.error(err);
+  process.exit(1);
+});
