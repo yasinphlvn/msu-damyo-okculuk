@@ -19,6 +19,7 @@
   <link rel="stylesheet" href="/css/duel.css" />
   <link rel="stylesheet" href="/css/shot-clock.css" />
   <link rel="stylesheet" href="/css/bow-lab.css" />
+  <link rel="stylesheet" href="/css/announcements.css" />
   <link rel="apple-touch-icon" href="/img/icon-192.png" />
 </head>
 <body>
@@ -62,6 +63,7 @@
 
       <header class="menu-bar">
         <span class="live-status-tag"><span class="live-dot"></span><span id="entry-live-count">Canlı Sistem Hazır</span></span>
+        <button type="button" class="icon-btn open-announcements hidden" aria-label="Duyurular"></button>
         <button type="button" class="icon-btn sound-toggle" aria-label="Sesi aç veya kapat"><svg class="ico" aria-hidden="true"><use href="/img/icons.svg#sound-on"/></svg></button>
       </header>
 
@@ -192,6 +194,7 @@
             <strong id="ath-name-display">—</strong>
             <span><b id="ath-mode-badge" class="hud-mode">Müsabaka</b> <span id="ath-disc-badge"></span></span>
           </div>
+          <button type="button" class="icon-btn open-announcements hidden" aria-label="Duyurular"></button>
           <button type="button" class="icon-btn sound-toggle" aria-label="Sesi aç veya kapat"><svg class="ico" aria-hidden="true"><use href="/img/icons.svg#sound-on"/></svg></button>
           <button type="button" id="clock-toggle" class="icon-btn hidden" aria-label="Resmî atış süresi" aria-pressed="false"><svg class="ico" aria-hidden="true"><use href="/img/icons.svg#timer"/></svg></button>
           <button type="button" id="switch-session-btn" class="icon-btn" aria-label="Çıkış yap veya kartı değiştir"><svg class="ico" aria-hidden="true"><use href="/img/icons.svg#exit"/></svg></button>
@@ -651,6 +654,25 @@
     </div>
   </div>
 
+  <!-- Announcements from the admin -->
+  <div id="announcement-banner" class="ann-banner hidden" role="status">
+    <button type="button" id="announcement-banner-open">
+      <svg class="ico" aria-hidden="true"><use href="/img/icons.svg#bell"/></svg>
+      <span><small id="announcement-banner-kicker"></small><strong id="announcement-banner-title"></strong></span>
+      <b>Oku</b>
+    </button>
+    <button type="button" id="announcement-banner-later" aria-label="Sonra oku">✕</button>
+  </div>
+  <div id="announcements" class="bow-lab hidden" role="dialog" aria-modal="true" aria-labelledby="announcements-title">
+    <div class="lab-body">
+      <div class="lab-head">
+        <h2 id="announcements-title">Duyurular</h2>
+        <button type="button" id="announcements-close" class="icon-btn" aria-label="Kapat">✕</button>
+      </div>
+      <ul id="announcement-list" class="ann-list"></ul>
+    </div>
+  </div>
+
   <div id="clock-full" class="sc-full hidden" role="dialog" aria-modal="true" aria-label="Resmî atış süresi">
     <div id="clock-full-stage"></div>
     <div id="clock-full-actions" class="sc-full-actions"></div>
@@ -676,6 +698,7 @@
   <script src="/js/shot-view.js"></script>
   <script src="/js/bow-lab.js"></script>
   <script src="/js/training-lab.js"></script>
+  <script src="/js/announcements.js"></script>
   <script src="/js/app.js"></script>
 </body>
 </html>
