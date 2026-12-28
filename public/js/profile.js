@@ -306,6 +306,7 @@
       $('watch-status').textContent = watch.pulseConsent
         ? 'Saatin bağlı. Antrenman, müsabaka, düello ve elemede puanın ve nabzın kaydediliyor.'
         : 'Saatin bağlı. Yalnızca puanın kaydediliyor, nabız kaydı kapalı.';
+      $('watch-outdated').classList.toggle('hidden', !watch.outdated);
       $('watch-consent-btn').textContent = watch.pulseConsent ? 'Nabız Kaydını Kapat' : 'Nabız Kaydına İzin Ver';
     }
 

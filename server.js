@@ -2939,6 +2939,14 @@ const watch = mountWatchRoutes(app, {
   store: profileStore,
   disciplines: DISCIPLINES,
   getAthlete: (id) => state.athletes[id],
+  getAthletesOf: (profileId) => Object.values(state.athletes).filter((a) => a.profileId === profileId),
+  isPhoneOnline: isAthleteOnline,
+  duels: duelManager,
+  rivalsOf: (me) =>
+    Object.values(state.athletes)
+      .filter((a) => a.profileId !== me.profileId && a.disciplineId === me.disciplineId && (isAthleteOnline(a.id) || watch.isActive(a.id)))
+      .map((a) => ({ id: a.id, name: a.name, inDuel: duelManager.isDueling(a.id) }))
+      .sort((a, b) => a.inDuel - b.inDuel || a.name.localeCompare(b.name, 'tr')),
   shownScore: penaltyStore.shownScore,
   matches: createWatchMatches({
     engine: matchEngine,
@@ -2965,6 +2973,12 @@ app.get('/admin', (req, res) => {
 });
 
 /** Saves one end; phone (socket) and watch (HTTP) share it. The caller has already checked ownership. */
+/** The paired watch shows the card its owner last used on a phone. */
+function followOnWatch(athlete) {
+  const profile = profileStore.getById(athlete.profileId);
+  if (profile) profile.activeCardId = athlete.id;
+}
+
 function submitEnd(athlete, payload) {
   // The phone resends an end when the reply got lost: never count it twice
   const clientEndId = typeof payload.clientEndId === 'string' ? payload.clientEndId.slice(0, 64) : '';
@@ -3229,7 +3243,7 @@ io.on('connection', (socket) => {
       }
 
       if (!athlete.profileId) scoreGuard.claimCard(athlete, deviceKey);
-      if (profile) profile.activeCardId = athlete.id; // the card a paired watch writes to
+      followOnWatch(athlete);
 
       // Bind socket presence
       if (boundAthleteId && boundAthleteId !== athlete.id) {
@@ -3296,6 +3310,7 @@ io.on('connection', (socket) => {
         const data = payload || {};
         const athlete = state.athletes[data.athleteId];
         if (!athlete || editorOf(athlete, data) !== 'athlete') return reply({ ok: false, error: NOT_OWNER_ERROR });
+        followOnWatch(athlete);
         action(athlete, data);
         return reply({ ok: true });
       } catch (err) {
@@ -3358,6 +3373,7 @@ io.on('connection', (socket) => {
         return;
       }
 
+      followOnWatch(athlete);
       const result = submitEnd(athlete, payload);
       if (typeof ack === 'function') ack(result);
     } catch (err) {

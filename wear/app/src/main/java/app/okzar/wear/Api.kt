@@ -21,6 +21,12 @@ class Api(private val site: String, private val token: String?) {
     fun state(seen: String?): JSONObject =
         request("GET", "/api/watch/state" + if (seen == null) "" else "?seen=$seen", null)
 
+    fun rivals(): JSONObject = request("GET", "/api/watch/rivals", null)
+
+    /** Düello daveti: invite, accept, decline veya cancel. */
+    fun duel(action: String, key: String? = null, id: String? = null): JSONObject =
+        request("POST", "/api/watch/duel", JSONObject().put("action", action).also { if (key != null) it.put(key, id) })
+
     /** Sıralı atışta okun atıldığını bildirir, süre rakibe geçer. */
     fun shot(clock: Clock): JSONObject =
         request("POST", "/api/watch/shot", JSONObject().put("clockId", clock.id).put("remainingMs", clock.remainingMs))
