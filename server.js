@@ -2944,7 +2944,7 @@ const watch = mountWatchRoutes(app, {
   duels: duelManager,
   rivalsOf: (me) =>
     Object.values(state.athletes)
-      .filter((a) => a.id !== me.id && a.disciplineId === me.disciplineId && (isAthleteOnline(a.id) || watch.isActive(a.id)))
+      .filter((a) => a.profileId !== me.profileId && a.disciplineId === me.disciplineId && (isAthleteOnline(a.id) || watch.isActive(a.id)))
       .map((a) => ({ id: a.id, name: a.name, inDuel: duelManager.isDueling(a.id) }))
       .sort((a, b) => a.inDuel - b.inDuel || a.name.localeCompare(b.name, 'tr')),
   shownScore: penaltyStore.shownScore,

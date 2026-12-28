@@ -267,9 +267,13 @@ async function run() {
   const theirSocket = connect();
   await emit(theirSocket, 'athlete:join', { ...board, mode: 'competition', profileToken: mert });
   const duelCall = (token, body) => call('POST', '/api/watch/duel', { token, body });
+  const ownTab = connect();
+  await emit(ownTab, 'athlete:join', board);
+  await emit(phone, 'athlete:join', { ...board, mode: 'competition' });
   const { rivals } = await call('GET', '/api/watch/rivals', { token: watch });
   assert.ok(rivals.some((r) => r.id === rival.id && !r.inDuel));
-  assert.ok(!rivals.some((r) => r.id === comp.id));
+  assert.ok(!rivals.some((r) => r.name === 'Deniz Demir'), 'Kendi kartları rakip sayılmaz');
+  ownTab.disconnect();
   view = await duelCall(watch, { action: 'invite', opponentId: rival.id });
   assert.deepStrictEqual([view.status, view.duel.outgoing.name], [200, 'Mert Kaya']);
   let theirView = await call('GET', '/api/watch/state', { token: mertWatch });
