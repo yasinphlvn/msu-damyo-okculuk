@@ -65,11 +65,14 @@
   const LIGHT = { prepare: 'red', shoot: 'green', warning: 'yellow', wait: 'red', score: 'red', halt: 'red', idle: 'off' };
 
   /** Ok toplama: sıradaki seri kendiliğinden başlayana kadar. */
-  function collectTexts({ collecting: { hold, missing }, end, kind }, { seconds }) {
-    const next = `${end + 1}. ${kind === 'qualification' ? 'seri' : 'set'}`;
+  function collectTexts({ collecting: { hold, missing, onBreak, allIn }, end, kind }, { seconds }) {
+    const next = `${end + 1}. ${['qualification', 'training'].includes(kind) ? 'seri' : 'set'}`;
     const names = missing.slice(0, 2).join(', ') + (missing.length > 2 ? ` ve ${missing.length - 2} kişi daha` : '');
+    if (kind === 'training' && hold === 'scores') return ['Puanını gir', `Sonra ${next} başlar.`];
     if (hold === 'judge') return ['Bekleyin', `${next} hakemin işaretiyle başlayacak.`];
     if (hold) return ['Puan bekleniyor', names];
+    if (onBreak) return seconds <= 60 ? ['Ara bitiyor', `${next} birazdan başlıyor.`] : ['Ara', `Sonra ${next} başlayacak.`];
+    if (kind === 'training') return ['Okları topla', allIn ? `Sonra ${next}` : 'Puanını gir'];
     if (missing.length) return ['Okları toplayın', `Puan bekleniyor: ${names}`];
     return seconds <= 30 ? ['Hedeften dönün', `${next} birazdan başlıyor.`] : ['Okları toplayın', `Sonra ${next} başlayacak.`];
   }
@@ -310,5 +313,15 @@
     return duels.at(-1) || range;
   }
 
-  window.ShotClock = { sync, read, isOver, follow, stage, strip, keepAwake, signalKind, setSignalKind, pickPublic };
+  const minutesText = (sec) => `${String(sec / 60).replace('.', ',')} dk`;
+
+  /** Ok toplama süresini yarım dakikalık adımlarla değiştiren satır */
+  const collectStepper = (sec, attr) => `
+    <div class="collect-step"><span>Ok toplama süresi</span>
+      <button type="button" class="icon-btn" ${attr}="collect" data-seconds="${sec - 30}" ${sec <= 30 ? 'disabled' : ''} aria-label="Yarım dakika azalt">−</button>
+      <b>${minutesText(sec)}</b>
+      <button type="button" class="icon-btn" ${attr}="collect" data-seconds="${sec + 30}" ${sec >= 1800 ? 'disabled' : ''} aria-label="Yarım dakika artır">+</button>
+    </div>`;
+
+  window.ShotClock = { collectStepper, minutes, sync, read, isOver, follow, stage, strip, keepAwake, signalKind, setSignalKind, pickPublic };
 })();

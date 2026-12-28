@@ -10,9 +10,10 @@
   const { icon } = window.UI;
   const $ = (id) => document.getElementById(id);
   const PREF_KEY = 'okzar_training_clock';
+  const COLLECT_KEY = 'okzar_collect_sec';
   const DUEL_END_MS = 3500; // "Atış bitti" ekranı bu kadar durur, sonra puan tuşları gelir
 
-  const A = { opts: null, main: null, duel: null, canStartDuel: false, drawn: {} };
+  const A = { opts: null, main: null, duel: null, canStartDuel: false, drawn: {}, collectSec: 90 };
 
   function wantsTraining() {
     try {
@@ -29,6 +30,26 @@
       // gizli sekmede seçim saklanmaz
     }
     render();
+  }
+
+  /** Sporcunun antrenmanda seçtiği ok toplama süresi; seçmediyse salonunki */
+  function ownCollectSec() {
+    try {
+      return Number(localStorage.getItem(COLLECT_KEY)) || A.collectSec;
+    } catch {
+      return A.collectSec;
+    }
+  }
+
+  function setCollect(seconds) {
+    try {
+      localStorage.setItem(COLLECT_KEY, String(seconds));
+    } catch {
+      // gizli sekmede seçim saklanmaz
+    }
+    if (A.main?.kind === 'training') send('clock:training', { action: 'collect', seconds });
+    render();
+    A.mainView.update();
   }
 
   function send(event, payload) {
@@ -70,7 +91,11 @@
       const label = clock.alternate ? 'Attım' : waiting ? 'Rakip atıyor' : 'Oklarım Bitti';
       return `${button('shot', label, 'btn-primary', waiting ? 'disabled' : '')}${button('halt', 'Durdur')}`;
     }
-    if (state.phase === 'score') return '';
+    if (state.phase === 'score') {
+      if (!clock.collecting) return '';
+      const { onBreak, canBreak } = clock.collecting;
+      return `${button('next', onBreak ? 'Arayı Atla' : 'Başlat', 'btn-primary')}${canBreak ? button('break', '10 dk Ara') : ''}${button('cancel', 'Bitir')}`;
+    }
     return `${button('halt', 'Durdur')}${button('cancel', 'Vazgeç')}`;
   }
 
@@ -86,6 +111,8 @@
     $('clock-toggle').classList.toggle('hidden', !optional);
     $('clock-toggle').setAttribute('aria-pressed', String(on));
     $('clock-start').classList.toggle('hidden', !on || live);
+    $('training-collect').classList.toggle('hidden', !wantsTraining());
+    draw('training-collect', Clock.collectStepper(ownCollectSec(), 'data-clock'));
     $('training-clock-chips').querySelectorAll('button').forEach((b) => b.classList.toggle('active', (b.dataset.on === '1') === wantsTraining()));
   }
 
@@ -95,21 +122,23 @@
     A.drawStrip(clock, state);
     const own = clock.kind === 'training';
     const shooting = ['shoot', 'warning'].includes(state.phase);
-    draw('athlete-clock-actions', `${own && shooting ? button('shot', 'Bitti', 'btn-primary') : ''}<button type="button" class="icon-btn" data-clock="expand" aria-label="Süreyi tam ekran göster">${icon('screen')}</button>`);
+    draw('athlete-clock-actions', `${own && shooting ? button('shot', 'Bitti', 'btn-primary') : ''}${own && clock.collecting ? button('next', 'Başlat', 'btn-primary') : ''}<button type="button" class="icon-btn" data-clock="expand" aria-label="Süreyi tam ekran göster">${icon('screen')}</button>`);
     if ($('clock-full').classList.contains('hidden')) return;
     A.drawFull(clock, state);
-    draw('clock-full-actions', `${own ? ownActions(clock, state) : ''}${button('collapse', 'Küçült')}`);
+    draw('clock-full-actions', `${own ? Clock.collectStepper(ownCollectSec(), 'data-clock') : ''}${own ? ownActions(clock, state) : ''}${button('collapse', 'Küçült')}`);
   }
 
   // ---- Düello --------------------------------------------------------------
-  function duelSetupHtml() {
-    const { ready, alternate, seconds } = A.duel;
+  function duelSetupHtml(clock, state) {
+    const { ready, alternate, seconds, collectSec } = A.duel;
+    const auto = clock?.collecting && state.running ? `<small>${Clock.minutes(state.seconds)} sonra başlar</small>` : '';
     const order = alternate ? 'Sırayla' : 'Birlikte';
     const detail = alternate ? `Ok başına ${seconds.alternate} saniye` : `Ok başına ${seconds.together} saniye, aynı anda`;
     return `
       <div class="duel-clock-setup">
         ${button('order', `${order} atış<small>${detail}</small>`, 'btn-secondary', 'aria-label="Atış düzenini değiştir"')}
-        ${ready.me ? button('unready', 'Rakip bekleniyor') : button('ready', ready.opponent ? 'Rakip hazır, başlat' : `${icon('timer')} Hazırım`, 'btn-primary')}
+        ${ready.me ? button('unready', 'Rakip bekleniyor') : button('ready', `${ready.opponent ? 'Rakip hazır, başlat' : 'Hazırım'}${auto}`, 'btn-primary')}
+        ${Clock.collectStepper(collectSec, 'data-clock')}
       </div>`;
   }
 
@@ -120,7 +149,7 @@
     if (live) A.drawDuel(clock, state);
     draw('duel-clock-actions', live
       ? `<div class="sc-full-actions">${state.phase === 'wait' ? button('halt', 'Durdur') : ownActions(clock, state, { waiting: A.duel.done.me })}</div>`
-      : A.duel && A.canStartDuel ? duelSetupHtml() : '');
+      : A.duel && A.canStartDuel ? duelSetupHtml(clock, state) : '');
   }
 
   const DUEL_ACTIONS = {
@@ -135,6 +164,12 @@
       return;
     }
     const inDuel = Boolean(btn.closest('#duel-clock'));
+    if (action === 'collect') {
+      const seconds = Number(btn.dataset.seconds);
+      if (inDuel) send('clock:duel', { action, seconds });
+      else setCollect(seconds);
+      return;
+    }
     const payload = DUEL_ACTIONS[action] || { action, arrowsLeft: Number(left) || undefined };
     if (action === 'order') payload.alternate = !A.duel.alternate;
     send(inDuel ? 'clock:duel' : 'clock:training', payload);
@@ -162,7 +197,7 @@
       });
       $('clock-start').addEventListener('click', () => {
         window.ArcherySound.unlock();
-        send('clock:training', { action: 'start' });
+        send('clock:training', { action: 'start', collectSec: ownCollectSec() });
       });
       $('training-clock-chips').addEventListener('click', (e) => {
         const chip = e.target.closest('button');
@@ -173,10 +208,11 @@
     },
     listen(socket) {
       Clock.sync(socket);
-      socket.on('clock:mine', ({ athleteId, main, duel }) => {
+      socket.on('clock:mine', ({ athleteId, main, duel, collectSec }) => {
         if (athleteId !== A.opts.getAthlete()?.id) return;
         A.main = main;
         A.duel = duel;
+        A.collectSec = collectSec;
         A.mainView.set(main, main?.side);
         A.duelView.set(duel?.clock || null, duel?.side);
         render();
