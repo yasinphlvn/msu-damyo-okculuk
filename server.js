@@ -16,6 +16,7 @@ const { createDuelManager } = require('./lib/duels');
 const { createShotClock, collectSeconds } = require('./lib/shot-clock');
 const { sortWithPlot } = require('./lib/arrow-plot');
 const { mountTrainingRoutes } = require('./lib/training');
+const { createPenaltyStore, mergePenalties } = require('./lib/penalties');
 const { mountPhotoRoutes, photoUrl } = require('./lib/profile-photos');
 const { mountAnnouncements, mergeAnnouncements } = require('./lib/announcements');
 
@@ -241,6 +242,7 @@ function createDefaultState() {
     archives: [], // historical archived sessions
     brackets: {}, // bracketId -> elimination bracket (kept until Admin deletes it)
     duels: {}, // duelId -> athlete-vs-athlete duel (deleted 24h after the last move)
+    penalties: {}, // penaltyId -> penalty points owed by an athlete (kept after approval as a record)
     profiles: {}, // profileId -> registered athlete account + session summaries (never auto-deleted)
     announcements: {}, // announcementId -> notice from the Admin to everyone or to chosen athletes
     syncLogs: [], // last 25 Google Drive sync logs
@@ -273,6 +275,13 @@ const profileStore = createProfileStore({
     if (state.settings.driveAutoSync) scheduleDriveAutoSync('profile_changed');
     else if (state.settings.driveWebhookUrl) syncToGoogleDrive('profile_changed').catch(() => {});
   },
+  normalizeNameKey,
+});
+
+const penaltyStore = createPenaltyStore({
+  getPenalties: () => state.penalties,
+  getAthletes: () => state.athletes,
+  getProfile: (id) => (id && state.profiles[id]) || null,
   normalizeNameKey,
 });
 
@@ -353,6 +362,8 @@ function upsertHistoryFromAthlete(athlete, status = 'active', sessionTitleOverri
   if (profileId) rec.profileId = profileId;
   const corrections = athlete.corrections || existing?.corrections;
   if (corrections) rec.corrections = [...corrections];
+  const penaltyPoints = penaltyStore.deductionOf(rec.id);
+  if (penaltyPoints) rec.penaltyPoints = penaltyPoints;
   recomputeAthleteStats(rec);
   state.history[rec.id] = rec;
   profileStore.recordSession(rec);
@@ -397,6 +408,7 @@ function loadDatabase() {
         syncLogs: Array.isArray(parsed.syncLogs) ? parsed.syncLogs : [],
         profiles: parsed.profiles && typeof parsed.profiles === 'object' ? parsed.profiles : {},
         brackets: parsed.brackets && typeof parsed.brackets === 'object' ? parsed.brackets : {},
+        penalties: parsed.penalties && typeof parsed.penalties === 'object' ? parsed.penalties : {},
         duels: parsed.duels && typeof parsed.duels === 'object' ? parsed.duels : {},
         announcements: mergeAnnouncements({}, parsed.announcements),
       };
@@ -592,10 +604,14 @@ function isAthleteOnline(athleteId) {
 }
 
 function buildRankedList(mode, disciplineId) {
-  const list = Object.values(state.athletes).filter(
-    (a) => a.mode === mode && a.disciplineId === disciplineId
-  );
-  list.sort(compareAthletesWA);
+  // Points that paid off a penalty do not count, and an athlete with an open penalty has no rank
+  const list = Object.values(state.athletes)
+    .filter((a) => a.mode === mode && a.disciplineId === disciplineId)
+    .map((a) => {
+      const penalty = penaltyStore.infoFor(a);
+      return { ...a, totalScore: penaltyStore.netScore(a), penalty, held: penaltyStore.isHeld(penalty) };
+    });
+  list.sort((a, b) => a.held - b.held || compareAthletesWA(a, b));
 
   let currentRank = 0;
   let prev = null;
@@ -614,7 +630,8 @@ function buildRankedList(mode, disciplineId) {
       mode: athlete.mode,
       disciplineId: athlete.disciplineId,
       disciplineShort: disc.shortName,
-      rank: currentRank,
+      rank: athlete.held ? null : currentRank,
+      penalty: athlete.penalty,
       totalScore: athlete.totalScore,
       firstHalfScore: athlete.firstHalfScore,
       secondHalfScore: athlete.secondHalfScore,
@@ -683,6 +700,7 @@ function getAthleteRankInfo(athleteId) {
   return {
     rank: found ? found.rank : null,
     totalInDiscipline: list.length,
+    penalty: penaltyStore.privateInfoFor(athlete),
   };
 }
 
@@ -732,6 +750,7 @@ function buildSheetRow(rec, activeRank = null) {
   const endsSummary = (rec.ends || [])
     .map((e) => `S${e.endNumber}:[${e.arrows.join(',')}]=(${e.endTotal}) [${formatDateTimeTR(e.recordedAt)}]`)
     .join(' | ');
+  const penaltyPoints = rec.penaltyPoints || 0;
   const isActive = activeRank !== null;
   return {
     sessionTitle: `${rec.sessionTitle || state.settings.sessionTitle}${isActive ? '' : ' [Arşiv]'}`,
@@ -746,7 +765,7 @@ function buildSheetRow(rec, activeRank = null) {
     rank: isActive ? activeRank : 'Arşiv',
     name: rec.name,
     rankTitle: rec.rankTitle || '',
-    totalScore: rec.totalScore || 0,
+    totalScore: Math.max(0, (rec.totalScore || 0) - penaltyPoints),
     firstHalf: rec.firstHalfScore || 0,
     secondHalf: rec.secondHalfScore || 0,
     tensAndXs: rec.tensAndXs || 0,
@@ -755,7 +774,7 @@ function buildSheetRow(rec, activeRank = null) {
     endsCompleted: rec.endsCompleted || 0,
     averagePerArrow: rec.averagePerArrow || 0,
     bestEnd: rec.bestEndScore || 0,
-    endsSummary,
+    endsSummary: penaltyPoints ? `CEZA -${penaltyPoints} (atılan ${rec.totalScore}) | ${endsSummary}` : endsSummary,
   };
 }
 
@@ -816,6 +835,7 @@ function buildCloudSnapshot(triggerReason = 'auto') {
       profiles: state.profiles,
       brackets: state.brackets,
       duels: state.duels,
+      penalties: state.penalties,
       announcements: state.announcements,
     },
   };
@@ -1039,6 +1059,7 @@ async function restoreFromGoogleDrive(options = {}) {
     profileStore.mergeFrom(b.profiles);
     state.brackets = mergeBrackets(state.brackets, b.brackets);
     state.duels = mergeBrackets(state.duels, b.duels);
+    state.penalties = mergePenalties(state.penalties, b.penalties);
     state.announcements = mergeAnnouncements(state.announcements, b.announcements);
     broadcastBrackets();
 
@@ -1450,6 +1471,23 @@ function requireAdmin(req, res, next) {
   return next();
 }
 
+/** Call after an athlete's ends changed and before the card is copied to the history. */
+function settlePenalties(athlete) {
+  const cardIds = penaltyStore.settle(athlete);
+  if (cardIds.length) penaltyChanged(cardIds);
+}
+
+function penaltyChanged(cardIds) {
+  for (const id of cardIds) {
+    const card = state.athletes[id];
+    if (!card) continue;
+    upsertHistoryFromAthlete(card);
+    io.to(athleteRoom(id)).emit('penalty:mine', { athleteId: id, penalty: penaltyStore.privateInfoFor(card) });
+  }
+  io.to('admins').emit('admin:penalties', penaltyStore.adminList());
+  watch.clockChanged(); // a waiting watch shows the new score at once
+}
+
 function broadcastLeaderboards() {
   const data = buildAllLeaderboards();
   io.emit('leaderboards:update', data);
@@ -1689,10 +1727,11 @@ app.get('/api/athletes/:id', (req, res) => {
     return res.status(404).json({ ok: false, error: 'Sporcu kaydı bulunamadı.' });
   }
   const { ownerKeyHash, ...publicAthlete } = athlete;
+  const rankInfo = { ...getAthleteRankInfo(athlete.id), penalty: penaltyStore.infoFor(athlete) }; // no reasons in public
   return res.json({
     ok: true,
     athlete: { ...publicAthlete, deviceLocked: Boolean(ownerKeyHash) },
-    rankInfo: getAthleteRankInfo(athlete.id),
+    rankInfo,
   });
 });
 
@@ -2639,6 +2678,7 @@ app.get('/api/admin/export/csv', requireAdmin, (req, res) => {
     'Ok Ortalaması',
     'En İyi Seri',
     'Seri Detayları (Tarih/Saatli)',
+    'Ceza Puanı',
   ];
 
   const escapeCsv = (val) => {
@@ -2672,7 +2712,7 @@ app.get('/api/admin/export/csv', requireAdmin, (req, res) => {
           mode === 'competition' ? 'Müsabaka' : 'Antrenman',
           disc.name,
           disc.distance,
-          r.rank,
+          r.rank ?? 'Cezalı',
           r.name,
           r.rankTitle || '',
           r.totalScore,
@@ -2685,6 +2725,7 @@ app.get('/api/admin/export/csv', requireAdmin, (req, res) => {
           r.averagePerArrow,
           r.bestEndScore,
           endsStr,
+          r.penalty?.deducted ? -r.penalty.deducted : 0,
         ];
         lines.push(row.map(escapeCsv).join(';'));
       }
@@ -2729,9 +2770,10 @@ function bracketRoute(handler) {
 
 app.post('/api/admin/brackets', requireAdmin, bracketRoute((req) => {
   const { disciplineId, size, firstTarget } = req.body || {};
-  const ranked = DISCIPLINES[disciplineId]
+  const shot = DISCIPLINES[disciplineId]
     ? buildRankedList('competition', disciplineId).filter((r) => r.arrowsShot > 0)
     : [];
+  const ranked = shot.filter((r) => r.rank !== null);
   const cut = Number(size);
   const bracket = matchEngine.create({
     disciplineId,
@@ -2741,7 +2783,11 @@ app.post('/api/admin/brackets', requireAdmin, bracketRoute((req) => {
     title: state.settings.sessionTitle,
   });
   state.brackets[bracket.id] = bracket;
-  return { id: bracket.id, tieAtCut: ranked.length > cut && ranked[cut - 1].rank === ranked[cut].rank };
+  return {
+    id: bracket.id,
+    tieAtCut: ranked.length > cut && ranked[cut - 1].rank === ranked[cut].rank,
+    penalized: shot.filter((r) => r.rank === null).map((r) => r.name),
+  };
 }));
 
 app.put('/api/admin/brackets/:id/matches/:matchId', requireAdmin, bracketRoute((req, bracket) => {
@@ -2756,6 +2802,50 @@ app.delete('/api/admin/brackets/:id', requireAdmin, bracketRoute((req) => {
   delete state.brackets[req.params.id];
 }));
 
+// Penalty points: the athlete shoots the debt off, then only the admin can return them to normal results
+function penaltyRoute(handler) {
+  return (req, res) => {
+    try {
+      const cardIds = handler(req);
+      // Records whose card has already left the scoreboard
+      for (const rec of Object.values(state.history)) {
+        const points = penaltyStore.deductionOf(rec.id);
+        if (points) rec.penaltyPoints = points;
+        else delete rec.penaltyPoints;
+      }
+      penaltyChanged(cardIds);
+      saveDatabaseNow();
+      broadcastLeaderboards();
+      scheduleDriveAutoSync('penalty_changed');
+      return res.json({ ok: true, penalties: penaltyStore.adminList() });
+    } catch (err) {
+      if (!err.status) console.error('[PENALTY]', err.message);
+      return res.status(err.status || 500).json({ ok: false, error: err.status ? err.message : 'Ceza işlemi tamamlanamadı.' });
+    }
+  };
+}
+
+app.get('/api/admin/penalties', requireAdmin, (req, res) => {
+  res.json({
+    ok: true,
+    penalties: penaltyStore.adminList(),
+    profiles: Object.values(state.profiles).map((p) => ({ id: p.id, name: p.name })),
+  });
+});
+
+app.post('/api/admin/penalties', requireAdmin, penaltyRoute((req) => penaltyStore.cardIdsOf(penaltyStore.give(req.body || {}))));
+
+app.post('/api/admin/penalties/:id/approve', requireAdmin, penaltyRoute((req) =>
+  penaltyStore.cardIdsOf(penaltyStore.close(req.params.id, 'approved'))
+));
+
+// Cancelling gives back the points that had already gone to the debt
+app.post('/api/admin/penalties/:id/cancel', requireAdmin, penaltyRoute((req) => {
+  const cardIds = penaltyStore.cardIdsOf(penaltyStore.close(req.params.id, 'cancelled'));
+  for (const id of cardIds) penaltyStore.settle(state.athletes[id]); // they may pay another open penalty now
+  return cardIds;
+}));
+
 // JSON backup import
 app.post('/api/admin/import/json', requireAdmin, (req, res) => {
   const backup = req.body?.backupState || req.body;
@@ -2765,6 +2855,7 @@ app.post('/api/admin/import/json', requireAdmin, (req, res) => {
   profileStore.mergeFrom(backup.profiles);
   state.brackets = mergeBrackets(state.brackets, backup.brackets);
   state.duels = mergeBrackets(state.duels, backup.duels);
+  state.penalties = mergePenalties(state.penalties, backup.penalties);
   state.announcements = mergeAnnouncements(state.announcements, backup.announcements);
   broadcastBrackets();
   state.athletes = backup.athletes;
@@ -2848,6 +2939,7 @@ const watch = mountWatchRoutes(app, {
   store: profileStore,
   disciplines: DISCIPLINES,
   getAthlete: (id) => state.athletes[id],
+  shownScore: penaltyStore.shownScore,
   matches: createWatchMatches({
     engine: matchEngine,
     getDuels: () => state.duels,
@@ -2920,6 +3012,7 @@ function submitEnd(athlete, payload) {
   });
   athlete.updatedAt = new Date().toISOString();
   recomputeAthleteStats(athlete);
+  settlePenalties(athlete);
   upsertHistoryFromAthlete(athlete, 'active', state.settings.sessionTitle);
 
   const newRankInfo = getAthleteRankInfo(athlete.id);
@@ -2937,7 +3030,7 @@ function submitEnd(athlete, payload) {
     endNumber: lastEnd.endNumber,
     arrows: lastEnd.arrows,
     endTotal: lastEnd.endTotal,
-    totalScore: athlete.totalScore,
+    totalScore: penaltyStore.shownScore(athlete),
     isPerfectEnd,
     at: athlete.updatedAt,
   });
@@ -3152,6 +3245,7 @@ io.on('connection', (socket) => {
       onlineAthletes.get(athlete.id).add(socket.id);
       socket.join(athleteRoom(athlete.id));
 
+      settlePenalties(athlete); // a guest card that just moved into a profile takes its penalty along
       upsertHistoryFromAthlete(athlete, 'active', state.settings.sessionTitle);
       saveDatabaseNow();
       broadcastLeaderboards();
@@ -3331,6 +3425,7 @@ io.on('connection', (socket) => {
       };
       athlete.updatedAt = new Date().toISOString();
       recomputeAthleteStats(athlete);
+      settlePenalties(athlete);
       upsertHistoryFromAthlete(athlete, 'active', state.settings.sessionTitle);
 
       saveDatabaseNow();
@@ -3376,6 +3471,7 @@ io.on('connection', (socket) => {
       scoreGuard.recordCorrection(athlete, { action: 'delete', endNumber, before: removed.arrows, after: null, by: editor });
       athlete.updatedAt = new Date().toISOString();
       recomputeAthleteStats(athlete);
+      settlePenalties(athlete);
       upsertHistoryFromAthlete(athlete, 'active', state.settings.sessionTitle);
       saveDatabaseNow();
       broadcastLeaderboards();

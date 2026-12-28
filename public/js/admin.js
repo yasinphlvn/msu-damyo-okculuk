@@ -288,6 +288,8 @@
     els.paneProfiles.classList.toggle('hidden', tabName !== 'profiles');
     els.paneBrackets.classList.toggle('hidden', tabName !== 'brackets');
     $('adm-pane-clock').classList.toggle('hidden', tabName !== 'clock');
+    $('adm-pane-penalties').classList.toggle('hidden', tabName !== 'penalties');
+    if (tabName === 'penalties') window.ArcheryAdminPenalties.load();
     $('adm-pane-announcements').classList.toggle('hidden', tabName !== 'announcements');
     if (tabName === 'announcements') window.AdminAnnouncements.load();
     if (tabName === 'profiles') loadProfiles();
@@ -402,10 +404,10 @@
         const tsRef = r.updatedAt || r.createdAt;
         return `
           <tr>
-            <td class="mono" style="font-weight:800; color:var(--gold-300);">#${r.rank}</td>
+            <td class="mono" style="font-weight:800; color:var(--gold-300);">${r.rank ? `#${r.rank}` : '—'}</td>
             <td>
               <span class="online-dot ${r.online ? 'on' : ''}"></span>
-              <strong>${window.UI.rowPhotoHtml(r)}${escapeHtml(r.name)}</strong>
+              <strong>${window.UI.rowPhotoHtml(r)}${escapeHtml(r.name)}</strong>${window.Penalty.badge(r.penalty)}
               ${r.rankTitle ? `<div style="font-size:0.72rem; color:var(--text-muted); margin-left:14px;">${escapeHtml(r.rankTitle)}</div>` : ''}
             </td>
             <td><span class="badge badge-disc">${escapeHtml(r.disciplineShort)}</span></td>
@@ -413,7 +415,7 @@
             <td>${lastArrows}</td>
             <td class="mono">${r.tensAndXs} / ${r.xs}</td>
             <td class="mono">${r.averagePerArrow.toFixed(2)}</td>
-            <td class="mono" style="font-size:1rem; font-weight:800; color:var(--gold-300);">${r.totalScore}</td>
+            <td class="mono" style="font-size:1rem; font-weight:800; color:var(--gold-300);">${window.Penalty.score(r)}</td>
             <td class="mono" style="font-size:0.73rem; color:var(--text-secondary); white-space:nowrap;">
               <div>${formatDateTR(tsRef)}</div>
               <div style="color:var(--gold-300);">${formatTimeTR(tsRef)}</div>
@@ -582,19 +584,24 @@
     for (const id of shown) {
       window.UI.renderRows(
         els.projectorGrid.querySelector(`[data-disc="${id}"]`),
-        (boards[id] || [])
-          .slice(0, 8)
+        projectorRows(boards[id] || [])
           .map(
             (r) => `
-            <li class="row" data-id="${escapeHtml(r.id)}">
-              <span class="row-rank">${r.rank}</span>
-              <span class="row-main"><strong>${window.UI.rowPhotoHtml(r)}${escapeHtml(r.name)}</strong><small><span>Seri ${r.endsCompleted}</span><span>10+X ${r.tensAndXs}</span><span>X ${r.xs}</span><span>Ort ${r.averagePerArrow.toFixed(2)}</span></small></span>
-              <span class="row-score">${r.totalScore}</span>
+            <li class="row ${window.Penalty.rowClass(r)}" data-id="${escapeHtml(r.id)}">
+              <span class="row-rank">${window.Penalty.rank(r)}</span>
+              <span class="row-main"><strong>${window.UI.rowPhotoHtml(r)}${escapeHtml(r.name)}${window.Penalty.badge(r.penalty)}</strong><small><span>Seri ${r.endsCompleted}</span><span>10+X ${r.tensAndXs}</span><span>X ${r.xs}</span><span>Ort ${r.averagePerArrow.toFixed(2)}</span></small></span>
+              <span class="row-score">${window.Penalty.score(r)}</span>
             </li>`
           )
           .join('') || '<li class="empty-state">Henüz atış yok</li>'
       );
     }
+  }
+
+  /** İlk 8 satır; cezalılar listenin sonunda olduğu için en çok ikisine yer ayrılır. */
+  function projectorRows(list) {
+    const held = list.filter((r) => window.Penalty.isHeld(r.penalty)).slice(0, 2);
+    return [...list.filter((r) => r.rank).slice(0, 8 - held.length), ...held];
   }
 
   // ==========================================================================
@@ -638,7 +645,7 @@
       els.inspSubtitle.textContent = `${ath.mode === 'competition' ? '🏆 Müsabaka' : '🎯 Antrenman'} • ${disc?.name || ath.disciplineId} • Sıra: #${data.rankInfo?.rank || '-'}/${data.rankInfo?.totalInDiscipline || '-'} • Kayıt: ${formatDateTimeTR(ath.createdAt)}`;
 
       els.inspSummaryKpis.innerHTML = `
-        <div class="kpi-tile primary"><div class="kpi-label">Toplam</div><div class="kpi-value">${ath.totalScore}</div></div>
+        <div class="kpi-tile primary"><div class="kpi-label">Toplam${window.Penalty.badge(data.rankInfo?.penalty)}</div><div class="kpi-value">${ath.totalScore}</div></div>
         <div class="kpi-tile"><div class="kpi-label">1. / 2. Yarı</div><div class="kpi-value" style="font-size:1rem;">${ath.firstHalfScore}/${ath.secondHalfScore}</div></div>
         <div class="kpi-tile"><div class="kpi-label">10 + X</div><div class="kpi-value">${ath.tensAndXs}</div></div>
         <div class="kpi-tile"><div class="kpi-label">X</div><div class="kpi-value">${ath.xs}</div></div>
@@ -890,6 +897,7 @@
       });
       Admin.socket.on('leaderboards:update', (data) => {
         Admin.leaderboards = data;
+        window.ArcheryAdminPenalties.setLeaderboards(data);
         renderTopKPIs();
         renderLiveTable();
         renderProjector();
@@ -899,6 +907,9 @@
         window.ArcheryAdminClock.setBrackets(brackets);
       });
       window.ArcheryAdminClock.listen(Admin.socket);
+      window.ArcheryAdminPenalties.listen(Admin.socket);
+      window.ArcheryAdminPenalties.setLeaderboards(Admin.leaderboards);
+      window.ArcheryAdminPenalties.load();
       window.AdminAnnouncements.listen(Admin.socket);
       window.ArcheryAdminBrackets.setDisciplines(Admin.config.disciplineOrder, Admin.config.disciplines);
       Admin.socket.on('admin:meta', (meta) => {
@@ -1044,6 +1055,7 @@
         renderProjector();
       },
     });
+    window.ArcheryAdminPenalties.init({ adminFetch, showToast, formatDateTime: formatDateTimeTR, inspect: openInspector });
     window.ArcheryAdminBrackets.init({ adminFetch, showToast, getDiscipline, formatDateTime: formatDateTimeTR });
 
     // Gate Login
@@ -1359,6 +1371,12 @@
         if (key) openAthleteAnalytics(key);
       });
     }
+    $('insp-penalty-btn').addEventListener('click', () => {
+      const id = Admin.inspectingId;
+      closeInspector();
+      switchAdminTab('penalties');
+      window.ArcheryAdminPenalties.choose(id);
+    });
     els.inspReleaseBtn.addEventListener('click', async () => {
       if (!Admin.inspectingId) return;
       if (!confirm('Bu ada ait skor kartını, aynı adla katılan ilk cihaz devralacak. Sporcu yeni cihazıyla hazır mı?')) return;

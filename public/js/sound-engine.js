@@ -378,6 +378,16 @@
       [392, 349.23, 293.66].forEach((freq, i) => this._playNote(ctx, freq, now + i * 0.22, 0.6, 'triangle', 0.1));
     }
 
+    // Ceza: iki tok vuruş ve alçalan boru
+    playPenalty() {
+      const ctx = this.ensureContext();
+      if (!ctx) return;
+      const now = ctx.currentTime;
+      this._playDrum(ctx, now + 0.3, 0.5);
+      this._playDrum(ctx, now + 0.52, 0.4);
+      [196, 155.56].forEach((freq, i) => this._playNote(ctx, freq, now + 0.3 + i * 0.32, 0.6, 'sawtooth', 0.07));
+    }
+
     _playDrum(ctx, at, peakGain = 0.32) {
       const osc = ctx.createOscillator();
       const g = ctx.createGain();

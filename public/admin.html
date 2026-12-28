@@ -17,6 +17,7 @@
   <link rel="stylesheet" href="/css/report.css" />
   <link rel="stylesheet" href="/css/shot-clock.css" />
   <link rel="stylesheet" href="/css/bow-lab.css" />
+  <link rel="stylesheet" href="/css/penalty.css" />
   <link rel="stylesheet" href="/css/profile-photo.css" />
   <link rel="stylesheet" href="/css/announcements.css" />
 </head>
@@ -92,6 +93,7 @@
     <div class="admin-tabs">
       <button type="button" class="filter-tab active" data-adm-tab="live"><svg class="ico" aria-hidden="true"><use href="/img/icons.svg#chart"/></svg> Canlı Sıralama &amp; İzleme</button>
       <button type="button" class="filter-tab" data-adm-tab="brackets"><svg class="ico" aria-hidden="true"><use href="/img/icons.svg#swords"/></svg> Eleme Maçları</button>
+      <button type="button" class="filter-tab" data-adm-tab="penalties"><svg class="ico" aria-hidden="true"><use href="/img/icons.svg#penalty"/></svg> Cezalar <span id="pen-tab-count" class="pen-tab-count hidden"></span></button>
       <button type="button" class="filter-tab" data-adm-tab="clock"><svg class="ico" aria-hidden="true"><use href="/img/icons.svg#timer"/></svg> Atış Süresi</button>
       <button type="button" class="filter-tab" data-adm-tab="announcements"><svg class="ico" aria-hidden="true"><use href="/img/icons.svg#bell"/></svg> Duyurular</button>
       <button type="button" class="filter-tab" data-adm-tab="analytics"><svg class="ico" aria-hidden="true"><use href="/img/icons.svg#user"/></svg> Sporcu Analiz &amp; 30+ Gün Geçmiş</button>
@@ -177,6 +179,26 @@
           </div>
         </div>
       </div>
+    </section>
+
+    <section id="adm-pane-penalties" class="panel-card hidden">
+      <h2 style="margin:0 0 4px; font-family:var(--font-display); font-size:1.15rem; color:var(--gold-300);">Ceza Puanı</h2>
+      <p style="margin:0 0 14px; font-size:0.86rem; color:var(--text-secondary);">Cezadan sonra atılan okların puanı önce cezadan düşer. Ceza bitene ve siz onaylayana kadar sporcu sıralamaya giremez.</p>
+      <form id="pen-form" class="pen-form" autocomplete="off">
+        <label class="form-section-label">Sporcu<select id="pen-target" class="input-field" required></select></label>
+        <div>
+          <label class="form-section-label" for="pen-points">Düşülecek puan</label>
+          <input id="pen-points" class="input-field mono" type="number" inputmode="numeric" min="1" max="2000" step="1" placeholder="Örn: 200" required />
+          <div id="pen-quick" class="pen-quick">
+            <button type="button" class="chip-btn" data-points="50">−50</button>
+            <button type="button" class="chip-btn" data-points="100">−100</button>
+            <button type="button" class="chip-btn" data-points="200">−200</button>
+          </div>
+        </div>
+        <label class="form-section-label">Gerekçe (sporcu görür)<input id="pen-reason" class="input-field" type="text" maxlength="140" placeholder="Örn: Güvenlik kuralı ihlali" /></label>
+        <button type="submit" class="btn-primary btn-crimson">Ceza Ver</button>
+      </form>
+      <div id="pen-list"></div>
     </section>
 
     <section id="adm-pane-announcements" class="panel-card hidden">
@@ -701,6 +723,7 @@
       <div style="display:flex; flex-wrap:wrap; justify-content:space-between; gap:10px; margin-top:14px;">
         <button type="button" id="insp-delete-athlete-btn" class="btn-secondary" style="border-color:var(--crimson-400); color:#fda4af;">🗑️ Aktif Listeden Kaldır</button>
         <div style="display:flex; flex-wrap:wrap; gap:8px;">
+          <button type="button" id="insp-penalty-btn" class="btn-secondary"><svg class="ico" aria-hidden="true"><use href="/img/icons.svg#penalty"/></svg> Ceza Ver</button>
           <button type="button" id="insp-release-device-btn" class="btn-secondary hidden">📱 Cihaz Değişimine İzin Ver</button>
           <button type="button" id="insp-open-analytics-btn" class="btn-secondary" style="border-color:var(--gold-400); color:var(--gold-300);">📈 Detaylı Analiz</button>
           <button type="button" id="close-inspector-btn-2" class="btn-secondary">Kapat</button>
@@ -845,6 +868,7 @@
   <script src="/js/app-update.js"></script>
   <script src="/js/sound-engine.js"></script>
   <script src="/js/ui.js"></script>
+  <script src="/js/penalty.js"></script>
   <div id="bk-modal" class="modal-backdrop hidden" role="dialog" aria-modal="true" aria-labelledby="bk-modal-title">
     <form id="bk-modal-form" class="modal-card">
       <div class="modal-header">
@@ -890,6 +914,7 @@
 
   <script src="/js/bracket-view.js"></script>
   <script src="/js/admin-brackets.js"></script>
+  <script src="/js/admin-penalties.js"></script>
   <script src="/js/shot-clock.js"></script>
   <script src="/js/admin-clock.js"></script>
   <script src="/js/tuning.js"></script>

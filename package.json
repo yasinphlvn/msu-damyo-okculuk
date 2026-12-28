@@ -17,6 +17,7 @@
     "test:clock": "node scripts/clock-test.js",
     "test:tuning": "node scripts/tuning-test.js",
     "test:training": "node scripts/training-test.js",
+    "test:penalty": "node scripts/penalty-test.js",
     "test:photos": "node scripts/photo-test.js",
     "test:announcements": "node scripts/announcement-test.js"
   },

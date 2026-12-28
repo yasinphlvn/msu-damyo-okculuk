@@ -19,6 +19,7 @@
   <link rel="stylesheet" href="/css/duel.css" />
   <link rel="stylesheet" href="/css/shot-clock.css" />
   <link rel="stylesheet" href="/css/bow-lab.css" />
+  <link rel="stylesheet" href="/css/penalty.css" />
   <link rel="stylesheet" href="/css/profile-photo.css" />
   <link rel="stylesheet" href="/css/announcements.css" />
   <link rel="apple-touch-icon" href="/img/icon-192.png" />
@@ -39,6 +40,8 @@
     <div id="fx-banner-title" class="fx-banner-title"></div>
     <div id="fx-banner-sub" class="fx-banner-sub"></div>
   </div>
+
+  <div id="penalty-fx" class="penalty-fx" role="status"></div>
 
   <!-- Perfect end replay -->
   <div id="cinematic" class="cinematic hidden" aria-hidden="true">
@@ -202,8 +205,8 @@
         </div>
         <div id="athlete-clock" class="hidden"></div>
         <div class="hud-board">
-          <div class="hud-rank"><small>Sıra</small><strong id="ath-rank">—</strong><small id="ath-rank-of"></small></div>
-          <div class="hud-total"><strong id="kpi-total">0</strong><small>Puan</small></div>
+          <div class="hud-rank"><small id="ath-rank-title">Sıra</small><strong id="ath-rank">—</strong><small id="ath-rank-of"></small></div>
+          <div class="hud-total"><strong id="kpi-total">0</strong><small id="kpi-total-label">Puan</small></div>
           <dl class="hud-stats">
             <div><dt>Ok ort.</dt><dd id="kpi-avg">0.00</dd></div>
             <div><dt>10+X</dt><dd id="kpi-tens">0</dd></div>
@@ -312,6 +315,7 @@
 
       <!-- TAB 3: PERSONAL SCORECARD & ANALYTICS -->
       <section id="pane-scorecard" class="hidden">
+        <div id="penalty-card"></div>
         <div id="player-card" class="player-card-wrap"></div>
         <button type="button" id="open-summary-btn" class="btn-primary show-summary"><svg class="ico" aria-hidden="true"><use href="/img/icons.svg#chart"/></svg> Sonuç Ekranı ve Paylaş</button>
         <button type="button" class="btn-secondary open-bow-lab" data-lab="review"><svg class="ico" aria-hidden="true"><use href="/img/icons.svg#target"/></svg> Atışlarımı Değerlendir</button>
@@ -700,6 +704,7 @@
   <script src="/js/sound-engine.js"></script>
   <script src="/js/intro.js"></script>
   <script src="/js/ui.js"></script>
+  <script src="/js/penalty.js"></script>
   <script src="/js/pulse.js"></script>
   <script src="/js/profile-photo.js"></script>
   <script src="/js/profile.js"></script>

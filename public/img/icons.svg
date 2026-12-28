@@ -19,4 +19,5 @@
   <symbol id="share" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linejoin="round" stroke-linecap="round"><path d="M21.5 2.5 10.5 13.5M21.5 2.5 15 21.5l-4.5-8-8-4.5z"/></symbol>
   <symbol id="bell" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linejoin="round" stroke-linecap="round"><path d="M3.5 18h17L18 14.5V10a6 6 0 0 0-12 0v4.5zM9.5 21.5h5M12 4V2"/></symbol>
   <symbol id="timer" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linejoin="round" stroke-linecap="round"><circle cx="12" cy="13.5" r="8"/><path d="M12 13.5V9M9.5 2h5M12 2v3.5M18.5 6.5l1.5 1.5"/></symbol>
+  <symbol id="penalty" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linejoin="round" stroke-linecap="round"><path d="M6.5 3h11v18h-11zM9.5 12h5"/></symbol>
 </svg>

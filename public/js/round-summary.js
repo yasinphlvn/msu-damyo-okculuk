@@ -13,6 +13,8 @@
   function open(data) {
     shown = data;
     const { athlete, discipline, rankInfo } = data;
+    const penalty = rankInfo?.penalty;
+    const held = window.Penalty.isHeld(penalty);
     const perEnd = discipline.arrowsPerEnd * 10;
     const best = athlete.bestEndScore;
     const bars = athlete.ends
@@ -26,11 +28,11 @@
     const box = $('round-summary');
     box.innerHTML = `
       <div class="rs-body">
-        <p class="rs-kicker">${athlete.isComplete ? 'Tur tamamlandı' : 'Şu ana kadar'}</p>
+        <p class="rs-kicker">${athlete.isComplete ? 'Tur tamamlandı' : 'Şu ana kadar'}${window.Penalty.badge(penalty)}</p>
         <h2>${escapeHtml(athlete.name)}</h2>
         <p class="rs-sub">${athlete.mode === 'competition' ? 'Müsabaka' : 'Antrenman'}, ${escapeHtml(discipline.name)}</p>
         <div class="rs-score">
-          <strong id="rs-total" data-value="0">0</strong><span>/ ${athlete.ends.length * perEnd}</span>
+          <strong id="rs-total" data-value="0">0</strong><span>${held ? (penalty.status === 'active' ? 'kalan ceza' : 'onay bekliyor') : `/ ${athlete.ends.length * perEnd}`}</span>
           ${rankInfo?.rank ? `<div class="rs-rank"><b>${rankInfo.rank}.</b><small>${rankInfo.totalInDiscipline} sporcu içinde</small></div>` : ''}
         </div>
         <h3>Seri seri puanın</h3>
@@ -42,15 +44,15 @@
           <div><dd>${athlete.xs}</dd><dt>X</dt></div>
         </dl>
         <div class="rs-actions">
-          <button type="button" class="btn-primary btn-hero" data-rs="share">${icon('share')} Paylaş</button>
+          ${held ? '<p class="pen-note">Sonucun, ceza bitip yönetici onaylayınca sıralamaya girer ve paylaşılabilir.</p>' : `<button type="button" class="btn-primary btn-hero" data-rs="share">${icon('share')} Paylaş</button>`}
           <button type="button" class="btn-secondary" data-rs="advice">${icon('target')} Atışlarımı Değerlendir</button>
           <button type="button" class="btn-secondary" data-rs="close">Kapat</button>
         </div>
       </div>`;
     box.classList.remove('hidden');
     box.scrollTop = 0;
-    countTo($('rs-total'), athlete.totalScore);
-    box.querySelector('[data-rs="share"]').focus({ preventScroll: true });
+    countTo($('rs-total'), window.Penalty.shownScore(athlete, penalty));
+    box.querySelector('[data-rs]').focus({ preventScroll: true });
   }
 
   const close = () => $('round-summary').classList.add('hidden');
@@ -94,8 +96,9 @@
     };
     text(athlete.name.toLocaleUpperCase('tr-TR'), 64, 660, 'italic 800', 118, '#fff', { max: 952 });
     text(`${athlete.mode === 'competition' ? 'Müsabaka' : 'Antrenman'}, ${discipline.name}`, 66, 716, '600', 42, '#c4d0e4', { max: 940 });
-    const width = text(String(athlete.totalScore), 60, 940, 'italic 800', 260, '#ffc928');
+    const width = text(String(window.Penalty.shownScore(athlete, rankInfo?.penalty)), 60, 940, 'italic 800', 260, '#ffc928');
     text(`/ ${athlete.ends.length * discipline.arrowsPerEnd * 10}`, 84 + width, 940, '700', 72, '#c4d0e4');
+    if (rankInfo?.penalty?.deducted) text(`Ceza −${rankInfo.penalty.deducted}`, 1016, 780, '700', 42, '#ff7b8c', { align: 'right' });
     if (rankInfo?.rank) {
       text(`${rankInfo.rank}.`, 1016, 890, 'italic 800', 150, '#fff', { align: 'right' });
       text(`${rankInfo.totalInDiscipline} sporcu içinde`, 1016, 940, '600', 38, '#c4d0e4', { align: 'right' });
