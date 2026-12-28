@@ -16,6 +16,7 @@ const { createDuelManager } = require('./lib/duels');
 const { createShotClock } = require('./lib/shot-clock');
 const { sortWithPlot } = require('./lib/arrow-plot');
 const { mountTrainingRoutes } = require('./lib/training');
+const { mountPhotoRoutes, photoUrl } = require('./lib/profile-photos');
 
 const PORT = Number(process.env.PORT) || 3000;
 const DATA_DIR = process.env.DATA_DIR || path.join(__dirname, 'data');
@@ -604,6 +605,7 @@ function buildRankedList(mode, disciplineId) {
       id: athlete.id,
       name: athlete.name,
       rankTitle: athlete.rankTitle || '',
+      photo: photoUrl(profileStore.getById(athlete.profileId)),
       mode: athlete.mode,
       disciplineId: athlete.disciplineId,
       disciplineShort: disc.shortName,
@@ -1303,6 +1305,8 @@ app.use((req, res, next) => {
   return next();
 });
 
+// A full backup also carries the profile photos, so only the admin's import may be this large
+app.use('/api/admin/import/json', requireAdmin, express.json({ limit: '50mb' }));
 app.use(express.json({ limit: '5mb' }));
 // Phones must ask for the current file every time (unchanged files still answer 304)
 const PUBLIC_DIR = path.join(__dirname, 'public');
@@ -1590,6 +1594,7 @@ function getAdminMetaPayload() {
       ...archiveStatus,
       waitingCount: Object.values(state.history || {}).filter(isStaleRecord).length,
     },
+    pendingPhotos: profilePhotos.pendingCount(),
     historyCount: Object.keys(state.history || {}).length,
     archives: state.archives.map((a) => ({
       id: a.id,
@@ -2794,6 +2799,22 @@ mountProfileRoutes(app, {
     isCloudHost: Boolean(process.env.RENDER || process.env.RENDER_EXTERNAL_URL),
     ready: driveBootRestoreDone || localDbLoaded,
   }),
+});
+
+// Profile photos: uploaded by the athlete, public only after the Admin approves them
+const profilePhotos = mountPhotoRoutes(app, {
+  store: profileStore,
+  getProfiles: () => Object.values(state.profiles),
+  requireAdmin,
+  onChange: () => {
+    broadcastLeaderboards();
+    broadcastAdminMeta();
+  },
+  notify(profileId, message) {
+    for (const athlete of Object.values(state.athletes)) {
+      if (athlete.profileId === profileId) io.to(athleteRoom(athlete.id)).emit('profile:photo', { message });
+    }
+  },
 });
 
 // Smartwatch: pairing with a profile, live training card, scores & consented heart rate

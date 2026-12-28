@@ -1,0 +1,32 @@
+/* ---- Profil fotoğrafı ---- */
+.avatar-img { display: block; width: 100%; height: 100%; object-fit: cover; border-radius: inherit; clip-path: inherit; }
+.duel-avatar, .podium-avatar { overflow: hidden; }
+
+/* Sıralama satırları: fotoğrafı olmayan satır eskisi gibi kalır */
+.row-photo { display: inline-block; width: 1.7em; height: 1.7em; margin-right: 7px; border-radius: 50%; overflow: hidden; vertical-align: middle; border: 2px solid var(--gold-400); }
+
+.pc-portrait.has-photo { padding: 14px 0 0 92px; }
+.pc-portrait.has-photo .avatar-img { width: 118px; height: 118px; border-radius: 50%; border: 3px solid color-mix(in srgb, currentColor 65%, transparent); }
+
+.photo-box { display: flex; align-items: center; gap: 14px; margin: 0 0 16px; padding: 12px; background: var(--surface-elevated); border-radius: var(--radius-md); }
+.photo-thumb { flex: none; display: grid; place-items: center; width: 76px; height: 76px; border-radius: 50%; overflow: hidden; background: var(--navy-600); font-family: var(--font-display); font-weight: 800; font-size: 1.9rem; }
+.photo-thumb.waiting { box-shadow: 0 0 0 3px var(--amber-400); }
+.photo-text { min-width: 0; }
+.photo-text p { margin: 2px 0 8px; font-size: 0.84rem; color: var(--text-secondary); }
+.photo-actions { display: flex; flex-wrap: wrap; gap: 8px; }
+.photo-actions button { width: auto; min-height: 40px; padding: 6px 12px; }
+
+#photo-crop { z-index: 9600; }
+#photo-crop .modal-card { max-width: 340px; }
+#photo-canvas { display: block; width: min(256px, 100%); margin: 0 auto 12px; aspect-ratio: 1; border-radius: 50%; box-shadow: 0 0 0 3px var(--gold-400); cursor: grab; touch-action: none; }
+#photo-zoom { width: 100%; min-height: 36px; accent-color: var(--gold-400); }
+
+.photo-queue { margin-bottom: 16px; padding: 14px; background: var(--surface-elevated); border-left: 4px solid var(--amber-400); }
+.photo-queue h3 { margin: 0 0 10px; font-family: var(--font-display); font-size: 1.15rem; }
+.photo-queue ul { display: grid; grid-template-columns: repeat(auto-fill, minmax(270px, 1fr)); gap: 12px; margin: 0; padding: 0; list-style: none; }
+.photo-queue li { display: flex; gap: 12px; }
+.photo-queue li > div { flex: 1; min-width: 0; }
+.photo-queue li > img { flex: none; border-radius: var(--radius-md); }
+.photo-queue small { display: block; margin-bottom: 5px; color: var(--text-secondary); overflow-wrap: anywhere; }
+.photo-queue strong { overflow-wrap: anywhere; }
+.photo-mini { display: inline-block; width: 26px; height: 26px; border-radius: 50%; overflow: hidden; vertical-align: middle; }

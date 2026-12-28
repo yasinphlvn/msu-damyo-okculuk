@@ -936,7 +936,7 @@
       <li class="row ${r.id === App.athlete?.id ? 'is-me' : ''}" data-id="${escapeHtml(r.id)}">
         <span class="row-rank">${r.rank}</span>
         <span class="row-main">
-          <strong><i class="online-dot ${r.online ? 'on' : ''}" title="${r.online ? 'Çevrimiçi' : 'Çevrimdışı'}"></i>${escapeHtml(r.name)}${r.rankTitle && !compact ? ` <em>${escapeHtml(r.rankTitle)}</em>` : ''}</strong>
+          <strong><i class="online-dot ${r.online ? 'on' : ''}" title="${r.online ? 'Çevrimiçi' : 'Çevrimdışı'}"></i>${window.UI.rowPhotoHtml(r)}${escapeHtml(r.name)}${r.rankTitle && !compact ? ` <em>${escapeHtml(r.rankTitle)}</em>` : ''}</strong>
           <small>${details.map((d) => `<span>${d}</span>`).join('')}</small>
           ${pills ? `<span class="row-pills">${pills}</span>` : ''}
         </span>
@@ -994,7 +994,7 @@
       .map(
         (r, i) => `
         <div class="podium-step place-${i + 1}">
-          <span class="podium-avatar">${escapeHtml(window.UI.initials(r.name))}</span>
+          <span class="podium-avatar">${window.UI.avatarHtml(r.name, r.photo)}</span>
           <strong>${escapeHtml(r.name)}</strong>
           <div class="podium-block"><b>${r.totalScore}</b><span>${r.rank}</span></div>
         </div>`
@@ -1026,6 +1026,7 @@
     const pct = (n) => `%${Math.round((n / shots) * 100)}`;
     $('player-card').innerHTML = window.UI.playerCardHtml({
       name: ath.name,
+      photo: App.leaderboards?.boards?.[ath.mode]?.[ath.disciplineId]?.find((r) => r.id === ath.id)?.photo,
       sub: [ath.rankTitle, disc.shortName].filter(Boolean).join(' • '),
       arrows: ath.arrowsShot,
       average: ath.averagePerArrow,
@@ -1809,6 +1810,7 @@
     App.socket.on('leaderboards:update', (data) => {
       App.leaderboards = data;
       updateEntryLiveHeader();
+      window.ArcheryProfile.refreshWaitingPhoto();
 
       if (App.athlete) {
         // Refresh own live rank
@@ -1829,6 +1831,11 @@
       const end = athlete.ends[athlete.ends.length - 1];
       showToast(`Saatten Seri #${end.endNumber} kaydedildi: ${end.endTotal} puan.`, 'success');
       renderAthleteWorkspace();
+    });
+
+    App.socket.on('profile:photo', ({ message }) => {
+      showToast(message);
+      window.ArcheryProfile.refresh();
     });
 
     App.socket.on('brackets:update', (brackets) => {
