@@ -47,7 +47,7 @@ function emit(socket, event, payload) {
   });
 }
 
-async function call(method, url, { body, token, version = '4' } = {}) {
+async function call(method, url, { body, token, version = '5' } = {}) {
   const resp = await fetch(BASE + url, {
     method,
     headers: { 'Content-Type': 'application/json', ...(version ? { 'X-Okzar-Watch': version } : {}), ...(token ? { Authorization: `Bearer ${token}` } : {}) },
@@ -225,6 +225,12 @@ async function run() {
   const duelId = duelCard.id.slice(5);
   const old = await call('GET', '/api/watch/state', { token: watch, version: null });
   assert.strictEqual(old.card.id, comp.id, 'Eski saat uygulaması maç kartını tanımaz');
+  // Arkada açık kalan antrenman sekmesi yeniden bağlansa da saat düelloda kalır
+  const oldTab = connect();
+  const { athlete: idle } = await emit(oldTab, 'athlete:join', board);
+  assert.notStrictEqual(idle.id, comp.id);
+  assert.strictEqual((await state()).card.id, duelCard.id, 'Saat antrenman kartına dönmemeli');
+  oldTab.disconnect();
   await emit(other, 'duel:submit', { ...theirProof, duelId, setIndex: 0, arrows: ['8', '8', '8'] });
   assert.ok(!JSON.stringify(await state()).includes('"8"'), 'Rakibin okları saate erken gelmemeli');
   const duelSet = { cardId: duelCard.id, round: 'set:0', clientEndId: endId(8), arrows: ['9', '10', 'X'], shots: [120, 121, 122] };
@@ -255,6 +261,33 @@ async function run() {
   assert.strictEqual((await call('GET', '/api/profile/me', { token: mert })).latestPulse, null, 'İzin yoksa maç nabzı yazılmaz');
   assert.ok(!/pulse|bpm/i.test(JSON.stringify(await call('GET', '/api/admin/profiles', { token: admin }))));
   console.log('✅ 7. Düello saatten oynanıyor');
+
+  // 7b. Davet, kabul ve vazgeçme saatten
+  await emit(phone, 'athlete:join', { ...board, mode: 'competition' });
+  const theirSocket = connect();
+  await emit(theirSocket, 'athlete:join', { ...board, mode: 'competition', profileToken: mert });
+  const duelCall = (token, body) => call('POST', '/api/watch/duel', { token, body });
+  const { rivals } = await call('GET', '/api/watch/rivals', { token: watch });
+  assert.ok(rivals.some((r) => r.id === rival.id && !r.inDuel));
+  assert.ok(!rivals.some((r) => r.id === comp.id));
+  view = await duelCall(watch, { action: 'invite', opponentId: rival.id });
+  assert.deepStrictEqual([view.status, view.duel.outgoing.name], [200, 'Mert Kaya']);
+  let theirView = await call('GET', '/api/watch/state', { token: mertWatch });
+  assert.strictEqual(theirView.duel.incoming.name, 'Deniz Demir');
+  await duelCall(watch, { action: 'cancel' });
+  assert.strictEqual((await state()).duel.outgoing, null);
+  assert.strictEqual((await duelCall(mertWatch, { action: 'accept', inviteId: theirView.duel.incoming.id })).status, 400);
+  await duelCall(watch, { action: 'invite', opponentId: rival.id });
+  theirView = await call('GET', '/api/watch/state', { token: mertWatch });
+  theirView = await duelCall(mertWatch, { action: 'accept', inviteId: theirView.duel.incoming.id });
+  assert.strictEqual(theirView.card.kind, 'duel');
+  view = await state();
+  assert.deepStrictEqual([view.card.kind, view.duel], ['duel', { incoming: null, outgoing: null }]);
+  assert.strictEqual((await duelCall(watch, { action: 'x' })).status, 400);
+  await emit(phone, 'duel:leave', { ...myProof, duelId: view.card.id.slice(5) });
+  assert.strictEqual((await state()).card.id, comp.id);
+  theirSocket.disconnect();
+  console.log('✅ 7b. Düello saatten başlatılıyor ve kabul ediliyor');
 
   // 8. Eleme: setler, tek ok, hakem kararı ve sonuç
   await emit(other, 'athlete:join', { ...board, mode: 'competition', profileToken: mert });
@@ -307,6 +340,12 @@ async function run() {
 
   // 11. Saat kaldırılınca, yeni saat bağlanınca veya şifre değişince eski saat düşer
   const status = async () => (await call('GET', '/api/watch/state', { token: watch })).status;
+  const gradle = fs.readFileSync(path.join(__dirname, '../wear/app/build.gradle.kts'), 'utf8');
+  const isOutdated = async () => (await call('GET', '/api/profile/me', { token: deniz })).watch.outdated;
+  await call('GET', '/api/watch/state', { token: watch, version: gradle.match(/versionCode = (\d+)/)[1] });
+  assert.strictEqual(await isOutdated(), false, 'LATEST_WATCH_APP güncel sürümle aynı olmalı');
+  await call('GET', '/api/watch/state', { token: watch, version: null });
+  assert.strictEqual(await isOutdated(), true);
   await call('DELETE', '/api/profile/watch', { token: deniz });
   assert.strictEqual(await status(), 401);
   watch = await pair(deniz, false);

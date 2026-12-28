@@ -25,6 +25,7 @@ import kotlin.math.sin
 import kotlin.math.sqrt
 
 private val NAVY = Color.parseColor("#070D1C")
+private val CRIMSON = Color.parseColor("#3A0A18") // düello ve eleme antrenmandan ilk bakışta ayrılsın
 private val PANEL = Color.parseColor("#1B2744")
 private val GOLD = Color.parseColor("#FFC928")
 private val RED = Color.parseColor("#E01B36")
@@ -121,27 +122,90 @@ class MessageScreen(
     private val message: String,
     private val footer: String? = null,
     private val button: String? = null,
+    isMatch: Boolean = false,
+    private val secondary: Pair<String, () -> Unit>? = null,
     private val onAction: () -> Unit = {},
 ) : RoundScreen(context) {
 
     init {
-        contentDescription = listOfNotNull(title, value, message, button, footer).joinToString(". ")
+        if (isMatch) setBackgroundColor(CRIMSON)
+        contentDescription = listOfNotNull(title, value, message, button, secondary?.first, footer).joinToString(". ")
     }
 
     override fun onDraw(canvas: Canvas) {
         text(canvas, title, cx, y(0.36f), 0.2f, GOLD)
         if (value != null) {
             text(canvas, value, cx, y(0.78f), 0.5f, Color.WHITE)
-            paragraph(canvas, message, y(1.25f), 0.145f, MUTED, 1.5f)
+            paragraph(canvas, message, y(if (secondary == null) 1.25f else 1.12f), 0.145f, MUTED, 1.5f)
         } else {
             paragraph(canvas, message, y(0.95f), 0.165f, Color.WHITE, 1.6f)
         }
-        if (button != null) button(canvas, button, y(1.6f), 0.5f * r, 0.17f * r)
+        if (secondary != null) text(canvas, secondary.first, cx, y(1.76f), 0.14f, Color.WHITE, bold = false)
+        if (button != null) button(canvas, button, y(if (secondary == null) 1.6f else 1.45f), 0.5f * r, 0.17f * r)
         else if (footer != null) paragraph(canvas, footer, y(1.64f), 0.115f, MUTED, 1.3f)
     }
 
     override fun onTap(x: Float, y: Float) {
-        if (y > y(1.4f)) onAction()
+        if (secondary != null && y > y(1.65f)) secondary.second()
+        else if (y > y(if (secondary == null) 1.4f else 1.25f)) onAction()
+    }
+}
+
+/** Düello için rakip listesi. Sığmayanlar sonraki sayfadadır. */
+@SuppressLint("ViewConstructor")
+class RivalScreen(
+    context: Context,
+    private val names: List<String>,
+    private val onPick: (Int) -> Unit,
+    private val onBack: () -> Unit,
+) : RoundScreen(context) {
+    private var page = 0
+    private val hasPages get() = names.size > ROWS
+
+    init {
+        setBackgroundColor(CRIMSON)
+        update()
+    }
+
+    private fun shown() = names.drop(page * ROWS).take(ROWS)
+
+    private fun update() {
+        contentDescription = "RAKİP SEÇ. ${shown().joinToString(". ")}"
+        invalidate()
+    }
+
+    override fun onDraw(canvas: Canvas) {
+        text(canvas, "RAKİP SEÇ", cx, y(0.3f), 0.18f, GOLD)
+        shown().forEachIndexed { i, name ->
+            val middle = y(FIRST + i * GAP)
+            paint.style = Paint.Style.FILL
+            paint.color = PANEL
+            val half = 0.72f * r
+            canvas.drawRoundRect(RectF(cx - half, middle - 0.16f * r, cx + half, middle + 0.16f * r), 0.1f * r, 0.1f * r, paint)
+            text(canvas, name, cx, middle, 0.17f, Color.WHITE, maxWidth = 1.3f * r)
+        }
+        if (hasPages) {
+            text(canvas, "Geri", cx - 0.28f * r, y(1.72f), 0.14f, MUTED, bold = false, maxWidth = 0.4f * r)
+            text(canvas, "Diğerleri", cx + 0.24f * r, y(1.72f), 0.14f, GOLD, bold = false, maxWidth = 0.5f * r)
+        } else {
+            text(canvas, "Geri", cx, y(1.72f), 0.14f, MUTED, bold = false)
+        }
+    }
+
+    override fun onTap(x: Float, y: Float) {
+        if (y > y(1.56f)) {
+            if (!hasPages || x < cx) return onBack()
+            page = if ((page + 1) * ROWS < names.size) page + 1 else 0
+            return update()
+        }
+        val row = shown().indices.firstOrNull { abs(y - y(FIRST + it * GAP)) < GAP / 2 * r } ?: return
+        onPick(page * ROWS + row)
+    }
+
+    private companion object {
+        const val ROWS = 3
+        const val FIRST = 0.62f
+        const val GAP = 0.38f
     }
 }
 
@@ -151,10 +215,13 @@ class ShootScreen(
     context: Context,
     private val label: String,
     private val arrowsPerEnd: Int,
+    isMatch: Boolean,
     private val onShot: () -> Unit,
     private val onSkip: () -> Unit,
+    private val onDuel: (() -> Unit)?,
 ) : RoundScreen(context) {
     private val heart = Path()
+    private val canDuel get() = onDuel != null && clock == null && shotCount == 0
 
     var shotCount = 0
         set(value) {
@@ -171,6 +238,12 @@ class ShootScreen(
             field = value
             update()
         }
+    /** Antrenman dışında modun adı ve skoru, örneğin "Düello · 4 - 2". */
+    var mode = ""
+        set(value) {
+            field = value
+            update()
+        }
     var note = ""
         set(value) {
             field = value
@@ -178,11 +251,12 @@ class ShootScreen(
         }
 
     init {
+        if (isMatch) setBackgroundColor(CRIMSON)
         update()
     }
 
     private fun update() {
-        contentDescription = "$label atış ekranı. $shotCount/$arrowsPerEnd ok. $note. Nabız ${bpm ?: "aranıyor"}" +
+        contentDescription = "$label atış ekranı. $shotCount/$arrowsPerEnd ok. $mode. $note. Nabız ${bpm ?: "aranıyor"}" +
             clock?.let { ". Süre ${it.label}" }.orEmpty()
         invalidate()
     }
@@ -210,9 +284,10 @@ class ShootScreen(
         val share = if (clock.phase == "stop") 1f else remaining.toFloat() / clock.totalMs.coerceAtLeast(1)
         canvas.drawArc(ring, -90f, -360f * share.coerceIn(0f, 1f), false, paint)
 
-        text(canvas, clock.label.uppercase(TURKISH), cx, y(0.34f), 0.17f, if (color == RED) Color.WHITE else color, maxWidth = 1.05f * r)
+        drawMode(canvas)
+        text(canvas, clock.label.uppercase(TURKISH), cx, y(0.31f), 0.16f, if (color == RED) Color.WHITE else color, maxWidth = r)
         val value = if (clock.phase == "stop") "DUR" else "${(remaining + 999) / 1000}"
-        text(canvas, value, cx, y(0.73f), 0.62f, if (clock.phase == "stop") RED else Color.WHITE, maxWidth = 1.4f * r)
+        text(canvas, value, cx, y(if (mode.isEmpty()) 0.73f else 0.81f), if (mode.isEmpty()) 0.62f else 0.5f, if (clock.phase == "stop") RED else Color.WHITE, maxWidth = 1.4f * r)
 
         val arrow = if (arrowsPerEnd > 1) "OK ${shotCount + 1}/$arrowsPerEnd" else label.uppercase(TURKISH)
         val pulse = bpm
@@ -228,6 +303,10 @@ class ShootScreen(
         if (clock.running) postInvalidateDelayed(FRAME_MS)
     }
 
+    private fun drawMode(canvas: Canvas) {
+        if (mode.isNotEmpty()) text(canvas, mode.uppercase(TURKISH), cx, y(0.49f), 0.15f, GOLD, maxWidth = 1.3f * r)
+    }
+
     private fun drawPulse(canvas: Canvas) {
         // Kenardaki halka: atılan ok başına bir dilim
         val ring = RectF(cx - 0.95f * r, cy - 0.95f * r, cx + 0.95f * r, cy + 0.95f * r)
@@ -239,14 +318,20 @@ class ShootScreen(
             canvas.drawArc(ring, -90f + i * sweep + 3f, sweep - 6f, false, paint)
         }
         val arrow = if (arrowsPerEnd > 1) " · OK ${shotCount + 1}/$arrowsPerEnd" else ""
-        text(canvas, label.uppercase(TURKISH) + arrow, cx, y(0.36f), 0.17f, MUTED, maxWidth = 1.2f * r)
+        text(canvas, label.uppercase(TURKISH) + arrow, cx, y(if (mode.isEmpty()) 0.36f else 0.3f), 0.16f, MUTED, maxWidth = r)
+        drawMode(canvas)
 
-        drawHeart(canvas, cx - 0.52f * r, y(0.82f), 0.15f * r)
-        text(canvas, bpm?.toString() ?: "--", cx + 0.12f * r, y(0.8f), 0.6f, Color.WHITE)
+        drawHeart(canvas, cx - 0.52f * r, y(0.84f), 0.14f * r)
+        text(canvas, bpm?.toString() ?: "--", cx + 0.12f * r, y(0.83f), 0.5f, Color.WHITE)
         text(canvas, note.ifEmpty { if (bpm == null) "Nabız aranıyor" else "nabız" }, cx, y(1.14f), 0.13f, MUTED, bold = false)
 
         button(canvas, "ATTIM", y(1.43f), 0.56f * r, 0.19f * r)
-        text(canvas, "Puan gir", cx, y(1.76f), 0.135f, Color.WHITE, bold = false)
+        if (canDuel) {
+            text(canvas, "Düello", cx - 0.3f * r, y(1.74f), 0.135f, GOLD, bold = false, maxWidth = 0.45f * r)
+            text(canvas, "Puan gir", cx + 0.27f * r, y(1.74f), 0.135f, Color.WHITE, bold = false, maxWidth = 0.5f * r)
+        } else {
+            text(canvas, "Puan gir", cx, y(1.76f), 0.135f, Color.WHITE, bold = false)
+        }
     }
 
     private fun drawHeart(canvas: Canvas, x: Float, y: Float, s: Float) {
@@ -264,7 +349,7 @@ class ShootScreen(
         when {
             y <= y(1.2f) || current?.halted == true -> return
             current != null && !current.canShoot -> if (current.phase == "stop") onSkip()
-            y > y(1.63f) -> onSkip()
+            y > y(1.63f) -> if (canDuel && x < cx) onDuel?.invoke() else onSkip()
             else -> onShot()
         }
     }
@@ -280,9 +365,11 @@ class ScoreScreen(
     context: Context,
     private val label: String,
     private val arrowsPerEnd: Int,
+    private val isMatch: Boolean,
     private val onArrow: (String) -> Unit,
     private val onUndo: () -> Unit,
     private val onSave: () -> Unit,
+    private val onDuel: (() -> Unit)?,
 ) : RoundScreen(context) {
 
     var arrows: List<String> = emptyList()
@@ -306,7 +393,7 @@ class ScoreScreen(
             val y = cy + 0.78f * r * sin(angle).toFloat()
             text(canvas, value, x, y, 0.25f, if (isFull) MUTED else ink)
         }
-        paint.color = NAVY
+        paint.color = if (isMatch) CRIMSON else NAVY
         canvas.drawCircle(cx, cy, INNER * r, paint)
 
         // Altı oklu seriler iki sıraya bölünür
@@ -320,10 +407,11 @@ class ScoreScreen(
         if (isFull) {
             button(canvas, "KAYDET", y(1.14f), 0.45f * r, 0.14f * r)
         } else {
-            text(canvas, label.uppercase(TURKISH), cx, y(0.53f), 0.11f, MUTED)
+            text(canvas, label.uppercase(TURKISH), cx, y(0.53f), 0.11f, if (isMatch) GOLD else MUTED, maxWidth = 0.5f * r)
             text(canvas, "${total(arrows)}", cx, y(1.14f), 0.25f, GOLD)
         }
         if (arrows.isNotEmpty()) text(canvas, "Geri al", cx, y(1.42f), 0.14f, MUTED, bold = false)
+        else if (onDuel != null) text(canvas, "Düello", cx, y(1.42f), 0.14f, GOLD, bold = false)
     }
 
     override fun onTap(x: Float, y: Float) {
@@ -334,7 +422,7 @@ class ScoreScreen(
             val degrees = atan2(dy, dx) * 180 / PI + 90 + STEP / 2
             onArrow(VALUES[(((degrees + 360) % 360) / STEP).toInt()])
         } else if (y > y(1.31f)) {
-            if (arrows.isNotEmpty()) onUndo()
+            if (arrows.isNotEmpty()) onUndo() else onDuel?.invoke()
         } else if (isFull && y > y(0.98f)) {
             onSave()
         }

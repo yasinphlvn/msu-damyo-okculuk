@@ -203,15 +203,27 @@ async function run() {
   rival = io(BASE, { transports: ['websocket'], forceNew: true });
   const theirs = await rival.emitWithAck('athlete:join', { mode: 'competition', disciplineId: 'recurve_indoor', profileToken: rivalToken });
   const rivalProof = { athleteId: theirs.athlete.id, profileToken: rivalToken };
-  await rival.emitWithAck('duel:invite', { ...rivalProof, opponentId: mine });
-  const accepted = await phone.emitWithAck('duel:invite', { athleteId: mine, profileToken: token, opponentId: theirs.athlete.id });
+  let rivalState = { incoming: [], duels: [] };
+  rival.on('duel:state', (state) => (rivalState = state));
+
+  // Düello saatten başlatılır, rakip telefonundan kabul eder
+  tap(-0.3, 1.74);
+  await waitFor(/RAKİP SEÇ\. Mert Kaya/);
+  screenshot('rakip-sec');
+  tap(0, 0.62);
+  await waitFor(/DÜELLO\. Mert Kaya\. Yanıtı bekleniyor/);
+  screenshot('davet-bekliyor');
+  await until('davet', () => rivalState.incoming.length === 1);
+  const accepted = await rival.emitWithAck('duel:respond', { ...rivalProof, inviteId: rivalState.incoming[0].id, accept: true });
   assert.ok(accepted.ok, accepted.error);
   await waitFor(/1\. set atış ekranı.*Düello · 0 - 0/);
   screenshot('duello');
-  const { duels } = await new Promise((resolve) => {
-    rival.once('duel:state', resolve);
-    rival.emit('athlete:join', { mode: 'competition', disciplineId: 'recurve_indoor', profileToken: rivalToken });
-  });
+  const duelId = rivalState.duels[0].id;
+  // Aynı profilin arkadaki antrenman sekmesi yeniden bağlanır: saat düelloda kalmalı
+  const oldTab = io(BASE, { transports: ['websocket'], forceNew: true });
+  await oldTab.emitWithAck('athlete:join', { mode: 'training', disciplineId: 'recurve_indoor', profileToken: token });
+  oldTab.disconnect();
+  await sleep(3000);
   for (let set = 0; set < 3; set += 1) {
     await waitFor(new RegExp(`${set + 1}\\. set atış ekranı`));
     tap(0, 1.78);
@@ -221,11 +233,26 @@ async function run() {
     tap(0, 1.16);
     await waitFor(new RegExp(`DÜELLO\\. ${set * 2} - 0\\. Puanın kaydedildi`));
     if (set === 0) screenshot('rakip-bekleniyor');
-    const sent = await rival.emitWithAck('duel:submit', { ...rivalProof, duelId: duels[0].id, setIndex: set, arrows: ['7', '7', '7'] });
+    const sent = await rival.emitWithAck('duel:submit', { ...rivalProof, duelId, setIndex: set, arrows: ['7', '7', '7'] });
     assert.ok(sent.ok, sent.error);
   }
   await waitFor(/ZAFER!\. 6 - 0/);
   screenshot('zafer');
+  tap(0, 1.6);
+  await waitFor(/Seri 1 atış ekranı.*Müsabaka/);
+
+  // Gelen davet saatten kabul edilir; telefondan çekilince sonuç saatte görünür
+  const challenged = await rival.emitWithAck('duel:invite', { ...rivalProof, opponentId: mine });
+  assert.ok(challenged.ok, challenged.error);
+  await waitFor(/DÜELLO DAVETİ\. Mert Kaya/);
+  screenshot('gelen-davet');
+  tap(0, 1.45);
+  await waitFor(/1\. set atış ekranı.*Düello · 0 - 0/);
+  const left = await phone.emitWithAck('duel:leave', {
+    athleteId: mine, profileToken: token, duelId: rivalState.duels.find((d) => !d.result).id,
+  });
+  assert.ok(left.ok, left.error);
+  await waitFor(/BU KEZ OLMADI/);
   tap(0, 1.6);
   await waitFor(/Seri 1 atış ekranı.*Müsabaka/);
   console.log('✅ 4. Müsabaka ve düello saatten oynanıyor');
