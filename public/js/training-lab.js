@@ -1,5 +1,5 @@
 /* ==========================================================================
-   Antrenmanım ekranı: haftalık plan, yük ve yorgunluk, müsabaka hazırlığı.
+   Antrenmanım ekranı: haftalık plan, gelişim, yük ve yorgunluk, müsabaka hazırlığı.
    Kurallar training-rules.js içindedir; burası yalnızca gösterir ve kaydeder.
    ========================================================================== */
 
@@ -60,6 +60,20 @@
       <ul class="lab-findings">${plan.tasks.map((t) => taskHtml(t, approved)).join('')}</ul>
       ${approved ? '' : '<button type="button" class="btn-secondary" data-act="make-plan">Planı yeniden hazırla</button>'}
       <p class="profile-hint">Ağrı hissedersen çalışmayı bırak ve antrenörüne söyle.</p>`;
+  }
+
+  // ---- Gelişim ------------------------------------------------------------------------
+  function growthHtml() {
+    const disciplines = Lab.opts.getDisciplines();
+    const ids = [...new Set(sessions().map((s) => s.disciplineId))].filter((id) => disciplines[id]);
+    if (ids.length === 0) return '<p class="lab-lead">Gelişim analizi için önce birkaç oturum atman gerekir.</p>';
+    const id = ids.includes(Lab.growth) ? Lab.growth : ids[0]; // en son atılan kategori başta
+    const discipline = disciplines[id];
+    const bow = window.ArcheryProfile.getBows()[window.Tuning.bowTypeOf(id)] || null;
+    const result = window.Insights.analyze({ sessions: sessions(), discipline, bow, now: Date.now() });
+    return `
+      ${ids.length > 1 ? `<div class="chip-row lab-types">${ids.map((d) => `<button type="button" class="chip-btn ${d === id ? 'active' : ''}" aria-pressed="${d === id}" data-growth="${d}">${escapeHtml(disciplines[d].shortName)}</button>`).join('')}</div>` : ''}
+      ${window.ShotView.insightsHtml(result, discipline)}`;
   }
 
   // ---- Yük ------------------------------------------------------------------------
@@ -164,7 +178,7 @@
   }
 
   // ---- Ekran ------------------------------------------------------------------------
-  const PANES = { plan: planHtml, load: loadHtml, event: eventHtml };
+  const PANES = { plan: planHtml, growth: growthHtml, load: loadHtml, event: eventHtml };
 
   function render() {
     document.querySelectorAll('#training-lab .lab-tabs [data-tl]').forEach((b) => {
@@ -249,7 +263,10 @@
     if (btn.id === 'training-lab-close') close();
     else if (d.tl) show(d.tl);
     else if (d.act) ACTIONS[d.act]();
-    else if (d.task) save('PUT', `plan/tasks/${d.task}`, { done: Number(d.done) });
+    else if (d.growth) {
+      Lab.growth = d.growth;
+      render();
+    } else if (d.task) save('PUT', `plan/tasks/${d.task}`, { done: Number(d.done) });
     else if (d.shoulder) save('PUT', 'diary', { day: today(), shoulder: Number(d.shoulder) });
     else if (d.consent) {
       if (d.consent === 'off' && !confirm('Omuz kayıtların silinsin ve izin kaldırılsın mı?')) return;

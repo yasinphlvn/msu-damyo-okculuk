@@ -238,7 +238,7 @@ async function run() {
   assert.strictEqual((await sendEnd(duelSet)).status, 200, 'Yeniden gönderilen set hata vermemeli');
   assert.strictEqual((await sendEnd({ ...duelSet, arrows: ['1', '1', '1'] })).status, 400, 'Kaydedilen set değişmemeli');
   await until(() => rivalDuels[0]?.sets[0]?.opponent);
-  assert.ok(!/12[012]|shots|pulse/.test(JSON.stringify([rivalDuels, await call('GET', '/api/leaderboards')])), 'Rakip nabzı görmemeli');
+  assert.ok(!/\b12[012]\b|shots|pulse/.test(JSON.stringify([rivalDuels, await call('GET', '/api/leaderboards')])), 'Rakip nabzı görmemeli');
   view = await sendEnd({ ...duelSet, round: 'set:1', clientEndId: endId(9) });
   assert.strictEqual(view.card.status, 'waiting');
   // Rakip kendi saatinden oynar; telefonu başka kartta olsa da set doğru maça yazılır
