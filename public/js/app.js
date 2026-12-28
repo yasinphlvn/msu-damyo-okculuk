@@ -129,7 +129,7 @@
   // DOM REFERENCES
   // ==========================================================================
   const $ = (id) => document.getElementById(id);
-  const { escapeHtml, icon, countTo, wipe, renderRows } = window.UI;
+  const { escapeHtml, icon, wipe, renderRows } = window.UI;
   const INTRO_SEEN_KEY = 'msu_damyo_intro_seen';
 
   const els = {
@@ -489,7 +489,7 @@
     els.athRank.textContent = rank || '—';
     els.athRankOf.textContent = `${App.rankInfo?.totalInDiscipline || 1} sporcu`;
 
-    countTo(els.kpiTotal, ath.totalScore);
+    window.Penalty.renderHud(ath, App.rankInfo);
     const targetEndCount = ath.mode === 'competition' ? disc.officialEnds : ath.trainingTargetEnds;
     els.kpiEnds.textContent = targetEndCount ? `${ath.endsCompleted}/${targetEndCount}` : ath.endsCompleted;
     els.hudSegments.innerHTML = Array.from(
@@ -692,7 +692,8 @@
       setTimeout(() => window.ArcherySound.playRankUp(), 380);
       FX.showBanner('fx-rank', `${res.rankInfo.rank}. Sıraya Yükseldin`, `Seri ${endNumber}: ${endTotal} puan`);
     } else {
-      FX.showBanner('fx-end', `${endTotal} Puan`, `Seri ${endNumber} kaydedildi`);
+      const penalty = res.rankInfo.penalty;
+      FX.showBanner('fx-end', `${endTotal} Puan`, penalty?.status === 'active' ? `Kalan ceza ${penalty.remaining}` : `Seri ${endNumber} kaydedildi`);
     }
     renderAthleteWorkspace();
     renderTargetMarkers();
@@ -732,7 +733,10 @@
 
     if (isRoundDone) {
       els.currentEndTitle.textContent = 'Tur Tamamlandı';
-      els.currentEndSub.textContent = `${shotEnds} seri bitti. Skorun Kartım sekmesinde.`;
+      els.currentEndSub.textContent =
+        App.rankInfo?.penalty?.status === 'active'
+          ? 'Ceza bitmedi. Yeni bir kart açıp atışa devam et.'
+          : `${shotEnds} seri bitti. Skorun Kartım sekmesinde.`;
     } else if (isEditing) {
       els.currentEndTitle.textContent = `Seri ${endNum}`;
       els.currentEndSub.textContent = 'Değiştirmek istediğin oka dokun.';
@@ -750,7 +754,7 @@
     // Sum of currently entered arrows
     const currentSum = App.currentArrows.reduce((acc, a) => acc + (ARROW_SCORE_MAP[a] ?? 0), 0);
     els.currentEndSum.innerHTML = `${currentSum}<small>/${disc.arrowsPerEnd * 10}</small>`;
-    if (isRoundDone) els.currentEndSum.textContent = ath.totalScore;
+    if (isRoundDone) els.currentEndSum.textContent = window.Penalty.shownScore(ath, App.rankInfo?.penalty);
 
     els.arrowSlots.className = `arrow-slots cols-${disc.arrowsPerEnd}`;
     let slotsHtml = '';
@@ -913,7 +917,7 @@
   function renderMiniTop3() {
     if (!App.athlete || !App.leaderboards) return;
     const list = App.leaderboards.boards?.[App.athlete.mode]?.[App.athlete.disciplineId] || [];
-    const top3 = list.slice(0, 3);
+    const top3 = list.filter((r) => r.rank).slice(0, 3);
     renderRows(
       els.miniTop3List,
       top3.map((r) => rowHtml(r, { compact: true })).join('') || '<li class="empty-state">Henüz puan girilmedi.</li>'
@@ -933,14 +937,14 @@
     const pills =
       !compact && r.lastEnd ? r.lastEnd.arrows.map((a) => `<span class="arrow-pill ${arrowColorClass(a)}">${a}</span>`).join('') : '';
     return `
-      <li class="row ${r.id === App.athlete?.id ? 'is-me' : ''}" data-id="${escapeHtml(r.id)}">
-        <span class="row-rank">${r.rank}</span>
+      <li class="row ${r.id === App.athlete?.id ? 'is-me' : ''} ${window.Penalty.rowClass(r)}" data-id="${escapeHtml(r.id)}">
+        <span class="row-rank">${window.Penalty.rank(r)}</span>
         <span class="row-main">
-          <strong><i class="online-dot ${r.online ? 'on' : ''}" title="${r.online ? 'Çevrimiçi' : 'Çevrimdışı'}"></i>${escapeHtml(r.name)}${r.rankTitle && !compact ? ` <em>${escapeHtml(r.rankTitle)}</em>` : ''}</strong>
+          <strong><i class="online-dot ${r.online ? 'on' : ''}" title="${r.online ? 'Çevrimiçi' : 'Çevrimdışı'}"></i>${escapeHtml(r.name)}${r.rankTitle && !compact ? ` <em>${escapeHtml(r.rankTitle)}</em>` : ''}${window.Penalty.badge(r.penalty)}</strong>
           <small>${details.map((d) => `<span>${d}</span>`).join('')}</small>
           ${pills ? `<span class="row-pills">${pills}</span>` : ''}
         </span>
-        <span class="row-score">${r.totalScore}</span>
+        <span class="row-score">${window.Penalty.score(r)}</span>
       </li>`;
   }
 
@@ -988,8 +992,9 @@
     });
 
     const list = App.leaderboards.boards?.[App.lbMode]?.[App.lbDiscipline] || [];
-    els.lbPodium.classList.toggle('hidden', list.length === 0);
-    const podiumHtml = list
+    const ranked = list.filter((r) => r.rank);
+    els.lbPodium.classList.toggle('hidden', ranked.length === 0);
+    const podiumHtml = ranked
       .slice(0, 3)
       .map(
         (r, i) => `
@@ -1021,7 +1026,7 @@
       return `${d.toLocaleDateString('tr-TR', { day: '2-digit', month: '2-digit', year: 'numeric' })} ${d.toLocaleTimeString('tr-TR', { hour: '2-digit', minute: '2-digit', second: '2-digit', hour12: false })}`;
     };
 
-    els.scorecardHalvesInfo.textContent = `1. Yarı (${disc.halfEnds} Seri): ${ath.firstHalfScore} • 2. Yarı: ${ath.secondHalfScore} • Toplam: ${ath.totalScore} • Kayıt: ${fmtDateTime(ath.createdAt)}`;
+    els.scorecardHalvesInfo.textContent = `1. Yarı (${disc.halfEnds} Seri): ${ath.firstHalfScore} • 2. Yarı: ${ath.secondHalfScore} • Toplam: ${ath.totalScore}${App.rankInfo?.penalty?.deducted ? ` (ceza −${App.rankInfo.penalty.deducted})` : ''} • Kayıt: ${fmtDateTime(ath.createdAt)}`;
     const shots = Math.max(1, ath.arrowsShot);
     const pct = (n) => `%${Math.round((n / shots) * 100)}`;
     $('player-card').innerHTML = window.UI.playerCardHtml({
@@ -1815,7 +1820,7 @@
         const ownList = data.boards?.[App.athlete.mode]?.[App.athlete.disciplineId] || [];
         const mine = ownList.find((x) => x.id === App.athlete.id);
         if (mine) {
-          App.rankInfo = { rank: mine.rank, totalInDiscipline: ownList.length };
+          App.rankInfo = { ...App.rankInfo, rank: mine.rank, totalInDiscipline: ownList.length };
         }
         renderAthleteWorkspace();
       }
@@ -1828,6 +1833,12 @@
       App.rankInfo = rankInfo;
       const end = athlete.ends[athlete.ends.length - 1];
       showToast(`Saatten Seri #${end.endNumber} kaydedildi: ${end.endTotal} puan.`, 'success');
+      renderAthleteWorkspace();
+    });
+
+    App.socket.on('penalty:mine', ({ athleteId, penalty }) => {
+      if (App.athlete?.id !== athleteId) return;
+      App.rankInfo = { ...App.rankInfo, penalty };
       renderAthleteWorkspace();
     });
 

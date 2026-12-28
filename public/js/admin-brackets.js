@@ -121,10 +121,12 @@
         S.selectedId = data.id;
         render();
         opts.showToast(
-          data.tieAtCut
+          data.penalized.length
+            ? `Tablo kuruldu. Cezalı olduğu için alınmayanlar: ${data.penalized.join(', ')}.`
+            : data.tieAtCut
             ? 'Tablo kuruldu. Dikkat: son sıradaki sporcu, dışarıda kalan sporcuyla eşit durumda.'
             : 'Eleme tablosu kuruldu. Sporcular maçlarını telefonlarında görüyor.',
-          data.tieAtCut ? 'info' : 'success'
+          data.tieAtCut || data.penalized.length ? 'info' : 'success'
         );
       })
     );
