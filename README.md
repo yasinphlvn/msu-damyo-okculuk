@@ -44,6 +44,7 @@ Sporcuların kendi telefonlarından anlık bağlanarak seri puanlarını girebil
   - **Oklarım** numaralı okların yerlerini karşılaştırır ve gruptan sürekli ayrılan oku gösterir. Açık havada işaretlenen rüzgâr, rüzgârla aynı yöndeki kaymada kalıcı nişangâh önerisini durdurur.
 - **📅 Antrenmanım:** Haftalık plan, ok yükü ve müsabaka hazırlığı (`public/js/training-rules.js`, `lib/training.js`). Güç çalışmaları antrenör onayından sonra açılır. Omuz durumu yalnızca sporcunun izniyle saklanır, antrenöre ancak ayrıca paylaşılırsa gösterilir.
 - **🧑‍🏫 Antrenör Ekranı:** Yönetici panelinde **Sporcu Profilleri > Sporcuyu Aç**; değerlendirme, ayar geçmişi, yük, müsabaka, numaralı oklar ve plan onayı.
+- **🔔 Duyurular:** Yönetici **Duyurular** sekmesinden herkese veya seçtiği sporculara duyuru gönderir, kimin okuduğunu görür ve duyuruyu silebilir. Uygulaması açık olan sporcu anında, diğerleri uygulamayı açınca görür. Bireysel duyuru yalnızca alıcısına gönderilir (`lib/announcements.js`). Uygulama kapalıyken telefona bildirim gitmez.
 - **☁️ Google Drive Otomatik Bulut Hafıza:**
   - `scripts/google-drive-sync.gs` Apps Script köprüsü ile kişisel Google Drive'ınızda otomatik **`OKZAR_Kayitlari`** klasörü, canlı **Google E-Tablo (Sheets)** ve tek tıkla geri yüklenebilir **JSON Bulut Yedeği** oluşturur.
   - **24 saat sonra arşiv:** Son atışının üzerinden 24 saat geçen kayıtlar Drive'daki aylık `Atis_Arsivi_YYYY-AA.json` dosyasına ve E-Tablo'nun **Kalıcı Arşiv** sekmesine yazılır. Kayıt Drive'dan geri okunup doğrulandıktan sonra uygulamadan silinir; doğrulanamazsa silinmez. Yönetici analizleri ve CSV çıktıları arşivi de içerir. Sunucu uykudaysa arşivleme uyandığında yapılır.
@@ -112,3 +113,4 @@ npm start
 - **Atış Süresi Testi (kendi sunucusunu açar):** `npm run test:clock`
 - **Yay Ayarı ve Değerlendirme Testi (kendi sunucusunu açar):** `npm run test:tuning`
 - **Antrenman ve Antrenör Ekranı Testi (kendi sunucusunu açar):** `npm run test:training`
+- **Duyuru Testi (kendi sunucusunu açar):** `npm run test:announcements`

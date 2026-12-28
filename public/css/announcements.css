@@ -1,0 +1,50 @@
+/* ==========================================================================
+   Duyurular: sporcudaki haber bandı, zil, liste ve yönetici sekmesi
+   ========================================================================== */
+.open-announcements { position: relative; }
+.bell-count { position: absolute; top: -5px; right: -5px; display: grid; place-items: center; min-width: 20px; height: 20px; padding: 0 5px; border-radius: 10px; font-family: var(--font-body); font-size: 0.76rem; font-weight: 700; color: #fff; background: var(--crimson-500); }
+
+.ann-banner { position: fixed; z-index: 890; top: 0; left: 0; right: 0; display: flex; align-items: stretch; padding-top: env(safe-area-inset-top, 0px); color: #0b0f18; background: var(--gold-400); box-shadow: 0 8px 24px rgba(0, 0, 0, 0.5); animation: annDrop 0.35s cubic-bezier(0.2, 0.9, 0.3, 1); }
+.ann-banner button { color: inherit; }
+#announcement-banner-open { flex: 1; display: flex; align-items: center; gap: 11px; min-width: 0; min-height: 54px; padding: 5px 0 5px 14px; text-align: left; }
+#announcement-banner-open > .ico { flex: none; font-size: 1.5rem; }
+#announcement-banner-open > span { flex: 1; min-width: 0; line-height: 1.15; }
+#announcement-banner-kicker { display: block; font-size: 0.8rem; font-weight: 600; }
+#announcement-banner-title { display: block; font-family: var(--font-display); font-weight: 700; font-size: 1.25rem; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+#announcement-banner-open > b { flex: none; padding: 6px 16px; font-family: var(--font-display); font-size: 1.1rem; color: #fff; background: #0b0f18; transform: skewX(-12deg); }
+#announcement-banner-later { flex: none; width: 48px; font-size: 1.1rem; }
+@keyframes annDrop { from { transform: translateY(-100%); } }
+@media (prefers-reduced-motion: reduce) { .ann-banner { animation: none; } }
+
+.ann-list { display: grid; gap: 8px; margin: 0; padding: 0; list-style: none; }
+.ann-item { min-width: 0; padding: 14px 16px; background: var(--navy-800); }
+.ann-item.is-new { box-shadow: inset 0 4px 0 var(--gold-400); }
+.ann-item.is-over { opacity: 0.7; }
+.ann-item h3 { margin: 2px 0 6px; font-family: var(--font-display); font-weight: 700; font-size: 1.45rem; line-height: 1.1; overflow-wrap: anywhere; }
+.ann-meta { margin: 0; font-size: 0.82rem; color: var(--text-secondary); overflow-wrap: anywhere; }
+.ann-meta b { margin-right: 6px; color: var(--gold-400); }
+.ann-text { margin: 0; line-height: 1.5; white-space: pre-line; overflow-wrap: anywhere; }
+.ann-text a { color: var(--gold-300); }
+
+.ann-admin { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); gap: 24px; align-items: start; }
+.ann-admin h2 { margin: 0 0 12px; font-family: var(--font-display); font-size: 1.15rem; color: var(--gold-300); }
+.ann-form { display: grid; gap: 14px; }
+.ann-form .mode-switch-bar { margin: 0; }
+.ann-form label.form-section-label { margin: 0; }
+.ann-form label .input-field { margin-top: 5px; }
+.ann-people { max-height: 260px; margin: 8px 0; overflow-y: auto; background: var(--surface-inset); }
+.ann-person { display: flex; align-items: center; gap: 12px; min-height: 48px; padding: 6px 12px; cursor: pointer; }
+.ann-person:hover { background: var(--navy-800); }
+.ann-person input { flex: none; width: 22px; height: 22px; accent-color: var(--gold-400); }
+.ann-person strong, .ann-person small { display: block; overflow-wrap: anywhere; }
+.ann-person small, .ann-note { margin: 0; font-size: 0.82rem; color: var(--text-secondary); }
+.ann-item details { margin: 10px 0; font-size: 0.88rem; }
+.ann-item summary { padding: 6px 0; font-weight: 600; cursor: pointer; }
+.ann-item details p { margin: 4px 0; line-height: 1.45; overflow-wrap: anywhere; }
+@media (max-width: 860px) { .ann-admin { grid-template-columns: minmax(0, 1fr); } }
+/* Dar telefonda zil de sığsın, kategori alt satıra taşıp atış ekranını aşağı itmesin */
+@media (max-width: 400px) {
+  .hud-top:has(.open-announcements:not(.hidden)) { gap: 6px; }
+  .hud-top:has(.open-announcements:not(.hidden)) .icon-btn { width: 38px; }
+  .hud-top:has(.open-announcements:not(.hidden)) .hud-id > span { display: block; overflow: hidden; font-size: 0.8rem; text-overflow: ellipsis; white-space: nowrap; }
+}

@@ -16,6 +16,7 @@ const { createDuelManager } = require('./lib/duels');
 const { createShotClock } = require('./lib/shot-clock');
 const { sortWithPlot } = require('./lib/arrow-plot');
 const { mountTrainingRoutes } = require('./lib/training');
+const { mountAnnouncements, mergeAnnouncements } = require('./lib/announcements');
 
 const PORT = Number(process.env.PORT) || 3000;
 const DATA_DIR = process.env.DATA_DIR || path.join(__dirname, 'data');
@@ -238,6 +239,7 @@ function createDefaultState() {
     brackets: {}, // bracketId -> elimination bracket (kept until Admin deletes it)
     duels: {}, // duelId -> athlete-vs-athlete duel (deleted 24h after the last move)
     profiles: {}, // profileId -> registered athlete account + session summaries (never auto-deleted)
+    announcements: {}, // announcementId -> notice from the Admin to everyone or to chosen athletes
     syncLogs: [], // last 25 Google Drive sync logs
   };
 }
@@ -393,6 +395,7 @@ function loadDatabase() {
         profiles: parsed.profiles && typeof parsed.profiles === 'object' ? parsed.profiles : {},
         brackets: parsed.brackets && typeof parsed.brackets === 'object' ? parsed.brackets : {},
         duels: parsed.duels && typeof parsed.duels === 'object' ? parsed.duels : {},
+        announcements: mergeAnnouncements({}, parsed.announcements),
       };
       // A process that crashed before the restore leaves an empty file behind: not real local data
       localDbLoaded = !state.awaitingDriveRestore;
@@ -809,6 +812,7 @@ function buildCloudSnapshot(triggerReason = 'auto') {
       profiles: state.profiles,
       brackets: state.brackets,
       duels: state.duels,
+      announcements: state.announcements,
     },
   };
 }
@@ -1031,6 +1035,7 @@ async function restoreFromGoogleDrive(options = {}) {
     profileStore.mergeFrom(b.profiles);
     state.brackets = mergeBrackets(state.brackets, b.brackets);
     state.duels = mergeBrackets(state.duels, b.duels);
+    state.announcements = mergeAnnouncements(state.announcements, b.announcements);
     broadcastBrackets();
 
     const cloudAthletes = b.athletes && typeof b.athletes === 'object' ? b.athletes : {};
@@ -1082,6 +1087,7 @@ async function restoreFromGoogleDrive(options = {}) {
     saveDatabaseNow();
     broadcastLeaderboards();
     broadcastAdminMeta();
+    announcements.refresh();
     return {
       ok: true,
       restoredAthletes: Object.keys(state.athletes).length,
@@ -2750,6 +2756,7 @@ app.post('/api/admin/import/json', requireAdmin, (req, res) => {
   profileStore.mergeFrom(backup.profiles);
   state.brackets = mergeBrackets(state.brackets, backup.brackets);
   state.duels = mergeBrackets(state.duels, backup.duels);
+  state.announcements = mergeAnnouncements(state.announcements, backup.announcements);
   broadcastBrackets();
   state.athletes = backup.athletes;
   for (const ath of Object.values(state.athletes)) {
@@ -2769,6 +2776,7 @@ app.post('/api/admin/import/json', requireAdmin, (req, res) => {
   broadcastLeaderboards();
   broadcastAdminMeta();
   scheduleDriveAutoSync('json_import');
+  announcements.refresh();
   res.json({
     ok: true,
     count: Object.keys(state.athletes).length,
@@ -2794,6 +2802,18 @@ mountProfileRoutes(app, {
     isCloudHost: Boolean(process.env.RENDER || process.env.RENDER_EXTERNAL_URL),
     ready: driveBootRestoreDone || localDbLoaded,
   }),
+});
+
+// Admin announcements to everyone or to chosen athletes
+const announcements = mountAnnouncements(app, {
+  io,
+  getState: () => state,
+  store: profileStore,
+  requireAdmin,
+  persist(reason) {
+    scheduleSave();
+    scheduleDriveAutoSync(reason);
+  },
 });
 
 // Smartwatch: pairing with a profile, live training card, scores & consented heart rate

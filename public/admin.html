@@ -17,6 +17,7 @@
   <link rel="stylesheet" href="/css/report.css" />
   <link rel="stylesheet" href="/css/shot-clock.css" />
   <link rel="stylesheet" href="/css/bow-lab.css" />
+  <link rel="stylesheet" href="/css/announcements.css" />
 </head>
 <body>
   <div id="toast-container" class="toast-container"></div>
@@ -91,6 +92,7 @@
       <button type="button" class="filter-tab active" data-adm-tab="live"><svg class="ico" aria-hidden="true"><use href="/img/icons.svg#chart"/></svg> Canlı Sıralama &amp; İzleme</button>
       <button type="button" class="filter-tab" data-adm-tab="brackets"><svg class="ico" aria-hidden="true"><use href="/img/icons.svg#swords"/></svg> Eleme Maçları</button>
       <button type="button" class="filter-tab" data-adm-tab="clock"><svg class="ico" aria-hidden="true"><use href="/img/icons.svg#timer"/></svg> Atış Süresi</button>
+      <button type="button" class="filter-tab" data-adm-tab="announcements"><svg class="ico" aria-hidden="true"><use href="/img/icons.svg#bell"/></svg> Duyurular</button>
       <button type="button" class="filter-tab" data-adm-tab="analytics"><svg class="ico" aria-hidden="true"><use href="/img/icons.svg#user"/></svg> Sporcu Analiz &amp; 30+ Gün Geçmiş</button>
       <button type="button" class="filter-tab" data-adm-tab="pdf"><svg class="ico" aria-hidden="true"><use href="/img/icons.svg#file"/></svg> Toplu PDF Analizleri</button>
       <button type="button" class="filter-tab" data-adm-tab="drive"><svg class="ico" aria-hidden="true"><use href="/img/icons.svg#cloud"/></svg> Google Drive Bulut Hafıza &amp; Excel</button>
@@ -164,6 +166,41 @@
             <label style="display:flex; align-items:center; gap:8px;"><input id="clock-sound" type="checkbox" style="width:22px; height:22px; accent-color:var(--gold-400);" /> Bu cihazda sinyal çal</label>
             <label style="display:flex; align-items:center; gap:8px;">Ses <select id="clock-signal" class="input-field" style="width:auto;"><option value="horn">Korna</option><option value="whistle">Düdük</option></select></label>
           </div>
+        </div>
+      </div>
+    </section>
+
+    <section id="adm-pane-announcements" class="panel-card hidden">
+      <div class="ann-admin">
+        <form id="ann-form" class="ann-form" autocomplete="off">
+          <h2 style="margin:0;">Yeni Duyuru</h2>
+          <div>
+            <span class="form-section-label">Kime</span>
+            <div id="ann-to" class="mode-switch-bar">
+              <button type="button" class="mode-switch-btn active" value="all">Herkese</button>
+              <button type="button" class="mode-switch-btn" value="some">Seçtiğim sporculara</button>
+            </div>
+          </div>
+          <div id="ann-people-box" class="hidden">
+            <input id="ann-search" class="input-field" type="search" placeholder="Sporcu adı ara..." aria-label="Sporcu ara" />
+            <div id="ann-people" class="ann-people"></div>
+            <p id="ann-picked" class="ann-note" role="status"></p>
+          </div>
+          <label class="form-section-label">Başlık<input name="title" class="input-field" type="text" maxlength="80" required /></label>
+          <label class="form-section-label">Duyuru metni<textarea name="text" class="input-field" rows="5" maxlength="1000" required></textarea></label>
+          <label class="form-section-label">Ne kadar görünsün?
+            <select name="days" class="input-field">
+              <option value="1">1 gün</option>
+              <option value="7" selected>1 hafta</option>
+              <option value="30">1 ay</option>
+            </select>
+          </label>
+          <p class="ann-note">Uygulaması açık olan sporcu hemen görür, diğerleri uygulamayı açınca. Seçtiğin sporculara gönderdiğin duyuruyu başkası göremez.</p>
+          <button type="submit" id="ann-submit" class="btn-primary">Herkese Gönder</button>
+        </form>
+        <div>
+          <h2>Gönderilenler</h2>
+          <ul id="ann-sent" class="ann-list"></ul>
         </div>
       </div>
     </section>
@@ -851,6 +888,7 @@
   <script src="/js/shot-view.js"></script>
   <script src="/js/coach-view.js"></script>
   <script src="/js/coach.js"></script>
+  <script src="/js/admin-announcements.js"></script>
   <script src="/js/admin.js"></script>
 </body>
 </html>
