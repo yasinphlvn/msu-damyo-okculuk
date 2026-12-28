@@ -9,11 +9,11 @@ const path = require('path');
 const { spawn } = require('child_process');
 const { mock } = require('node:test');
 const { io } = require('socket.io-client');
-const { createShotClock } = require('../lib/shot-clock');
+const { createShotClock, collectSeconds } = require('../lib/shot-clock');
 
 const PORT = 3979;
 const BASE = `http://localhost:${PORT}`;
-const DISCIPLINES = { recurve_indoor: { arrowsPerEnd: 3, officialEnds: 20 }, recurve_outdoor: { arrowsPerEnd: 6, officialEnds: 12 } };
+const DISCIPLINES = { recurve_indoor: { arrowsPerEnd: 3, officialEnds: 20, halfEnds: 10 }, recurve_outdoor: { arrowsPerEnd: 6, officialEnds: 12, halfEnds: 6 } };
 const player = (id, mode = 'competition', disciplineId = 'recurve_indoor') => ({ id, mode, disciplineId, ends: [] });
 
 function rules() {
@@ -21,13 +21,19 @@ function rules() {
   let perArrowSec = 30;
   let ticks = 0;
   let scorers = [];
+  let collectSec = 90;
+  let breakOn = false;
+  let duelOn = true;
+  const duelMatch = { a: { athleteId: 'd1', name: 'D1' }, b: { athleteId: 'd2', name: 'D2' }, sets: [], winner: null, status: { phase: 'set', setIndex: 0, score: { a: 0, b: 0 } } };
   const match = { a: { athleteId: 'a', name: 'Ali', seed: 2 }, b: { athleteId: 'b', name: 'Ece', seed: 1 }, sets: [], winner: null, status: { phase: 'set', setIndex: 0, score: { a: 0, b: 0 } } };
   const clock = createShotClock({
     disciplines: DISCIPLINES,
     getPerArrowSec: () => perArrowSec,
+    getCollectSec: () => collectSec,
+    getBreak: () => breakOn,
     getMatch: () => ({ bracket: { id: 't', setSystem: true }, match }),
     getLiveMatch: (id) => (['a', 'b'].includes(id) ? { match } : null),
-    getDuel: (id) => (['d1', 'd2'].includes(id) ? { id: 'duel', side: id === 'd1' ? 'a' : 'b', setSystem: true, match: { ...match, a: { athleteId: 'd1', name: 'D1' }, b: { athleteId: 'd2', name: 'D2' } } } : null),
+    getDuel: (id) => (duelOn && ['d1', 'd2'].includes(id) ? { id: 'duel', side: id === 'd1' ? 'a' : 'b', setSystem: true, match: duelMatch } : null),
     getScorers: () => scorers,
     onRangeChanged() {},
     onAthletesChanged() {},
@@ -82,8 +88,9 @@ function rules() {
   assert.deepStrictEqual(plan(), ['prepare AB 10 2', 'score   3']);
   perArrowSec = 30;
 
-  // Otomatik ilerleme: 3 dakika sayar; puanı eksik olan varsa bekler
+  // Otomatik ilerleme: 1,5 dakika sayar; puanı eksik olan varsa bekler
   const range = () => clock.publicView().range;
+  const collectMs = () => range().segments.at(-1).ms;
   const score = (id) => {
     scorers = scorers.map((s) => (s.id === id ? { ...s, mark: `${s.mark}+` } : s));
     clock.scoresChanged();
@@ -92,20 +99,20 @@ function rules() {
   clock.admin('clear', {});
   scorers = [{ id: 'x', name: 'X', mark: '0' }, { id: 'y', name: 'Y', mark: '0' }];
   clock.admin('start', { ...auto, end: 1 });
-  assert.strictEqual(plan()[2], 'score  180 3');
+  assert.strictEqual(plan()[2], 'score  90 3');
   go(100);
   assert.deepStrictEqual(range().collecting.missing, ['X', 'Y']);
   assert.strictEqual(seen(inn), 'stop 0', 'Saat puan girişini gösterir');
   score('x');
-  go(180);
+  go(90);
   assert.strictEqual(range().collecting.hold, 'scores');
   go(600);
   assert.strictEqual(range().end, 1, 'Puan eksikken başlamaz');
   score('y');
-  go(59);
+  go(29);
   assert.strictEqual(range().end, 1);
   go(1);
-  assert.strictEqual(range().end, 2, 'Son puandan 1 dakika sonra başlar');
+  assert.strictEqual(range().end, 2, 'Son puandan 30 saniye sonra başlar');
   assert.strictEqual(seen(inn), 'prepare 10');
   score('x');
   clock.admin('finish', {});
@@ -114,20 +121,60 @@ function rules() {
   clock.admin('finish', {});
   assert.deepStrictEqual(range().collecting.missing, ['X'], 'Hakemin beklemeden geçtiği sporcu bekletmez');
   score('x');
-  assert.strictEqual(range().segments.at(-1).ms, 60000);
+  assert.strictEqual(collectMs(), 90000, 'Erken puan süreyi kısaltmaz');
   clock.admin('more', {});
-  assert.strictEqual(range().segments.at(-1).ms, 120000);
+  assert.strictEqual(collectMs(), 150000);
   clock.admin('wait', {});
   go(900);
   assert.strictEqual(range().end, 3, 'Bekletilen seri başlamaz');
   clock.admin('more', {});
   go(60);
   assert.strictEqual(range().end, 4);
+
+  // Yönetici ok toplama süresini sayım sürerken değiştirir
+  clock.admin('finish', {});
+  go(20);
+  collectSec = 240;
+  clock.collectChanged();
+  assert.strictEqual(collectMs(), 240000);
+  collectSec = 30;
+  clock.collectChanged();
+  assert.strictEqual(collectMs(), 30000);
+  go(5);
+  collectSec = 90;
+  clock.admin('clear', {});
+  assert.deepStrictEqual([0, 45, 90, 1e9, 'x'].map((v) => collectSeconds(v)), [90, 60, 90, 1800, 90]);
+
+  // 10. seriden sonra ara: açıksa kendiliğinden, kapalıysa düğmeyle; atlanabilir
   scorers = [];
+  breakOn = true;
+  clock.admin('start', { ...auto, end: 9 });
+  clock.admin('finish', {});
+  assert.throws(() => clock.admin('break', {}), /ilk yarı/);
+  go(90);
+  assert.strictEqual(range().end, 10);
+  go(100 + 90);
+  assert.strictEqual(range().collecting.onBreak, true);
+  assert.strictEqual(collectMs(), 600000);
+  go(599);
+  assert.strictEqual(range().end, 10);
+  go(1);
+  assert.strictEqual(range().end, 11, 'Ara bitince atış sürer');
+  breakOn = false;
+  clock.admin('finish', {});
+  clock.admin('start', { ...auto, end: 10 });
+  clock.admin('finish', {});
+  clock.admin('break', {});
+  go(100);
+  assert.strictEqual(range().collecting.onBreak, true);
+  clock.admin('next', {});
+  assert.strictEqual(range().end, 11, 'Ara atlanır');
+
+  clock.admin('finish', {});
   clock.admin('clear', {});
   clock.admin('start', { ...auto, end: 19 });
-  go(100 + 180);
-  assert.strictEqual(range().end, 20, 'Uygulamaya puan girilmiyorsa 3 dakikada ilerler');
+  go(100 + 90);
+  assert.strictEqual(range().end, 20, 'Uygulamaya puan girilmiyorsa süre dolunca ilerler');
   go(100);
   assert.strictEqual(range().collecting, null, 'Son seriden sonra durur');
   scorers = [{ id: 'm', name: 'M', mark: 'set/0' }];
@@ -183,6 +230,22 @@ function rules() {
   clock.duel(d2, 'shot', {});
   assert.strictEqual(seen(d1), 'stop 0');
 
+  // Düelloda sonraki set, iki taraf da puanını girince kendiliğinden gelir; süreyi sporcular seçer
+  const duelClock = () => clock.viewFor(d1).duel.clock;
+  clock.duel(d2, 'collect', { seconds: 60 });
+  assert.strictEqual(duelClock().segments.at(-1).ms, 60000);
+  go(60);
+  assert.strictEqual(duelClock().collecting.hold, 'scores');
+  duelMatch.status = { phase: 'set', setIndex: 1, score: { a: 2, b: 0 } };
+  clock.duelChanged(['d1', 'd2']);
+  go(30);
+  assert.strictEqual(duelClock().end, 2);
+  assert.strictEqual(seen(d1), 'prepare 10');
+  clock.duel(d1, 'cancel', {});
+  assert.strictEqual(duelClock(), null, 'Vazgeçince otomatik ilerleme de durur');
+  duelOn = false;
+  clock.duelChanged(['d1', 'd2']);
+
   // Antrenman: isteğe bağlı ve kişisel
   const t = player('t', 'training', 'recurve_outdoor');
   assert.throws(() => clock.train(player('c'), 'start', {}), /yalnızca antrenmanda/);
@@ -190,8 +253,20 @@ function rules() {
   go(10);
   assert.strictEqual(seen(t), 'shoot 180');
   clock.train(t, 'shot', {});
+  clock.train(t, 'collect', { seconds: 120 });
+  assert.strictEqual(clock.viewFor(t).main.segments.at(-1).ms, 120000);
+  assert.strictEqual(clock.viewFor(player('u', 'training')).collectSec, 90, 'Başkasının süresi değişmez');
+  t.trainingTargetEnds = 2;
+  t.ends.push({});
+  clock.scoresChanged();
+  go(120);
+  assert.strictEqual(clock.viewFor(t).main.round, 'Seri 2', 'Puan girilince sıradaki seri kendiliğinden gelir');
+  go(10);
+  clock.train(t, 'shot', {});
+  t.ends.push({});
+  clock.scoresChanged();
   go(15);
-  assert.strictEqual(clock.viewFor(t).main, null);
+  assert.strictEqual(clock.viewFor(t).main, null, 'Hedeflenen seri sayısında biter');
   mock.timers.reset();
   console.log('✅ 1. Süreler, sinyal sayıları, sıra ve durdurma kurala uygun');
 }
@@ -267,12 +342,14 @@ async function network() {
     await until(() => ali.clock.duel.clock && shown.duels.length === 1, 'düello süresi');
     const { duelId } = ali.clock.duel;
     for (const p of [ali, ece]) assert.ok((await p.send('duel:submit', { duelId, setIndex: 0, arrows: ['10', '9', '8'] })).ok);
-    await until(() => ali.clock.duel.clock === null && shown.duels.length === 0, 'set bitti');
+    await until(() => ali.clock.duel.clock?.collecting?.allIn && shown.duels.length === 0, 'set bitti');
     await ali.send('duel:leave', { duelId });
     await until(() => ece.clock.duel === null, 'düello bitti');
 
     assert.ok((await command({ token, action: 'perArrow', seconds: 40 })).ok);
-    await until(() => shown.perArrowSec === 40, 'ok başına süre');
+    assert.ok((await command({ token, action: 'collect', seconds: 150 })).ok);
+    assert.ok((await command({ token, action: 'breakOn', on: true })).ok);
+    await until(() => shown.perArrowSec === 40 && shown.collectSec === 150 && shown.breakOn, 'yönetici ayarları');
     console.log('✅ 2. Perde, telefon, düello ve yetki');
   } finally {
     sockets.forEach((s) => s.disconnect());

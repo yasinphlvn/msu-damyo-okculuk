@@ -13,7 +13,7 @@ const scoreGuard = require('./lib/score-guard');
 const { createDriveArchive, canonicalJson, recordTime } = require('./lib/drive-archive');
 const { createMatchEngine, mergeBrackets } = require('./lib/matches');
 const { createDuelManager } = require('./lib/duels');
-const { createShotClock } = require('./lib/shot-clock');
+const { createShotClock, collectSeconds } = require('./lib/shot-clock');
 const { sortWithPlot } = require('./lib/arrow-plot');
 const { mountTrainingRoutes } = require('./lib/training');
 const { mountAnnouncements, mergeAnnouncements } = require('./lib/announcements');
@@ -226,6 +226,8 @@ function createDefaultState() {
       tokenSecret: crypto.randomBytes(24).toString('hex'),
       competitionLocked: false,
       clockPerArrowSec: 30,
+      clockCollectSec: 90,
+      clockBreak: false,
       driveWebhookUrl: process.env.GDRIVE_WEBHOOK_URL || '',
       driveAutoSync: true,
       driveFolderUrl: '',
@@ -1522,6 +1524,8 @@ const sendClockScreens = () => io.to(CLOCK_SCREENS).emit('clock:public', shotClo
 const shotClock = createShotClock({
   disciplines: DISCIPLINES,
   getPerArrowSec: () => (state.settings.clockPerArrowSec === 40 ? 40 : 30),
+  getCollectSec: () => collectSeconds(state.settings.clockCollectSec),
+  getBreak: () => state.settings.clockBreak === true,
   getMatch(bracketId, matchId) {
     const bracket = state.brackets[bracketId];
     const match = bracket && matchEngine.view(bracket).matches.find((m) => m.id === matchId);
@@ -3206,8 +3210,14 @@ io.on('connection', (socket) => {
     const data = payload || {};
     if (!isValidAdminToken(data.token)) return reply({ ok: false, error: 'Yetkisiz yönetici bağlantısı.' });
     try {
-      if (data.action === 'perArrow') {
-        state.settings.clockPerArrowSec = data.seconds === 40 ? 40 : 30;
+      const isSetting = ['perArrow', 'collect', 'breakOn'].includes(data.action);
+      if (data.action === 'perArrow') state.settings.clockPerArrowSec = data.seconds === 40 ? 40 : 30;
+      if (data.action === 'collect') {
+        state.settings.clockCollectSec = collectSeconds(data.seconds);
+        shotClock.collectChanged();
+      }
+      if (data.action === 'breakOn') state.settings.clockBreak = data.on === true;
+      if (isSetting) {
         saveDatabaseNow();
         sendClocks(onlineAthletes.keys());
         sendClockScreens();
