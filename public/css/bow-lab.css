@@ -106,8 +106,8 @@
 .lab-steps { display: grid; gap: 7px; margin: 0 0 20px; padding-left: 22px; line-height: 1.45; }
 
 /* ---- Oklarım, antrenmanım ve antrenör ekranı ---- */
-#bow-lab .lab-tabs { grid-template-columns: 1fr 1fr; }
-@media (min-width: 520px) { #bow-lab .lab-tabs { grid-template-columns: repeat(4, auto); } }
+#bow-lab .lab-tabs, #training-lab .lab-tabs { grid-template-columns: 1fr 1fr; }
+@media (min-width: 520px) { #bow-lab .lab-tabs, #training-lab .lab-tabs { grid-template-columns: repeat(4, auto); } }
 #pane-scorecard > .open-training-lab { display: flex; width: min(290px, 78vw); margin: -8px auto 18px; }
 .lab-coach { margin: 0 0 18px; padding: 14px 16px; background: var(--surface-card); box-shadow: inset 0 4px 0 var(--emerald-400); }
 .lab-coach.is-waiting { box-shadow: inset 0 4px 0 var(--text-secondary); }
@@ -147,3 +147,18 @@
 .cv-task-foot .input-field { display: inline-block; width: 68px; margin: 0 4px; }
 .cv-task .lab-why { margin: 0; }
 .profile-flag { width: fit-content; margin-top: 4px; padding: 1px 7px; font-size: 0.74rem; font-weight: 600; color: #0b0f18; background: var(--gold-400); border-radius: 3px; }
+.gain-steps { display: grid; gap: 7px; margin: 0 0 10px; padding: 0; list-style: none; }
+.gain-steps li { display: grid; grid-template-columns: 62px 1fr; gap: 12px; padding: 14px; background: var(--navy-800); }
+.gain-steps b { font-family: var(--font-display); font-style: italic; font-weight: 800; font-size: 2rem; line-height: 1; color: var(--gold-400); }
+.gain-steps b small { display: block; margin-top: 3px; font-family: var(--font-body, inherit); font-style: normal; font-weight: 500; font-size: 0.78rem; color: var(--text-secondary); }
+.gain-steps strong { font-size: 1.05rem; line-height: 1.25; }
+.gain-steps p { margin: 5px 0 0; font-size: 0.92rem; line-height: 1.45; }
+.trend-chart { display: block; width: 100%; max-width: 560px; }
+.trend-chart polyline { fill: none; stroke: #4b678f; stroke-width: 2; stroke-linejoin: round; }
+.trend-chart circle, .trend-legend span::before { fill: #6fa8f5; background: #6fa8f5; }
+.trend-chart .is-competition, .trend-legend .is-competition::before { fill: var(--gold-400); background: var(--gold-400); }
+.trend-chart text { fill: var(--text-secondary); font-size: 11px; }
+.trend-grid { stroke: rgba(148, 163, 184, 0.2); }
+.trend-legend { display: flex; gap: 16px; margin: 6px 0 0; font-size: 0.82rem; color: var(--text-secondary); }
+.trend-legend span::before { content: ''; display: inline-block; width: 9px; height: 9px; margin-right: 6px; border-radius: 50%; }
+.gain-steps + .profile-hint { margin-bottom: 14px; }
