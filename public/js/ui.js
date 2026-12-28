@@ -21,6 +21,12 @@
       .toLocaleUpperCase('tr-TR');
   }
 
+  /** Fotoğraf varsa fotoğraf, yoksa baş harfler */
+  const avatarHtml = (name, photo) => (photo ? `<img class="avatar-img" src="${escapeHtml(photo)}" alt="">` : escapeHtml(initials(name)));
+
+  /** Sıralama satırında adın önündeki küçük fotoğraf */
+  const rowPhotoHtml = (r) => (r.photo ? `<span class="row-photo">${avatarHtml(r.name, r.photo)}</span>` : '');
+
   /** Sayıyı eski değerinden yenisine sayarak getirir. */
   function countTo(el, value) {
     const from = Number(el.dataset.value ?? value);
@@ -82,13 +88,13 @@
     [0, 'bronze', 'Bronz'],
   ];
 
-  /** @param {{ name: string, sub: string, arrows: number, average: number, stats: [string, string|number][] }} p */
-  function playerCardHtml({ name, sub, arrows, average, stats }) {
+  /** @param {{ name: string, photo?: string, sub: string, arrows: number, average: number, stats: [string, string|number][] }} p */
+  function playerCardHtml({ name, photo, sub, arrows, average, stats }) {
     const [, tier, tierName] = arrows ? TIERS.find(([min]) => average >= min) : [0, 'rookie', 'Yeni'];
     return `
       <article class="player-card tier-${tier}">
         <div class="pc-rating"><strong>${arrows ? Math.round(average * 10) : '—'}</strong><small>${tierName}</small></div>
-        <div class="pc-portrait" aria-hidden="true">${escapeHtml(initials(name))}</div>
+        <div class="pc-portrait${photo ? ' has-photo' : ''}" aria-hidden="true">${avatarHtml(name, photo)}</div>
         <h3>${escapeHtml(name)}</h3>
         <p>${escapeHtml(sub)}</p>
         <dl>${stats.map(([label, value]) => `<div><dd>${value}</dd><dt>${label}</dt></div>`).join('')}</dl>
@@ -96,5 +102,5 @@
       <p class="pc-note">Kart puanı ok ortalamasının 10 katıdır. 80 gümüş, 90 altın, 95 elit.</p>`;
   }
 
-  window.UI = { escapeHtml, icon, initials, countTo, wipe, renderRows, playerCardHtml };
+  window.UI = { escapeHtml, icon, avatarHtml, rowPhotoHtml, countTo, wipe, renderRows, playerCardHtml };
 })();

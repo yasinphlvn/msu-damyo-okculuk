@@ -27,6 +27,7 @@ Sporcuların kendi telefonlarından anlık bağlanarak seri puanlarını girebil
   - Sporcular kullanıcı adı ve şifreyle kaydolur; istatistiklerini **Profilim** ekranında her cihazdan görür. Profilsiz atış da mümkündür.
   - Profil, oturum özetlerini kendi içinde saklar; ham atış kayıtları silinse de istatistikler kalır.
   - Yönetici, **Sporcu Profilleri** sekmesinden şifre sıfırlayabilir ve profil silebilir.
+  - Sporcu **Profilim** ekranından fotoğraf ekler. Fotoğraf, yönetici **Sporcu Profilleri** sekmesinde onaylayınca sıralamada, düelloda ve projeksiyonda görünür; Drive yedeğiyle birlikte saklanır.
   - Render'da kalıcılık için Drive adresini servis ayarlarındaki **Environment** bölümüne `GDRIVE_WEBHOOK_URL` olarak ekleyin. Yalnızca panele yazılan adres yeniden başlatmada kaybolur.
 - **🛡️ Puan Güvenliği:**
   - Skor kartını yalnızca onu açan cihaz, profille açıldıysa yalnızca profil sahibi değiştirebilir. Misafir sporcu telefon değiştirirse yönetici, **İncele** penceresinden **Cihaz Değişimine İzin Ver** der.
@@ -114,4 +115,5 @@ npm start
 - **Atış Süresi Testi (kendi sunucusunu açar):** `npm run test:clock`
 - **Yay Ayarı ve Değerlendirme Testi (kendi sunucusunu açar):** `npm run test:tuning`
 - **Antrenman ve Antrenör Ekranı Testi (kendi sunucusunu açar):** `npm run test:training`
+- **Profil Fotoğrafı Testi (kendi sunucusunu açar):** `npm run test:photos`
 - **Duyuru Testi (kendi sunucusunu açar):** `npm run test:announcements`

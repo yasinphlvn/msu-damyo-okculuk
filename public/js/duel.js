@@ -37,7 +37,7 @@
     ...duel.shootOffs.map((r) => ({ ...r, label: 'Tek Ok', shootOff: true })),
   ];
   const completedRounds = (duel) => rounds(duel).filter((r) => r.me && r.opponent);
-  const { initials, icon } = window.UI;
+  const { avatarHtml, icon } = window.UI;
 
   /** Bekleme; dokunup geçilirse veya hareket azaltılmışsa kısalır. */
   function wait(ms) {
@@ -79,6 +79,14 @@
     );
   }
 
+  function photoOf(athleteId) {
+    const boards = D.opts.getLeaderboards()?.boards || {};
+    return Object.values(boards)
+      .flatMap((byDiscipline) => Object.values(byDiscipline).flat())
+      .find((r) => r.id === athleteId)?.photo;
+  }
+  const myPhoto = () => photoOf(D.opts.getAthlete()?.id);
+
   /** Davetin kalan süresini gösteren çubuk; yeniden çizilince kaldığı yerden sürer. */
   function timerBar(item) {
     const elapsed = item.ttlMs - Math.max(0, item.expiresAt - Date.now());
@@ -108,7 +116,7 @@
         const label = r.inDuel ? 'Düelloda' : invited ? 'Bekleniyor' : 'Davet Et';
         return `
           <li class="duel-rival">
-            <span class="duel-avatar foe" aria-hidden="true">${escapeHtml(initials(r.name))}</span>
+            <span class="duel-avatar foe" aria-hidden="true">${avatarHtml(r.name, r.photo)}</span>
             <span class="duel-rival-name"><strong>${escapeHtml(r.name)}</strong>
               <small>${r.arrowsShot ? `Ok ortalaması ${r.averagePerArrow.toFixed(2)}` : 'Henüz atışı yok'} • ${r.mode === 'competition' ? 'Müsabaka' : 'Antrenman'}</small>
             </span>
@@ -233,9 +241,9 @@
     // Toplam puan sisteminde farklar küçük kaldığı için puan farkı büyütülür
     const share = duel.setSystem ? (total ? score.me / total : 0.5) : 0.5 + (score.me - score.opponent) / 40;
     $('duel-score').innerHTML = `
-      <div class="duel-side me"><span class="duel-avatar">${escapeHtml(initials(duel.me))}</span><strong>Sen</strong>${pips(score.me, 'me')}</div>
+      <div class="duel-side me"><span class="duel-avatar">${avatarHtml(duel.me, myPhoto())}</span><strong>Sen</strong>${pips(score.me, 'me')}</div>
       <div class="duel-numbers"><b>${score.me}</b><small>${duel.setSystem ? 'set puanı' : 'toplam'}</small><b>${score.opponent}</b></div>
-      <div class="duel-side foe"><span class="duel-avatar foe">${escapeHtml(initials(duel.opponent.name))}</span><strong>${escapeHtml(duel.opponent.name)}</strong>${pips(score.opponent, 'foe')}</div>`;
+      <div class="duel-side foe"><span class="duel-avatar foe">${avatarHtml(duel.opponent.name, photoOf(duel.opponent.id))}</span><strong>${escapeHtml(duel.opponent.name)}</strong>${pips(score.opponent, 'foe')}</div>`;
     $('duel-tug').style.setProperty('--share', `${Math.round(Math.min(0.94, Math.max(0.06, share)) * 100)}%`);
   }
 
@@ -295,14 +303,14 @@
 
   async function playIntro(duel) {
     const box = $('duel-intro');
-    const fighter = (name, who, tag) => `
+    const fighter = (name, photo, who, tag) => `
       <div class="duel-fighter ${who}"><div>
-        <span class="duel-avatar big ${who}">${escapeHtml(initials(name))}</span>
+        <span class="duel-avatar big ${who}">${avatarHtml(name, photo)}</span>
         <small>${tag}</small><strong>${escapeHtml(name)}</strong>
       </div></div>`;
     box.innerHTML = `
-      ${fighter(duel.opponent.name, 'foe', 'Rakip')}
-      ${fighter(duel.me, 'mine', 'Sen')}
+      ${fighter(duel.opponent.name, photoOf(duel.opponent.id), 'foe', 'Rakip')}
+      ${fighter(duel.me, myPhoto(), 'mine', 'Sen')}
       <div class="duel-clash" aria-hidden="true">
         <div class="duel-fly mine">${arrowSvg('mine')}</div><div class="duel-fly foe">${arrowSvg('foe')}</div>
         <i class="duel-flash"></i><i class="duel-ring"></i><i class="duel-ring late"></i>
