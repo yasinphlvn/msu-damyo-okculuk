@@ -407,7 +407,7 @@
             <td class="mono" style="font-weight:800; color:var(--gold-300);">${r.rank ? `#${r.rank}` : '—'}</td>
             <td>
               <span class="online-dot ${r.online ? 'on' : ''}"></span>
-              <strong>${escapeHtml(r.name)}</strong>${window.Penalty.badge(r.penalty)}
+              <strong>${window.UI.rowPhotoHtml(r)}${escapeHtml(r.name)}</strong>${window.Penalty.badge(r.penalty)}
               ${r.rankTitle ? `<div style="font-size:0.72rem; color:var(--text-muted); margin-left:14px;">${escapeHtml(r.rankTitle)}</div>` : ''}
             </td>
             <td><span class="badge badge-disc">${escapeHtml(r.disciplineShort)}</span></td>
@@ -490,6 +490,7 @@
   function renderMeta() {
     if (!Admin.meta) return;
     const s = Admin.meta.settings;
+    window.AdminPhotos.setCount(Admin.meta.pendingPhotos);
 
     els.driveWebhookInput.value = s.driveWebhookUrl || '';
     els.driveAutoSyncChk.checked = Boolean(s.driveAutoSync);
@@ -588,7 +589,7 @@
             (r) => `
             <li class="row ${window.Penalty.rowClass(r)}" data-id="${escapeHtml(r.id)}">
               <span class="row-rank">${window.Penalty.rank(r)}</span>
-              <span class="row-main"><strong>${escapeHtml(r.name)}${window.Penalty.badge(r.penalty)}</strong><small><span>Seri ${r.endsCompleted}</span><span>10+X ${r.tensAndXs}</span><span>X ${r.xs}</span><span>Ort ${r.averagePerArrow.toFixed(2)}</span></small></span>
+              <span class="row-main"><strong>${window.UI.rowPhotoHtml(r)}${escapeHtml(r.name)}${window.Penalty.badge(r.penalty)}</strong><small><span>Seri ${r.endsCompleted}</span><span>10+X ${r.tensAndXs}</span><span>X ${r.xs}</span><span>Ort ${r.averagePerArrow.toFixed(2)}</span></small></span>
               <span class="row-score">${window.Penalty.score(r)}</span>
             </li>`
           )
@@ -941,6 +942,7 @@
   // REGISTERED ATHLETE PROFILES
   // ==========================================================================
   async function loadProfiles() {
+    window.AdminPhotos.load();
     try {
       const data = await (await adminFetch('/api/admin/profiles')).json();
       if (!data.ok) throw new Error(data.error);
@@ -967,7 +969,7 @@
         .map(
           (p) => `
           <tr>
-            <td><strong>${escapeHtml(p.name)}</strong>${p.rankTitle ? `<div style="font-size:0.74rem; color:var(--text-secondary);">${escapeHtml(p.rankTitle)}</div>` : ''}${p.flags.map((f) => `<div class="profile-flag">${escapeHtml(f)}</div>`).join('')}</td>
+            <td><strong>${window.UI.rowPhotoHtml(p)}${escapeHtml(p.name)}</strong>${p.rankTitle ? `<div style="font-size:0.74rem; color:var(--text-secondary);">${escapeHtml(p.rankTitle)}</div>` : ''}${p.flags.map((f) => `<div class="profile-flag">${escapeHtml(f)}</div>`).join('')}</td>
             <td class="mono">${escapeHtml(p.username)}</td>
             <td class="mono">${p.totals.sessions}</td>
             <td class="mono">${p.totals.arrows}</td>
@@ -979,6 +981,7 @@
             <td style="white-space:nowrap;">
               <button type="button" class="btn-primary" data-profile-view="${escapeHtml(p.id)}" style="padding:5px 10px; width:auto; min-height:0;">Sporcuyu Aç</button>
               <button type="button" class="btn-secondary" data-profile-goals="${escapeHtml(p.id)}" style="padding:5px 10px;">🎯 Hedef / Not</button>
+              ${p.photo ? `<button type="button" class="btn-secondary" data-photo-remove="${escapeHtml(p.id)}" data-name="${escapeHtml(p.name)}" style="padding:5px 10px;">Fotoğrafı Kaldır</button>` : ''}
               <button type="button" class="btn-secondary" data-profile-reset="${escapeHtml(p.id)}" data-name="${escapeHtml(p.name)}" style="padding:5px 10px;">Şifre Sıfırla</button>
               <button type="button" class="btn-secondary" data-profile-delete="${escapeHtml(p.id)}" data-name="${escapeHtml(p.name)}" style="padding:5px 10px; color:#fda4af;">Sil</button>
             </td>
@@ -1035,6 +1038,7 @@
       getDisciplines: () => Admin.config.disciplineOrder.map(getDiscipline),
       reload: loadProfiles,
     });
+    window.AdminPhotos.init({ adminFetch, showToast, reload: loadProfiles });
     window.CoachView.init({ adminFetch, showToast, getDisciplines: () => Admin.config.disciplines, reload: loadProfiles });
     window.AdminAnnouncements.init({ adminFetch, showToast });
     window.ArcheryAdminClock.init({

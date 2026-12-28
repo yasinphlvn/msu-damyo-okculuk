@@ -66,6 +66,7 @@
     }
     Profile.data = {
       profile: data.profile,
+      photoStatus: data.photoStatus,
       stats: data.stats,
       progress: data.progress,
       watch: data.watch,
@@ -203,8 +204,10 @@
       .join(' • ');
 
     const pct = (...keys) => `%${Math.round((keys.reduce((acc, k) => acc + (stats.hits[k] || 0), 0) / Math.max(1, totals.arrows)) * 100)}`;
+    window.ProfilePhoto.render(Profile.data);
     $('profile-player-card').innerHTML = window.UI.playerCardHtml({
       name: profile.name,
+      photo: profile.photo,
       sub: [profile.rankTitle, 'Tüm oturumlar'].filter(Boolean).join(' • '),
       arrows: totals.arrows,
       average: totals.averagePerArrow,
@@ -456,6 +459,16 @@
       toast('Nabız kayıtların silindi.');
     });
 
+    window.ProfilePhoto.init({
+      showToast: opts.showToast,
+      async save(method, path, body) {
+        const { photo, photoStatus } = await api(method, `/api/profile/${path}`, body);
+        Profile.data.profile.photo = photo;
+        Profile.data.photoStatus = photoStatus;
+        renderDetails();
+      },
+    });
+
     $('profile-logout-btn').addEventListener('click', () => {
       clear();
       closeModal();
@@ -470,6 +483,10 @@
   window.ArcheryProfile = {
     init,
     refresh,
+    /** Onay sıralamayı da tazeler; penceresi açık bekleyen sporcu sonucu hemen görür. */
+    refreshWaitingPhoto() {
+      if (Profile.data?.photoStatus?.pending && !$('profile-modal').classList.contains('hidden')) refresh();
+    },
     getToken: () => Profile.token,
     getProfile: () => Profile.data?.profile || null,
     getSessions: () => Profile.data?.stats?.sessions || [],

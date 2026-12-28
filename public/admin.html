@@ -18,6 +18,7 @@
   <link rel="stylesheet" href="/css/shot-clock.css" />
   <link rel="stylesheet" href="/css/bow-lab.css" />
   <link rel="stylesheet" href="/css/penalty.css" />
+  <link rel="stylesheet" href="/css/profile-photo.css" />
   <link rel="stylesheet" href="/css/announcements.css" />
 </head>
 <body>
@@ -99,7 +100,7 @@
       <button type="button" class="filter-tab" data-adm-tab="pdf"><svg class="ico" aria-hidden="true"><use href="/img/icons.svg#file"/></svg> Toplu PDF Analizleri</button>
       <button type="button" class="filter-tab" data-adm-tab="drive"><svg class="ico" aria-hidden="true"><use href="/img/icons.svg#cloud"/></svg> Google Drive Bulut Hafıza &amp; Excel</button>
       <button type="button" class="filter-tab" data-adm-tab="sessions"><svg class="ico" aria-hidden="true"><use href="/img/icons.svg#folder"/></svg> Oturum, Kilit &amp; Arşivler</button>
-      <button type="button" class="filter-tab" data-adm-tab="profiles"><svg class="ico" aria-hidden="true"><use href="/img/icons.svg#card"/></svg> Sporcu Profilleri</button>
+      <button type="button" class="filter-tab" data-adm-tab="profiles"><svg class="ico" aria-hidden="true"><use href="/img/icons.svg#card"/></svg> Sporcu Profilleri <span id="photo-count" class="filter-count hidden" title="Onay bekleyen fotoğraf"></span></button>
     </div>
 
     <!-- ====================================================================
@@ -267,6 +268,7 @@
         <button type="button" id="profiles-refresh-btn" class="btn-secondary">🔄 Yenile</button>
       </div>
       <div id="profiles-drive-warning" class="wa-rule-note hidden" role="status" style="margin-bottom:12px;"></div>
+      <div id="photo-queue" class="photo-queue hidden"></div>
       <div id="compare-box" class="compare-box hidden">
         <strong>Haftalık ok ortalaması (son 12 hafta)</strong>
         <div id="compare-legend" class="compare-legend"></div>
@@ -922,6 +924,7 @@
   <script src="/js/shot-view.js"></script>
   <script src="/js/coach-view.js"></script>
   <script src="/js/coach.js"></script>
+  <script src="/js/admin-photos.js"></script>
   <script src="/js/admin-announcements.js"></script>
   <script src="/js/admin.js"></script>
 </body>
