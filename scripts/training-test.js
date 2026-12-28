@@ -10,6 +10,7 @@ const { spawn } = require('child_process');
 const { io } = require('socket.io-client');
 const R = require('../public/js/training-rules');
 const T = require('../public/js/tuning');
+const Insights = require('../public/js/insights');
 
 const PORT = 3993;
 const BASE = `http://localhost:${PORT}`;
@@ -122,6 +123,54 @@ function testArrows() {
   assert.ok(alarms <= 20, `yanlış alarm ${alarms}/400`);
 }
 
+// ---- Gelişim analizi: şans bulgu sayılmamalı, gerçek etki bulunmalı
+const FACE = { ...OUTDOOR, arrowsPerEnd: 6, officialEnds: 12 };
+function history(seed, count, shape = () => 0, mode = () => 'training') {
+  const g = rng(seed);
+  return Array.from({ length: count }, (_, s) => {
+    const day = g() * 0.15;
+    const endTotals = Array.from({ length: 12 }, (_, e) => Math.round(Array.from({ length: 6 }, () => Math.max(0, Math.min(10, Math.round(8.2 + day + shape(s, e) + g() * 1.1)))).reduce((a, b) => a + b, 0)));
+    return { id: `s${s}`, disciplineId: FACE.id, mode: mode(s), arrowsShot: 72, totalScore: endTotals.reduce((a, b) => a + b, 0), endTotals, hits: { 8: 72 }, updatedAt: new Date(NOW - (count - s) * 4 * DAY).toISOString() };
+  });
+}
+const analyze = (sessions, extra) => Insights.analyze({ sessions, discipline: FACE, now: NOW, ...extra });
+const stepKinds = (sessions) => analyze(sessions).steps.map((s) => s.kind);
+
+function testInsights() {
+  assert.deepStrictEqual(stepKinds([]), []);
+  assert.strictEqual(analyze(history(1, 3)).trend.kind, 'waiting');
+  assert.ok(stepKinds(history(3, 10, (s, e) => (e < 2 ? -1.2 : 0))).includes('warm'));
+  assert.ok(stepKinds(history(4, 10, (s, e) => (e > 8 ? -1.2 : 0))).includes('fade'));
+  assert.ok(stepKinds(history(5, 12, (s) => (s % 2 ? -0.8 : 0), (s) => (s % 2 ? 'competition' : 'training'))).includes('pressure'));
+  assert.strictEqual(analyze(history(6, 12, (s) => s * 0.09)).trend.kind, 'up');
+  assert.strictEqual(analyze(history(6, 12, (s) => -s * 0.09)).trend.kind, 'down');
+
+  // Etkisiz geçmişte bulgu çıkma oranı
+  let alarms = 0;
+  let trends = 0;
+  for (let seed = 1; seed <= 500; seed += 1) {
+    const r = analyze(history(seed * 31, 10, () => 0, (s) => (s % 2 ? 'competition' : 'training')));
+    if (r.steps.length) alarms += 1;
+    if (r.trend.kind !== 'flat') trends += 1;
+  }
+  assert.ok(alarms <= 30, `yanlış bulgu ${alarms}/500`);
+  assert.ok(trends <= 15, `yanlış eğilim ${trends}/500`);
+
+  // Kayık sıkı grup: kazanç yeniden puanlamayla bulunur; rüzgârda nişangâh kazancı yazılmaz
+  const plotted = (wind) => [{ ...history(9, 1)[0], plot: windEnds(6, 0.25, 0, wind) }];
+  const [sight] = analyze(plotted()).steps;
+  assert.strictEqual(sight.kind, 'sight');
+  assert.ok(sight.gain > 90 && sight.gain < 190, String(sight.gain));
+  assert.deepStrictEqual(stepKinds(plotted({ from: 'left', level: 2 })), []);
+  // Az sayıda uzak ok
+  const far = history(9, 3).map((s) => ({ ...s, hits: { 10: 40, 9: 26, 3: 6 } }));
+  const step = analyze(far).steps[0];
+  assert.deepStrictEqual([step.kind, step.gain], ['far', 20]);
+
+  const plan = R.draftPlan({ type: 'recurve', review: null, steps: [{ title: 'x', drill: 'simulation' }, { title: 'y', drill: 'pyramid' }], load: { kind: 'steady' }, event: { daysLeft: 3 }, light: false }).map((t) => t.drill);
+  assert.ok(plan.includes('pyramid') && !plan.includes('simulation'), 'son hafta prova verilmez');
+}
+
 async function testServer() {
   const server = spawn('node', ['server.js'], {
     cwd: path.join(__dirname, '..'),
@@ -158,6 +207,7 @@ async function testServer() {
     let view = await me('GET', 'me');
     const saved = view.stats.sessions[0];
     assert.strictEqual(saved.days[today], 36);
+    assert.strictEqual(saved.endTotals.length, 6);
     assert.deepStrictEqual([saved.plot.at(-1).nums, saved.plot.at(-1).wind], [[1, 2, 3, 4, 5, 6], { from: 'left', level: 2 }]);
     assert.strictEqual(view.training.shoulderConsent, false);
 
@@ -236,6 +286,7 @@ async function testServer() {
   testForecast();
   testWind();
   testArrows();
+  testInsights();
   await testServer();
   console.log('Antrenman, plan, müsabaka ve antrenör ekranı testleri geçti.');
   process.exit(0);

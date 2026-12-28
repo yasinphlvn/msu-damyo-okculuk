@@ -183,7 +183,14 @@
 .sc-actions { display: flex; gap: 6px; }
 .sc-actions .btn-primary, .sc-actions .btn-secondary { width: auto; min-height: 48px; padding: 6px 13px; font-size: 1.1rem; }
 .sc-actions .icon-btn { flex: none; }
-.sc-strip[data-phase='halt'] .sc-digits { font-size: 2.6rem; }
+.sc-strip:is([data-phase='halt'], [data-phase='score']) .sc-digits { font-size: 2.6rem; }
+
+/* Ok toplama süresi: eksi, dakika, artı */
+.collect-step { display: flex; align-items: center; gap: 8px; }
+.collect-step span { flex: 1; min-width: 0; font-size: 0.88rem; line-height: 1.15; color: var(--text-secondary); }
+.collect-step b { min-width: 3.6em; font-family: var(--font-display); font-style: italic; font-weight: 800; font-size: 1.35rem; text-align: center; }
+.collect-step .icon-btn { flex: none; width: 48px; height: 44px; font-size: 1.5rem; }
+.collect-step .icon-btn:disabled { opacity: 0.35; }
 #athlete-view.clock-on .hud-board { display: none; }
 #athlete-view:not([data-tab='scoring']) #athlete-clock { min-height: 60px; }
 
@@ -191,17 +198,21 @@
 .sc-full { position: fixed; inset: 0; z-index: 9100; background: #050914; }
 .sc-full.hidden { display: none; }
 .sc-full > .sc-stage { height: calc(100% - 76px - env(safe-area-inset-bottom, 0px)); }
-.sc-full-actions { display: flex; gap: 8px; padding: 12px; }
+.sc-full-actions { display: flex; flex-wrap: wrap; align-content: flex-end; gap: 8px; padding: 12px; }
 .sc-full-actions > * { flex: 1; min-height: 52px; }
+.sc-full:has(.collect-step) > .sc-stage { height: calc(100% - 136px - env(safe-area-inset-bottom, 0px)); }
+.sc-full-actions > .collect-step { flex: 1 0 100%; }
 
 /* ---- Düello arenası ---- */
 .duel-clock:empty { display: none; }
-.duel-clock-setup { display: flex; align-items: stretch; gap: 8px; }
+.duel-clock-setup { display: flex; flex-wrap: wrap; align-items: stretch; gap: 8px; }
 .duel-clock-setup .btn-secondary { display: block; flex: 1.15; min-width: 0; padding: 6px 10px; line-height: 1.15; text-align: left; }
 .duel-clock-setup small { display: block; font-size: 0.75rem; color: var(--text-secondary); }
+.duel-clock-setup .btn-primary small { color: inherit; }
+.duel-clock-setup .collect-step { flex: 1 0 100%; }
 .duel-clock-setup .btn-primary { flex: 1; min-width: 0; min-height: 48px; padding: 6px 10px; font-size: 1.1rem; }
 .duel-stage:has(.duel-clock-setup) .match-info { display: none; }
-.duel-stage:has(.duel-clock-setup) .duel-target svg { width: min(100%, 19vh); }
+.duel-stage:has(.duel-clock-setup) .duel-target svg { width: min(100%, 12vh); }
 .duel-stage.clock-live { overflow: hidden; }
 .duel-stage.clock-live :is(.duel-targets, .duel-history, .duel-entry) { display: none; }
 .duel-stage.clock-live .duel-clock { flex: 1; display: flex; flex-direction: column; gap: 10px; min-height: 0; }

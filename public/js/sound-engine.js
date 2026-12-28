@@ -325,6 +325,15 @@
       this._playDrum(ctx, now + 0.34, 0.24);
     }
 
+    // İki notalı çan: yeni duyuru geldi
+    playNotice() {
+      const ctx = this.ensureContext();
+      if (!ctx) return;
+      const now = ctx.currentTime + 0.02;
+      this._playNote(ctx, 783.99, now, 0.45, 'sine', 0.13);
+      this._playNote(ctx, 1174.66, now + 0.16, 0.75, 'sine', 0.13);
+    }
+
     // Savaş borusu ve iki davul: düello daveti geldi
     playDuelChallenge() {
       const ctx = this.ensureContext();

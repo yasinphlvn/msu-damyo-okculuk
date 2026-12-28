@@ -13,10 +13,11 @@ const scoreGuard = require('./lib/score-guard');
 const { createDriveArchive, canonicalJson, recordTime } = require('./lib/drive-archive');
 const { createMatchEngine, mergeBrackets } = require('./lib/matches');
 const { createDuelManager } = require('./lib/duels');
-const { createShotClock } = require('./lib/shot-clock');
+const { createShotClock, collectSeconds } = require('./lib/shot-clock');
 const { sortWithPlot } = require('./lib/arrow-plot');
 const { mountTrainingRoutes } = require('./lib/training');
 const { mountPhotoRoutes, photoUrl } = require('./lib/profile-photos');
+const { mountAnnouncements, mergeAnnouncements } = require('./lib/announcements');
 
 const PORT = Number(process.env.PORT) || 3000;
 const DATA_DIR = process.env.DATA_DIR || path.join(__dirname, 'data');
@@ -226,6 +227,8 @@ function createDefaultState() {
       tokenSecret: crypto.randomBytes(24).toString('hex'),
       competitionLocked: false,
       clockPerArrowSec: 30,
+      clockCollectSec: 90,
+      clockBreak: false,
       driveWebhookUrl: process.env.GDRIVE_WEBHOOK_URL || '',
       driveAutoSync: true,
       driveFolderUrl: '',
@@ -239,6 +242,7 @@ function createDefaultState() {
     brackets: {}, // bracketId -> elimination bracket (kept until Admin deletes it)
     duels: {}, // duelId -> athlete-vs-athlete duel (deleted 24h after the last move)
     profiles: {}, // profileId -> registered athlete account + session summaries (never auto-deleted)
+    announcements: {}, // announcementId -> notice from the Admin to everyone or to chosen athletes
     syncLogs: [], // last 25 Google Drive sync logs
   };
 }
@@ -394,6 +398,7 @@ function loadDatabase() {
         profiles: parsed.profiles && typeof parsed.profiles === 'object' ? parsed.profiles : {},
         brackets: parsed.brackets && typeof parsed.brackets === 'object' ? parsed.brackets : {},
         duels: parsed.duels && typeof parsed.duels === 'object' ? parsed.duels : {},
+        announcements: mergeAnnouncements({}, parsed.announcements),
       };
       // A process that crashed before the restore leaves an empty file behind: not real local data
       localDbLoaded = !state.awaitingDriveRestore;
@@ -811,6 +816,7 @@ function buildCloudSnapshot(triggerReason = 'auto') {
       profiles: state.profiles,
       brackets: state.brackets,
       duels: state.duels,
+      announcements: state.announcements,
     },
   };
 }
@@ -1033,6 +1039,7 @@ async function restoreFromGoogleDrive(options = {}) {
     profileStore.mergeFrom(b.profiles);
     state.brackets = mergeBrackets(state.brackets, b.brackets);
     state.duels = mergeBrackets(state.duels, b.duels);
+    state.announcements = mergeAnnouncements(state.announcements, b.announcements);
     broadcastBrackets();
 
     const cloudAthletes = b.athletes && typeof b.athletes === 'object' ? b.athletes : {};
@@ -1084,6 +1091,7 @@ async function restoreFromGoogleDrive(options = {}) {
     saveDatabaseNow();
     broadcastLeaderboards();
     broadcastAdminMeta();
+    announcements.refresh();
     return {
       ok: true,
       restoredAthletes: Object.keys(state.athletes).length,
@@ -1520,6 +1528,8 @@ const sendClockScreens = () => io.to(CLOCK_SCREENS).emit('clock:public', shotClo
 const shotClock = createShotClock({
   disciplines: DISCIPLINES,
   getPerArrowSec: () => (state.settings.clockPerArrowSec === 40 ? 40 : 30),
+  getCollectSec: () => collectSeconds(state.settings.clockCollectSec),
+  getBreak: () => state.settings.clockBreak === true,
   getMatch(bracketId, matchId) {
     const bracket = state.brackets[bracketId];
     const match = bracket && matchEngine.view(bracket).matches.find((m) => m.id === matchId);
@@ -2755,6 +2765,7 @@ app.post('/api/admin/import/json', requireAdmin, (req, res) => {
   profileStore.mergeFrom(backup.profiles);
   state.brackets = mergeBrackets(state.brackets, backup.brackets);
   state.duels = mergeBrackets(state.duels, backup.duels);
+  state.announcements = mergeAnnouncements(state.announcements, backup.announcements);
   broadcastBrackets();
   state.athletes = backup.athletes;
   for (const ath of Object.values(state.athletes)) {
@@ -2774,6 +2785,7 @@ app.post('/api/admin/import/json', requireAdmin, (req, res) => {
   broadcastLeaderboards();
   broadcastAdminMeta();
   scheduleDriveAutoSync('json_import');
+  announcements.refresh();
   res.json({
     ok: true,
     count: Object.keys(state.athletes).length,
@@ -2814,6 +2826,18 @@ const profilePhotos = mountPhotoRoutes(app, {
     for (const athlete of Object.values(state.athletes)) {
       if (athlete.profileId === profileId) io.to(athleteRoom(athlete.id)).emit('profile:photo', { message });
     }
+  },
+});
+
+// Admin announcements to everyone or to chosen athletes
+const announcements = mountAnnouncements(app, {
+  io,
+  getState: () => state,
+  store: profileStore,
+  requireAdmin,
+  persist(reason) {
+    scheduleSave();
+    scheduleDriveAutoSync(reason);
   },
 });
 
@@ -3207,8 +3231,14 @@ io.on('connection', (socket) => {
     const data = payload || {};
     if (!isValidAdminToken(data.token)) return reply({ ok: false, error: 'Yetkisiz yönetici bağlantısı.' });
     try {
-      if (data.action === 'perArrow') {
-        state.settings.clockPerArrowSec = data.seconds === 40 ? 40 : 30;
+      const isSetting = ['perArrow', 'collect', 'breakOn'].includes(data.action);
+      if (data.action === 'perArrow') state.settings.clockPerArrowSec = data.seconds === 40 ? 40 : 30;
+      if (data.action === 'collect') {
+        state.settings.clockCollectSec = collectSeconds(data.seconds);
+        shotClock.collectChanged();
+      }
+      if (data.action === 'breakOn') state.settings.clockBreak = data.on === true;
+      if (isSetting) {
         saveDatabaseNow();
         sendClocks(onlineAthletes.keys());
         sendClockScreens();

@@ -118,10 +118,10 @@
 
   /**
    * Değerlendirme, yük ve müsabakaya göre bir haftalık taslak.
-   * @param {{ type: string, review: object|null, load: object, event: object|null, light: boolean }} input
+   * @param {{ type: string, review: object|null, steps?: object[], load: object, event: object|null, light: boolean }} input
    * @returns {{ drill: string, title: string, detail: string, target: number, why: string }[]}
    */
-  function draftPlan({ type, review, load, event, light }) {
+  function draftPlan({ type, review, steps = [], load, event, light }) {
     const picked = new Map();
     const add = (id, why) => {
       const drill = DRILLS[id];
@@ -135,6 +135,8 @@
     if (review?.action.kind === 'repeat-first') add('groupFirst', 'Oklar geniş alana dağılıyor.');
     for (const f of review?.findings || []) if (FOR_FINDING[f.kind]) add(FOR_FINDING[f.kind][type], FINDING_NAME[f.kind]);
     if (review?.findings.some((f) => f.kind === 'horizontal')) add('bowHand', FINDING_NAME.horizontal);
+    // Birden çok oturumdan çıkan öncelikler; son hafta ve hafif haftada tam prova verilmez
+    for (const s of steps) if (s.drill && !(s.drill === 'simulation' && (easy || (days !== null && days <= 7)))) add(s.drill, `Gelişim analizi: ${s.title}.`);
     if (days !== null && days >= 0 && days <= 28) {
       if (days > 7 && !easy) add('simulation', `Müsabakaya ${days} gün var.`);
       add('rhythm', `Müsabakaya ${days} gün var.`);

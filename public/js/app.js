@@ -1296,6 +1296,7 @@
         renderTargetMarkers();
         window.ArcheryMatch.render();
         window.ArcheryDuel.onJoined(res.athlete);
+        window.Announcements.sync();
         flushPending();
 
       });
@@ -1334,6 +1335,11 @@
     if (!App.athlete) return;
     const { id, name, rankTitle, mode, disciplineId, trainingTargetEnds } = App.athlete;
     joinAsAthlete({ athleteId: id, name, rankTitle, mode, disciplineId, trainingTargetEnds }, true);
+  }
+
+  function onProfileChanged() {
+    rejoinWithProfile();
+    window.Announcements.sync();
   }
 
   /** @param {number[]|null} hit Hedefte işaretlendiyse okun yeri */
@@ -1634,15 +1640,17 @@
         name: App.athlete?.name || els.athleteNameInput.value.trim(),
         rankTitle: App.athlete?.rankTitle || els.athleteRankInput.value.trim(),
       }),
-      onSignedIn: rejoinWithProfile,
-      onUpdated: rejoinWithProfile,
+      onSignedIn: onProfileChanged,
+      onUpdated: onProfileChanged,
       onSignedOut: () => {
         els.athleteNameInput.value = '';
         els.athleteRankInput.value = '';
         leaveWorkspace();
+        window.Announcements.sync();
       },
     });
 
+    window.Announcements.init({ ownershipProof });
     window.RoundSummary.init({ showToast });
     window.BowLab.init({
       showToast,
@@ -1844,6 +1852,7 @@
     });
     window.ArcheryDuel.listen(App.socket);
     window.AthleteClock.listen(App.socket);
+    window.Announcements.listen(App.socket);
     setInterval(flushPending, 5000);
 
     App.socket.on('athlete:removed', ({ athleteId, reason }) => {

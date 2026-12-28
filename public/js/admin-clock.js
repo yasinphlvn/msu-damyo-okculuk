@@ -9,8 +9,8 @@
   const V = window.BracketView;
   const $ = (id) => document.getElementById(id);
 
-  const C = { opts: null, socket: null, data: { range: null, duels: [], perArrowSec: 30 }, brackets: [], buttons: '', views: [] };
-  const form = { kind: 'qualification', venue: 'indoor', groups: '1', shootOff: '0', perArrow: '30', auto: '1' };
+  const C = { opts: null, socket: null, data: { range: null, duels: [], perArrowSec: 30, collectSec: 90, breakOn: false }, brackets: [], buttons: '', views: [] };
+  const form = { kind: 'qualification', venue: 'indoor', groups: '1', shootOff: '0', perArrow: '30', auto: '1', breakOn: '0' };
 
   const liveMatches = () =>
     C.brackets.flatMap((bracket) =>
@@ -38,6 +38,9 @@
     document.querySelectorAll('[data-clock-for]').forEach((el) => {
       el.hidden = !el.dataset.clockFor.split(' ').includes(form.kind);
     });
+    const stepper = Clock.collectStepper(C.data.collectSec, 'data-clock-admin');
+    if (C.stepper !== stepper) $('clock-collect').innerHTML = C.stepper = stepper;
+    $('clock-collect').hidden = form.auto !== '1';
     $('clock-end-label').textContent = form.kind === 'match' ? 'Sıradaki set no' : 'Sıradaki seri no';
 
     const select = $('clock-match');
@@ -95,8 +98,8 @@
       return `${button('advance', label, 'btn-primary')}${stopAll}${last ? '' : button('finish', 'Atışı Bitir')}`;
     }
     if (clock?.collecting) {
-      const { hold } = clock.collecting;
-      return `${button('next', 'Hemen Başlat', 'btn-primary')}${button('more', hold ? '1 dk Sonra Başlat' : '+1 dk')}${hold === 'judge' ? '' : button('wait', 'Beklet')}${button('clear', 'Bitir')}`;
+      const { hold, onBreak, canBreak } = clock.collecting;
+      return `${button('next', onBreak ? 'Arayı Atla, Başlat' : 'Hemen Başlat', 'btn-primary')}${canBreak ? button('break', '10 dk Ara Ver') : ''}${button('more', hold ? '1 dk Sonra Başlat' : '+1 dk')}${hold === 'judge' ? '' : button('wait', 'Beklet')}${button('clear', 'Bitir')}`;
     }
     return `${button('start', 'Atışı Başlat', 'btn-primary')}${clock ? button('clear', 'Ekranı Temizle') : ''}`;
   }
@@ -149,6 +152,10 @@
           await send({ action: 'perArrow', seconds: Number(btn.value) });
           return;
         }
+        if (field === 'breakOn') {
+          await send({ action: 'breakOn', on: btn.value === '1' });
+          return;
+        }
         if (field === 'kind' && form.kind !== btn.value) $('clock-end').value = 1;
         form[field] = btn.value;
         renderForm();
@@ -161,6 +168,7 @@
       window.ArcherySound.unlock();
       const action = btn.dataset.clockAdmin;
       if (action === 'start') start();
+      else if (action === 'collect') send({ action, seconds: Number(btn.dataset.seconds) });
       else send({ action, arrowsLeft: Number(btn.parentElement.querySelector('[data-clock-left]')?.value) || undefined });
     });
     $('clock-sound').checked = !window.ArcherySound.muted;
@@ -181,6 +189,7 @@
         if (data.range && data.range.id !== C.data.range?.id && data.range.kind === form.kind) $('clock-end').value = Math.min(99, data.range.end + 1);
         C.data = data;
         form.perArrow = String(data.perArrowSec);
+        form.breakOn = data.breakOn ? '1' : '0';
         refresh();
         renderForm();
         renderProjectorStrip();
