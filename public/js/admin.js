@@ -290,6 +290,8 @@
     $('adm-pane-clock').classList.toggle('hidden', tabName !== 'clock');
     $('adm-pane-penalties').classList.toggle('hidden', tabName !== 'penalties');
     if (tabName === 'penalties') window.ArcheryAdminPenalties.load();
+    $('adm-pane-announcements').classList.toggle('hidden', tabName !== 'announcements');
+    if (tabName === 'announcements') window.AdminAnnouncements.load();
     if (tabName === 'profiles') loadProfiles();
     if (tabName === 'analytics') {
       loadAnalyticsAndHistory();
@@ -907,6 +909,7 @@
       window.ArcheryAdminPenalties.listen(Admin.socket);
       window.ArcheryAdminPenalties.setLeaderboards(Admin.leaderboards);
       window.ArcheryAdminPenalties.load();
+      window.AdminAnnouncements.listen(Admin.socket);
       window.ArcheryAdminBrackets.setDisciplines(Admin.config.disciplineOrder, Admin.config.disciplines);
       Admin.socket.on('admin:meta', (meta) => {
         const prevOnline = Admin.meta?.settings?.runtimePublicUrl || '';
@@ -1033,6 +1036,7 @@
       reload: loadProfiles,
     });
     window.CoachView.init({ adminFetch, showToast, getDisciplines: () => Admin.config.disciplines, reload: loadProfiles });
+    window.AdminAnnouncements.init({ adminFetch, showToast });
     window.ArcheryAdminClock.init({
       showToast,
       getToken: () => Admin.token,

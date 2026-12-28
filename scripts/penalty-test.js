@@ -9,7 +9,7 @@ const path = require('path');
 const { spawn } = require('child_process');
 const { io } = require('socket.io-client');
 
-const PORT = 3994;
+const PORT = 3998;
 const BASE = `http://localhost:${PORT}`;
 const TMP = fs.mkdtempSync(path.join(os.tmpdir(), 'okculuk-penalty-'));
 const board = { mode: 'competition', disciplineId: 'recurve_indoor' };
