@@ -151,7 +151,15 @@
               <button type="button" class="mode-switch-btn" value="1">Kendiliğinden başlasın</button>
               <button type="button" class="mode-switch-btn" value="0">Ben başlatayım</button>
             </div>
-            <p class="clock-note" style="margin-top:6px;">Okları toplamak için 3 dakika sayar. Herkes puanını girince salonda 1, açık havada 2 dakika kalır. Puanı eksik biri varsa başlamaz, bekler.</p>
+            <div id="clock-collect" style="margin-top:10px;"></div>
+            <p class="clock-note" style="margin-top:6px;">Puanı eksik biri varsa seri başlamaz, bekler. Son puandan sonra çizgiye dönmek için salonda en az 30 saniye, açık havada en az 1 dakika kalır.</p>
+          </fieldset>
+          <fieldset data-clock-for="qualification">
+            <span class="form-section-label">İlk yarıdan sonra 10 dakika ara (salon 10, açık hava 6 seri)</span>
+            <div class="mode-switch-bar" data-clock-field="breakOn">
+              <button type="button" class="mode-switch-btn" value="0">Ara yok</button>
+              <button type="button" class="mode-switch-btn" value="1">Ara ver</button>
+            </div>
           </fieldset>
           <label class="form-section-label" data-clock-for="qualification match"><span id="clock-end-label"></span><input id="clock-end" class="input-field" type="number" min="1" max="99" value="1" /></label>
           <label class="form-section-label" data-clock-for="alternate">Maç<select id="clock-match" class="input-field"></select></label>
@@ -872,6 +880,7 @@
   <script src="/js/admin-clock.js"></script>
   <script src="/js/tuning.js"></script>
   <script src="/js/training-rules.js"></script>
+  <script src="/js/insights.js"></script>
   <script src="/js/plot-pad.js"></script>
   <script src="/js/shot-view.js"></script>
   <script src="/js/coach-view.js"></script>

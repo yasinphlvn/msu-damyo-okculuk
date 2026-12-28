@@ -83,6 +83,59 @@
       </ul>`;
   }
 
+  // ---- Gelişim analizi --------------------------------------------------------
+  const TREND = {
+    up: (t) => ['Yükseliyorsun', `Ok ortalaman ayda yaklaşık ${T.trNumber(t.change, 2)} puan artıyor.`],
+    down: (t) => ['Ortalaman düşüyor', `Ok ortalaman ayda yaklaşık ${T.trNumber(-t.change, 2)} puan azalıyor. Önce ok yükünü ve son yay ayarı değişikliğini kontrol et.`],
+    flat: (t) => ['Ortalaman sabit', `Son ${t.spanDays} günde rastgele dalgalanmayı aşan bir artış veya düşüş yok.`],
+    waiting: (t) => ['Eğilim için erken', t.needed ? `Bu kategoride ${t.needed} oturum daha gerekir.` : 'Oturumların en az iki haftaya yayılması gerekir.'],
+  };
+
+  function trendSvg(sessions) {
+    const W = 320;
+    const H = 110;
+    const values = sessions.map((s) => s.totalScore / s.arrowsShot);
+    const min = Math.floor((Math.min(...values) - 0.1) * 2) / 2;
+    const max = Math.max(min + 0.5, Math.ceil((Math.max(...values) + 0.1) * 2) / 2);
+    const times = sessions.map((s) => Date.parse(s.updatedAt));
+    const span = Math.max(1, times[times.length - 1] - times[0]);
+    const x = (i) => 34 + ((times[i] - times[0]) / span) * (W - 46);
+    const y = (v) => 10 + ((max - v) / (max - min)) * (H - 34);
+    const day = (ms) => new Date(ms).toLocaleDateString('tr-TR', { day: 'numeric', month: 'short' });
+    return `
+      <svg class="trend-chart" viewBox="0 0 ${W} ${H}" role="img" aria-label="Oturumların ok ortalaması: ilk ${T.trNumber(values[0], 2)}, son ${T.trNumber(values[values.length - 1], 2)}">
+        ${[max, min].map((v) => `<path class="trend-grid" d="M34 ${y(v)}H${W - 8}"/><text x="28" y="${y(v) + 4}" text-anchor="end">${T.trNumber(v)}</text>`).join('')}
+        <polyline points="${values.map((v, i) => `${x(i).toFixed(1)},${y(v).toFixed(1)}`).join(' ')}"/>
+        ${values.map((v, i) => `<circle class="${sessions[i].mode === 'competition' ? 'is-competition' : ''}" cx="${x(i).toFixed(1)}" cy="${y(v).toFixed(1)}" r="3.5"><title>${day(times[i])}: ${T.trNumber(v, 2)}</title></circle>`).join('')}
+        <text x="34" y="${H - 4}">${day(times[0])}</text><text x="${W - 8}" y="${H - 4}" text-anchor="end">${day(times[times.length - 1])}</text>
+      </svg>
+      ${sessions.some((s) => s.mode === 'competition') ? '<p class="trend-legend"><span>Antrenman</span><span class="is-competition">Müsabaka</span></p>' : ''}`;
+  }
+
+  /** result: Insights.analyze çıktısı */
+  function insightsHtml(result, discipline) {
+    if (result.sessions.length === 0) {
+      return `<p class="lab-lead">Bu kategoride son ${window.Insights.WINDOW_DAYS} günde en az ${window.Insights.MIN_SESSION_ARROWS} okluk oturum yok.</p>`;
+    }
+    const [title, body] = TREND[result.trend.kind](result.trend);
+    return `
+      <h3 class="form-section-label">En çok puan kazandıracak adımlar</h3>
+      ${result.steps.length
+        ? `<ol class="gain-steps">${result.steps.map((s) => `
+            <li>
+              <b>${s.gain ? `+${s.gain}` : ''}<small>${s.gain ? 'puan' : 'takip et'}</small></b>
+              <div><strong>${escapeHtml(s.title)}</strong><p>${escapeHtml(s.body)}</p></div>
+            </li>`).join('')}</ol>
+          <p class="profile-hint">Puanlar ${discipline.maxArrows} okluk tam tur içindir ve tahmindir. Aynı oklar birden çok adımda sayılabildiği için toplanmaz.</p>`
+        : '<p class="lab-lead">Şu anki verilerle öne çıkan, rastgele olmayan bir kayıp görünmüyor.</p>'}
+      ${result.tighter ? `<p class="lab-lead"><strong>Grubunu %20 küçültürsen</strong> tam turda yaklaşık ${result.tighter} puan kazanırsın.</p>` : ''}
+      <h3 class="form-section-label lab-gap">${escapeHtml(title)}</h3>
+      <p class="lab-lead">${escapeHtml(body)}</p>
+      ${result.sessions.length > 1 ? trendSvg(result.sessions) : ''}
+      ${result.strengths.length ? `<h3 class="form-section-label lab-gap">Güçlü yanlar</h3><ul class="lab-findings">${result.strengths.map((s) => `<li><strong>${escapeHtml(s.title)}</strong>${escapeHtml(s.body)}</li>`).join('')}</ul>` : ''}
+      ${result.missing.length ? `<h3 class="form-section-label lab-gap">Analizi derinleştirmek için</h3><ul class="phase-tips">${result.missing.map((m) => `<li>${escapeHtml(m)}</li>`).join('')}</ul>` : ''}`;
+  }
+
   // ---- Numaralı oklar ---------------------------------------------------------
   /** Aynı ok takımıyla atılan serilerden ok karnesi */
   function arrowRows(sessions, disciplineId, bow) {
@@ -122,5 +175,5 @@
       </ul>`;
   }
 
-  window.ShotView = { dateText, groupHtml, findingsHtml, historyHtml, arrowRows, arrowsHtml };
+  window.ShotView = { dateText, groupHtml, findingsHtml, historyHtml, arrowRows, arrowsHtml, insightsHtml };
 })();

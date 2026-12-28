@@ -120,9 +120,15 @@
     const rows = arrowDiscipline ? window.ShotView.arrowRows(numbered, arrowDiscipline.id, V.data.athlete.bows[T.bowTypeOf(arrowDiscipline.id)]) : [];
     const openNow = V.open || { review: true, plan: true };
     const section = (key, title, body) => `<details class="cv-section" data-key="${key}" ${openNow[key] ? 'open' : ''}><summary>${title}</summary>${body}</details>`;
+    // Sporcunun en son attığı kategori
+    const growth = V.opts.getDisciplines()[V.data.athlete.sessions[0]?.disciplineId];
+    const growthHtml = growth
+      ? `<p class="profile-hint">${escapeHtml(growth.name)}</p>${window.ShotView.insightsHtml(window.Insights.analyze({ sessions: V.data.athlete.sessions, discipline: growth, bow: V.data.athlete.bows[T.bowTypeOf(growth.id)], now: Date.now() }), growth)}`
+      : '<p class="lab-lead">Henüz oturum yok.</p>';
     $('cv-title').textContent = V.data.athlete.name;
     $('cv-body').innerHTML = [
       section('review', 'Atış değerlendirmesi', reviewHtml(review)),
+      section('growth', 'Gelişim analizi', growthHtml),
       section('plan', 'Haftalık plan', planHtml(type)),
       section('load', 'Ok yükü', loadHtml()),
       section('event', 'Müsabaka', eventHtml()),
