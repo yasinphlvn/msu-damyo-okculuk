@@ -334,107 +334,101 @@
     g.globalAlpha = 1;
   }
 
-  /** Kesik çizgisinin üstünü veya altını çizilebilir alan yapar. */
-  function clipHalf(g, W, H, cy, isTop) {
-    const lean = W * 0.045;
-    g.beginPath();
-    g.moveTo(-W, cy + lean * 3);
-    g.lineTo(W * 2, cy - lean * 3);
-    g.lineTo(W * 2, isTop ? -H : H * 2);
-    g.lineTo(-W, isTop ? -H : H * 2);
-    g.clip();
-  }
+  // YG amblemi: Y ile G tek gövdede birleşir, G'nin çizgisi hedefe giden oktur (img/icons.svg#yg ile aynı)
+  const MARK = { w: 118, h: 84, body: 'M0 0H19L36 26 56 0H118L108 15H64L43 43V69H93V53H109V84H27V43Z', arrow: 'M68 38H109V53H68L58 45.500Z' };
+  const LEAN = -Math.tan(Math.PI / 18);
 
+  /** Stüdyo imzası: küçük amblem karanlıkta belirir, kırmızı ok yerine saplanır. */
   function drawCredit(g, W, H, t) {
-    const cy = H * 0.46;
-    const px = Math.min(W * 0.3, H * 0.34, 290);
-    const hit = at(t, CREDIT.slam, 0.12);
-    const jolt = t > CREDIT.slam ? Math.exp((CREDIT.slam - t) * 11) * px * 0.09 : 0;
-    const open = at(t, CREDIT.open, CREDIT.end - CREDIT.open) ** 2.2;
-    const drift = 1 + 0.045 * at(t, CREDIT.slam, CREDIT.open - CREDIT.slam);
-    const zoom = drift + open * 1.6;
+    const width = Math.min(W * 0.32, H * 0.26, 170);
+    const unit = width / MARK.w;
+    const hit = at(t, CREDIT.slam, 0.1);
+    const jolt = t > CREDIT.slam ? Math.exp((CREDIT.slam - t) * 13) * 5 : 0;
+    const leave = at(t, CREDIT.open, CREDIT.end - CREDIT.open);
+    const body = new Path2D(MARK.body);
+    const arrow = new Path2D(MARK.arrow);
     g.fillStyle = '#04060c';
     g.fillRect(0, 0, W, H);
 
-    // Arkadaki kırmızı levha kesik çizgisiyle aynı eğimde gelir
-    const slab = out(at(t, CREDIT.slam - 0.14, 0.34), 4);
-    if (slab) {
-      g.save();
-      g.translate(W / 2, cy);
-      g.scale(zoom, zoom);
-      g.rotate(-Math.atan(0.09));
-      const paint = g.createLinearGradient(-W, 0, W, 0);
-      paint.addColorStop(0, '#6d0618');
-      paint.addColorStop(0.55, '#e01b36');
-      paint.addColorStop(1, '#8d0a20');
-      g.fillStyle = paint;
-      g.fillRect(-W * 1.6 + W * 3.2 * (1 - slab), 0, W * 3.2, px * 0.62);
-      g.fillStyle = GOLD;
-      g.fillRect(-W * 1.6 - W * 3.2 * (1 - slab), px * 0.62, W * 3.2, Math.max(2, px * 0.022));
-      g.restore();
+    // Ok saplanınca amblemin arkasında kısa bir parıltı kalır
+    const glow = hit * (0.16 + 0.5 * Math.exp((CREDIT.slam - t) * 5)) * (1 - leave);
+    if (glow > 0.01) {
+      const light = g.createRadialGradient(W / 2, H * 0.44, 0, W / 2, H * 0.44, width * 1.5);
+      light.addColorStop(0, `rgba(224,27,54,${glow})`);
+      light.addColorStop(1, 'rgba(224,27,54,0)');
+      g.fillStyle = light;
+      g.fillRect(0, 0, W, H);
     }
 
-    g.textAlign = 'center';
-    g.textBaseline = 'alphabetic';
-    for (const isTop of [true, false]) {
-      const side = isTop ? -1 : 1;
+    const scale = unit * (1 + 0.05 * at(t, CREDIT.slam, CREDIT.end - CREDIT.slam));
+    g.save();
+    g.globalAlpha = 1 - leave;
+    g.translate(W / 2 - jolt, H * 0.44);
+    g.scale(scale, scale);
+    g.transform(1, 0, LEAN, 1, 0, 0);
+    g.translate(-MARK.w / 2, -MARK.h / 2);
+
+    const show = at(t, 0.04, CREDIT.slam - 0.04);
+    if (show) {
       g.save();
-      g.translate(0, side * open * H * 0.75);
-      clipHalf(g, W, H, cy, isTop);
-      g.translate(W / 2 + side * (1 - hit) ** 2 * W * 1.3 + Math.sin(t * 170) * jolt, cy + Math.cos(t * 140) * jolt * 0.5);
-      g.scale(zoom, zoom);
-      g.globalAlpha = Math.min(1, hit * 3);
-      g.font = `italic 800 ${px}px "Barlow Condensed", "Arial Narrow", sans-serif`;
+      g.beginPath();
+      g.rect(-2, -2, (MARK.w + 4) * out(show, 3), MARK.h + 4);
+      g.clip();
       g.fillStyle = '#ffffff';
-      g.fillText('GÖKŞİN', 0, px * 0.36);
-      const sheen = at(t, CREDIT.sheen, 0.5);
+      g.fill(body);
+      const sheen = at(t, CREDIT.sheen, 0.55);
       if (sheen && sheen < 1) {
-        const x = mix(-px * 1.9, px * 1.9, sheen);
-        const band = g.createLinearGradient(x - px * 0.25, 0, x + px * 0.25, px * 0.1);
+        const x = mix(-30, MARK.w + 30, sheen);
+        const band = g.createLinearGradient(x - 22, 0, x + 22, 0);
         band.addColorStop(0, 'rgba(255,201,40,0)');
         band.addColorStop(0.5, GOLD);
         band.addColorStop(1, 'rgba(255,201,40,0)');
         g.fillStyle = band;
-        g.fillText('GÖKŞİN', 0, px * 0.36);
+        g.fill(body);
       }
       g.restore();
     }
 
-    // Kesik: önce ışık gibi geçer, sonra ince bir çizgi olarak kalır
-    const streak = at(t, CREDIT.streak, CREDIT.slam - CREDIT.streak);
-    if (streak && !open) {
+    const flight = at(t, CREDIT.streak + 0.08, CREDIT.slam - CREDIT.streak - 0.08);
+    if (flight) {
+      const away = (1 - flight) * (W / scale);
+      const tail = (1 - at(t, CREDIT.slam, 0.22)) * (W / scale) * 0.7;
+      if (tail > 0) {
+        const trail = g.createLinearGradient(109 + away, 0, 109 + away + tail, 0);
+        trail.addColorStop(0, 'rgba(224,27,54,0.9)');
+        trail.addColorStop(1, 'rgba(224,27,54,0)');
+        g.fillStyle = trail;
+        g.fillRect(109 + away, 43.5, tail, 4);
+      }
+      g.translate(away, 0);
+      g.fillStyle = '#e01b36';
+      g.fill(arrow);
+    }
+    g.restore();
+
+    // Ad, geniş aralıktan toplanarak yerine oturur
+    const word = out(at(t, CREDIT.first, 0.5), 4);
+    if (word) {
+      const size = Math.max(14, width * 0.135);
+      const gap = size * mix(0.9, 0.34, word);
+      const letters = [...'DR. YASİN GÖKŞİN'];
       g.save();
-      g.translate(W / 2, cy);
-      g.rotate(-Math.atan(0.09));
-      const x = mix(-W, W, streak ** 2);
-      g.fillStyle = streak < 1 ? '#ffffff' : '#04060c';
-      if (streak < 1) g.fillRect(x - W * 0.5, -1.5, W * 0.5, 3);
-      else g.fillRect(-W, -Math.max(1.5, px * 0.012), W * 2, Math.max(3, px * 0.024));
+      g.globalAlpha = word * (1 - leave);
+      g.font = `600 ${size}px "Barlow Condensed", "Arial Narrow", sans-serif`;
+      g.textAlign = 'left';
+      g.textBaseline = 'alphabetic';
+      g.fillStyle = '#ffffff';
+      const widths = letters.map((ch) => g.measureText(ch).width);
+      let x = W / 2 - (widths.reduce((a, b) => a + b, 0) + gap * (letters.length - 1)) / 2;
+      letters.forEach((ch, i) => {
+        g.fillText(ch, x, H * 0.44 + width * 0.36 + size * 1.9);
+        x += widths[i] + gap;
+      });
       g.restore();
     }
 
-    const words = [
-      ['DR. YASİN', CREDIT.first, 'right', -1, -px * 0.68, px * 0.27, 700, '#ffffff'],
-      [window.I18n.lang === 'en' ? 'DESIGN' : 'TASARIM', CREDIT.role, 'left', 1, px * 0.93, px * 0.17, 600, GOLD],
-    ];
-    const half = px * 1.2;
-    for (const [text, start, from, side, y, size, weight, color] of words) {
-      const p = out(at(t, start, 0.24), 4);
-      if (!p || open) continue;
-      g.save();
-      g.globalAlpha = p;
-      g.translate(W / 2, cy + y);
-      g.scale(drift, drift);
-      g.font = `italic ${weight} ${size}px "Barlow Condensed", "Arial Narrow", sans-serif`;
-      g.textAlign = from === 'right' ? 'left' : 'right';
-      g.fillStyle = color;
-      g.fillText(text, side * half + side * (1 - p) * W * 0.4, 0);
-      g.restore();
-    }
-
-    const flash = t >= CREDIT.slam ? (1 - at(t, CREDIT.slam, 0.2)) ** 2 : 0;
-    g.globalAlpha = Math.max(flash * 0.9, at(t, CREDIT.end - 0.12, 0.12));
-    g.fillStyle = t < CREDIT.open ? '#ffffff' : NAVY;
+    g.globalAlpha = at(t, CREDIT.end - 0.25, 0.25);
+    g.fillStyle = NAVY;
     g.fillRect(0, 0, W, H);
     g.globalAlpha = 1;
   }
@@ -573,7 +567,7 @@
       source.start(t0 + time);
     };
 
-    // Tasarımcı imzası: kesik geçer, iki yarı çarpışır, yeniden açılır (zamanlar OKZAR'ın başına göre eksi)
+    // Stüdyo imzası: ok gelir, ambleme saplanır, sahne OKZAR'a açılır (zamanlar OKZAR'ın başına göre eksi)
     const c = Object.fromEntries(Object.entries(CREDIT).map(([name, time]) => [name, time - CREDIT.end]));
     hiss('bandpass', 2.5, [[c.streak, 700], [c.slam, 7500]], [[c.streak, 0.01], [c.slam - 0.02, 0.55], [c.slam + 0.03, 0.0001]], 0.2);
     tone('sine', [[c.slam, 170], [c.slam + 0.5, 34]], [[c.slam, 0.0001], [c.slam + 0.004, 1], [c.slam + 0.9, 0.0001]]);
@@ -653,7 +647,7 @@
     const scratch = document.createElement('canvas');
     const art = new Image();
     art.src = '/img/keyart-portrait.webp';
-    for (const weight of [600, 700, 800]) document.fonts.load(`italic ${weight} 40px "Barlow Condensed"`, 'GÖKŞİN').catch(() => {});
+    document.fonts.load('600 40px "Barlow Condensed"', 'DR. YASİN GÖKŞİN').catch(() => {});
     const still = window.matchMedia('(prefers-reduced-motion: reduce)').matches;
     const me = { overlay, frame: 0, gateTimer: 0, onTap: null, sound: null };
     session = me;

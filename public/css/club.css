@@ -71,7 +71,7 @@ body.no-system [data-system] { display: none !important; }
 .panel-role { font-family: var(--font-display); font-weight: 700; color: var(--gold-400); }
 .is-manager .top-ribbon { box-shadow: inset 0 4px 0 #e01b36; }
 .menu-foot a { display: inline-flex; align-items: center; gap: 6px; min-height: 44px; padding: 6px 2px; font-family: var(--font-display); font-size: 1rem; font-weight: 600; color: var(--text-secondary); text-decoration: none; }
-.owner-foot { margin-top: 28px; font-size: 2.4rem; }
+.owner-foot { margin-top: 28px; }
 .owner-activity ul { display: grid; gap: 6px; max-height: 300px; margin: 0; padding: 12px; overflow: auto; list-style: none; background: var(--navy-950); }
 .owner-activity[hidden] { display: none; }
 .owner-activity small { color: var(--text-secondary); font-variant-numeric: tabular-nums; }
