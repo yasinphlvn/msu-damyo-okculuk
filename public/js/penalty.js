@@ -8,7 +8,7 @@
 
   const { escapeHtml, icon, countTo } = window.UI;
   const $ = (id) => document.getElementById(id);
-  const SEEN_KEY = 'okzar_penalty_seen';
+  const SEEN_KEY = window.Club.key('okzar_penalty_seen');
   const SHOW_MS = 3600;
 
   const isHeld = (info) => info?.status === 'active' || info?.status === 'awaiting';

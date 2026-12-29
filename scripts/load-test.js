@@ -235,7 +235,7 @@ async function runTests() {
   assert.strictEqual(qrWithCode.activeMode, 'online', 'QR must prioritize registered public HTTPS URL');
   assert.strictEqual(
     qrWithCode.url,
-    'https://demo-okzar.trycloudflare.com/?code=OKZAR26',
+    'https://demo-okzar.trycloudflare.com/?k=DAMYO&code=OKZAR26',
     'QR URL must embed active join code for automatic scan verification'
   );
 

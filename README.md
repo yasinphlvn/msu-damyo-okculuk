@@ -33,6 +33,11 @@ Sporcuların kendi telefonlarından anlık bağlanarak seri puanlarını girebil
   - Skor kartını yalnızca onu açan cihaz, profille açıldıysa yalnızca profil sahibi değiştirebilir. Misafir sporcu telefon değiştirirse yönetici, **İncele** penceresinden **Cihaz Değişimine İzin Ver** der.
   - Düzeltilen ve silinen seriler eski değerleriyle kaydedilir ve **İncele** penceresinde görünür.
   - 15 dakikada aynı adresten 8, toplamda 30 hatalı PIN denemesinden sonra yönetici girişi bekletilir.
+- **🏟️ Ayrı Kulüpler:** Tek sitede her kulübün sporcuları, sıralaması, düelloları, elemeleri, duyuruları, süresi, arşivi ve yönetici PIN'i ayrıdır (`lib/clubs.js`, `lib/club.js`).
+  - Site sahibi `/kulupler` sayfasından kulüp açar, kapatır ve PIN yeniler. Şifresini ilk kulübün yönetici PIN'iyle bir kez belirler; varsayılan PIN kabul edilmez. Unutulursa Render'da `OWNER_PASSWORD` tanımlanır.
+  - Sporcu karekodu okutur ya da kulüp kodunu yazar (`/k/KOD` kısa adrestir). Telefon kulübü hatırlar.
+  - Kulüp ayrımından önceki kayıtlar ilk kulübündür (kodu `DAMYO`, `FIRST_CLUB_CODE` ile değişir). Dosyaları, Drive yedeği ve adresleri aynı kalır.
+  - Diğer kulüplerin yedeği aynı Drive'da `OKZAR_Kayitlari/Kulupler/KOD` klasöründedir. Yeni kulüp açmadan önce Apps Script kodunu güncelleyip yeni sürüm olarak dağıtın; eski kodla kulüp açılmaz.
 - **📴 Bağlantı Kopunca Puan Koruma:** Girilen oklar ve gönderilemeyen seriler telefonda saklanır, bağlantı gelince birer kez gönderilir.
 - **⚔️ Eleme Maçları:** Müsabaka sıralamasından 4-32 kişilik tablo kurulur. Klasik yayda set, makaralı yayda toplam puan sistemi uygulanır. Sporcular puanlarını telefondan girer; tablo projeksiyonda canlı izlenir. Tablolar yönetici silene kadar saklanır.
 - **🔥 Düello:** Sporcu, **Düello** sekmesinden kendi kategorisindeki çevrimiçi rakibini davet eder veya bağlantı göndererek çağırır. VS girişiyle başlayan maçta oklar set tamamlanınca iki telefonda aynı anda açılır; eşitlikte tek ok atılır. Düello skor kartını ve sıralamayı etkilemez, son hareketten 24 saat sonra silinir.
@@ -118,4 +123,5 @@ npm start
 - **Yay Ayarı ve Değerlendirme Testi (kendi sunucusunu açar):** `npm run test:tuning`
 - **Antrenman ve Antrenör Ekranı Testi (kendi sunucusunu açar):** `npm run test:training`
 - **Profil Fotoğrafı Testi (kendi sunucusunu açar):** `npm run test:photos`
+- **Kulüp Ayrımı Testi (kendi sunucusunu açar):** `npm run test:clubs`
 - **Duyuru Testi (kendi sunucusunu açar):** `npm run test:announcements`

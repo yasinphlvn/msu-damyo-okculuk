@@ -6,42 +6,64 @@ const path = require('path');
 const vm = require('vm');
 const http = require('http');
 
-const files = new Map(); // name -> { content, updatedAt }
-const tabs = new Map(); // tab name -> rows
+const files = new Map(); // path (subfolders joined with /) -> { content, updatedAt }
+const folders = new Set(['']);
+// FAKE_DRIVE_SEED: a JSON file of path -> parsed content, so files outlive a restart
+if (process.env.FAKE_DRIVE_SEED) {
+  for (const [name, content] of Object.entries(JSON.parse(fs.readFileSync(process.env.FAKE_DRIVE_SEED, 'utf8')))) {
+    files.set(name, { content: JSON.stringify(content), updatedAt: Date.now() });
+    for (let dir = path.posix.dirname(name); dir !== '.'; dir = path.posix.dirname(dir)) folders.add(dir);
+  }
+}
+const tabs = new Map(); // folder path + tab name -> rows
 let clock = Date.now();
 let fault = process.env.FAKE_DRIVE_FAULT || '';
 let posts = 0;
 
 const iterator = (items) => ({ hasNext: () => items.length > 0, next: () => items.shift() });
 const fileHandle = (name) => ({
-  getName: () => name,
+  getName: () => path.posix.basename(name),
   getId: () => name,
   getUrl: () => `https://drive.google.com/${name}`,
   isTrashed: () => false,
   getLastUpdated: () => new Date(files.get(name).updatedAt),
   getBlob: () => ({ getDataAsString: () => files.get(name).content }),
   setContent: (content) => write(name, content),
-  setName: (next) => {
+  setName: (nextName) => {
+    const next = path.posix.join(path.posix.dirname(name), nextName);
     files.set(next, files.get(name));
     files.delete(name);
     return fileHandle(next);
   },
 });
 function write(name, content) {
-  if (fault === 'lose_writes' && name.startsWith('Atis_Arsivi_')) content = content.replace(/"X"/g, '"9"');
+  if (fault === 'lose_writes' && name.includes('Atis_Arsivi_')) content = content.replace(/"X"/g, '"9"');
   files.set(name, { content, updatedAt: (clock += 1000) });
 }
-const folder = {
-  getUrl: () => 'https://drive.google.com/folder',
-  getFiles: () => iterator([...files.keys()].map(fileHandle)),
-  getFilesByName: (name) => iterator(files.has(name) ? [fileHandle(name)] : []),
-  createFile: (name, content) => {
-    write(name, content);
-    return fileHandle(name);
+const parentOf = (name) => (name.includes('/') ? path.posix.dirname(name) : '');
+const folderHandle = (dir) => ({
+  getUrl: () => `https://drive.google.com/folder/${dir}`,
+  getFiles: () => iterator([...files.keys()].filter((name) => parentOf(name) === dir).map(fileHandle)),
+  getFilesByName: (name) => {
+    const full = path.posix.join(dir, name);
+    if (name === 'OKZAR_Skor_Tablosu') return iterator(sheets.has(full) ? [{ getId: () => full }] : []);
+    return iterator(files.has(full) ? [fileHandle(full)] : []);
   },
-  addFile: () => {},
+  getFoldersByName: (name) => {
+    const full = path.posix.join(dir, name);
+    return iterator(folders.has(full) ? [folderHandle(full)] : []);
+  },
+  createFolder: (name) => {
+    folders.add(path.posix.join(dir, name));
+    return folderHandle(path.posix.join(dir, name));
+  },
+  createFile: (name, content) => {
+    write(path.posix.join(dir, name), content);
+    return fileHandle(path.posix.join(dir, name));
+  },
+  addFile: (file) => sheets.add(path.posix.join(dir, 'OKZAR_Skor_Tablosu')) && file.moveTo(path.posix.join(dir, 'OKZAR_Skor_Tablosu')),
   removeFile: () => {},
-};
+});
 const sheetHandle = (name) => ({
   clear: () => tabs.set(name, []),
   getLastRow: () => tabs.get(name).length,
@@ -58,26 +80,34 @@ const sheetHandle = (name) => ({
     setFontWeight: () => {},
   }),
 });
-const spreadsheet = {
-  getId: () => 'sheet',
-  getUrl: () => 'https://docs.google.com/sheet',
-  getSheets: () => [...tabs.keys()],
-  getSheetByName: (name) => (tabs.has(name) ? sheetHandle(name) : null),
-  insertSheet: (name) => {
-    tabs.set(name, []);
-    return sheetHandle(name);
-  },
-  deleteSheet: () => {},
+// Tabs of a club's sheet are stored as "folder/tab"; the first club's have no prefix
+const sheets = new Set();
+const spreadsheet = (id) => {
+  const book = { id };
+  const tab = (name) => path.posix.join(parentOf(book.id), name);
+  return Object.assign(book, {
+    getId: () => book.id,
+    getUrl: () => 'https://docs.google.com/sheet',
+    getSheets: () => [...tabs.keys()].filter((name) => parentOf(name) === parentOf(book.id)),
+    getSheetByName: (name) => (tabs.has(tab(name)) ? sheetHandle(tab(name)) : null),
+    insertSheet: (name) => {
+      tabs.set(tab(name), []);
+      return sheetHandle(tab(name));
+    },
+    deleteSheet: () => {},
+  });
 };
+let created = null;
 
+const lock = { waitLock: () => {}, releaseLock: () => {} };
 const script = vm.createContext({
   DriveApp: {
-    getFoldersByName: () => iterator([folder]),
-    getFileById: fileHandle,
-    getRootFolder: () => folder,
+    getFoldersByName: () => iterator([folderHandle('')]),
+    getFileById: () => ({ moveTo: (id) => (created.id = id) }),
+    getRootFolder: () => folderHandle(''),
   },
-  SpreadsheetApp: { create: () => spreadsheet, openById: () => spreadsheet },
-  LockService: { getScriptLock: () => ({ waitLock: () => {}, releaseLock: () => {} }) },
+  SpreadsheetApp: { create: () => (created = spreadsheet('new')), openById: spreadsheet },
+  LockService: { getScriptLock: () => lock, getUserLock: () => lock },
   MimeType: { PLAIN_TEXT: 'text/plain' },
   Utilities: { formatDate: () => 'stamp' },
   ContentService: {
@@ -93,11 +123,13 @@ globalThis.fetch = async (input, options = {}) => {
   if (url.hostname !== 'script.google.com') return realFetch(input, options);
   if (fault === 'down') throw new Error('fake network failure');
   const parameter = Object.fromEntries(url.searchParams);
+  if (fault === 'no_clubs') delete parameter.club; // an old script never looks at it
   if (options.method === 'POST') {
     posts += 1;
-    return new Response(script.doPost({ postData: { contents: options.body } }).text);
+    return new Response(script.doPost({ parameter, postData: { contents: options.body } }).text);
   }
-  // Scripts deployed before the archive existed answer unknown actions with a plain status
+  // Scripts deployed before the archive or the clubs existed answer unknown actions with a plain status
+  if (fault === 'no_clubs' && parameter.action === 'club_info') return new Response('{"ok":true,"service":"old"}');
   if (fault === 'old_script' && /^archive_/.test(parameter.action || '')) return new Response('{"ok":true,"service":"old"}');
   return new Response(script.doGet({ parameter }).text);
 };

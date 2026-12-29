@@ -154,7 +154,7 @@
 
   async function shareLink() {
     const me = D.opts.getAthlete();
-    const url = `${window.location.origin}/?${new URLSearchParams({ mode: me.mode, disc: me.disciplineId, duel: me.id })}`;
+    const url = window.location.origin + window.Club.link('/', { mode: me.mode, disc: me.disciplineId, duel: me.id });
     const text = `${me.name} seni OKZAR düellosuna çağırıyor! Bağlantıyı aç, adını yaz, düello başlasın:`;
     try {
       if (navigator.share) {

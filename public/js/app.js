@@ -5,13 +5,13 @@
 (function () {
   'use strict';
 
-  const STORAGE_KEY = 'msu_damyo_archery_session_v1';
-  const JOIN_CODE_KEY = 'msu_damyo_join_code_v1';
-  const ADMIN_TOKEN_KEY = 'msu_damyo_admin_token';
-  const PROFILE_TOKEN_KEY = 'msu_damyo_profile_token_v1';
+  const STORAGE_KEY = window.Club.key('msu_damyo_archery_session_v1');
+  const JOIN_CODE_KEY = window.Club.key('msu_damyo_join_code_v1');
+  const ADMIN_TOKEN_KEY = window.Club.key('msu_damyo_admin_token');
+  const PROFILE_TOKEN_KEY = window.Club.key('msu_damyo_profile_token_v1');
   const DEVICE_KEY = 'msu_damyo_device_key_v1';
-  const PENDING_KEY = 'msu_damyo_pending_ends_v1';
-  const DRAFT_KEY = 'msu_damyo_draft_arrows_v1';
+  const PENDING_KEY = window.Club.key('msu_damyo_pending_ends_v1');
+  const DRAFT_KEY = window.Club.key('msu_damyo_draft_arrows_v1');
   const PLOT_KEY = 'msu_damyo_plot_mode_v1';
   const NUMBERS_KEY = 'okzar_arrow_numbers_v1'; // son seride atılan ok numaraları, sırayla
   const WIND_KEY = 'okzar_wind_v1';
@@ -1192,11 +1192,22 @@
     }
   }
 
+  function renderClubLine() {
+    const club = App.config.club;
+    const line = $('club-line');
+    line.classList.toggle('hidden', !club.name && !window.Club.hasChoice);
+    line.innerHTML = `
+      ${club.logo ? `<img class="club-logo" src="${escapeHtml(window.Club.api(club.logo))}" alt="">` : ''}
+      <span>${escapeHtml(club.name || club.code)}</span>
+      ${window.Club.hasChoice ? '<button type="button">Değiştir</button>' : ''}`;
+    line.querySelector('button')?.addEventListener('click', window.Club.change);
+  }
+
   async function verifyJoinCodeWithServer(code, fromQr = false) {
     const cleaned = String(code || '').trim().toUpperCase();
     if (!cleaned) return false;
     try {
-      const resp = await fetch('/api/verify-join-code', {
+      const resp = await fetch(window.Club.api('/api/verify-join-code'), {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
         body: JSON.stringify({ code: cleaned }),
@@ -1536,7 +1547,7 @@
       const pin = els.adminPinInput.value.trim();
       if (!pin) return;
       try {
-        const resp = await fetch('/api/admin/login', {
+        const resp = await fetch(window.Club.api('/api/admin/login'), {
           method: 'POST',
           headers: { 'Content-Type': 'application/json' },
           body: JSON.stringify({ pin }),
@@ -1548,7 +1559,7 @@
         }
         safeStore.set(ADMIN_TOKEN_KEY, data.token, false);
         safeStore.set(ADMIN_TOKEN_KEY, data.token, true);
-        window.location.href = '/admin';
+        window.location.href = window.Club.link('/admin');
       } catch {
         showToast('Sunucuya bağlanılamadı.', 'error');
       }
@@ -1631,6 +1642,7 @@
   }
 
   async function init() {
+    if (!(await window.Club.ready())) return;
     FX.resize();
     updateSoundIcon();
     bindEvents();
@@ -1746,7 +1758,7 @@
 
     // Fetch World Archery config from server
     try {
-      const resp = await fetch('/api/config');
+      const resp = await fetch(window.Club.api('/api/config'));
       const cfg = await resp.json();
       if (cfg.ok) {
         App.config = cfg;
@@ -1755,6 +1767,7 @@
         }
         renderDisciplineCards();
         updateJoinCodeUI();
+        renderClubLine();
       }
     } catch {
       showToast('Sunucu yapılandırması alınamadı.', 'error');
@@ -1774,7 +1787,7 @@
     }
 
     // Connect real-time Socket.IO (polling first -> seamless upgrade to websocket for all firewalls/tunnels/mobile networks)
-    App.socket = io({
+    App.socket = window.Club.connect({
       transports: ['polling', 'websocket'],
       reconnection: true,
       reconnectionAttempts: Infinity,
@@ -1818,6 +1831,7 @@
       if (!App.config) App.config = {};
       Object.assign(App.config, cfgPatch || {});
       updateJoinCodeUI();
+      renderClubLine();
     });
 
     App.socket.on('leaderboards:update', (data) => {

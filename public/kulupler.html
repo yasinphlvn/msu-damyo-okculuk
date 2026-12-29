@@ -1,0 +1,65 @@
+<!DOCTYPE html>
+<html lang="tr">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover" />
+  <title>Kulüpler | OKZAR</title>
+  <meta name="robots" content="noindex" />
+  <meta name="theme-color" content="#050914" />
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link href="https://fonts.googleapis.com/css2?family=Barlow+Condensed:ital,wght@0,500;0,600;0,700;0,800;1,600;1,700;1,800&family=Barlow:wght@400;500;600;700&display=swap" rel="stylesheet" />
+  <link rel="icon" type="image/svg+xml" href="/img/okzar-icon.svg" />
+  <link rel="stylesheet" href="/css/style.css" />
+  <link rel="stylesheet" href="/css/game.css" />
+  <link rel="stylesheet" href="/css/club.css" />
+</head>
+<body>
+  <div id="toast-container" class="toast-container"></div>
+  <main class="app-shell owner">
+    <h1>Kulüpler</h1>
+
+    <section id="owner-loading" class="panel-card"><p role="status">Yükleniyor...</p></section>
+
+    <section id="owner-setup" class="panel-card hidden">
+      <h2>Site sahibi şifresini belirle</h2>
+      <p>Bu şifreyle yeni kulüp açar ve kapatırsın. Yönetici PIN'inden ayrı tut ve antrenörlerle paylaşma.</p>
+      <form>
+        <label class="form-section-label">Kendi kulübünün yönetici PIN'i<input name="adminPin" class="input-field" type="password" autocomplete="off" required></label>
+        <label class="form-section-label">Yeni site sahibi şifresi (en az 8 karakter)<input name="password" class="input-field" type="password" minlength="8" autocomplete="new-password" required></label>
+        <button type="submit" class="btn-primary">Şifreyi Kaydet</button>
+      </form>
+    </section>
+
+    <section id="owner-login" class="panel-card hidden">
+      <h2>Site sahibi girişi</h2>
+      <form>
+        <label class="form-section-label">Şifre<input name="password" class="input-field" type="password" autocomplete="current-password" required></label>
+        <button type="submit" class="btn-primary">Giriş Yap</button>
+      </form>
+    </section>
+
+    <div id="owner-panel" class="hidden">
+      <section class="panel-card">
+        <ul id="owner-list" class="owner-list"></ul>
+      </section>
+      <section id="owner-new" class="panel-card">
+        <h2>Yeni kulüp aç</h2>
+        <form>
+          <label class="form-section-label">Kulüp adı<input name="name" class="input-field" type="text" minlength="2" maxlength="40" required></label>
+          <label class="form-section-label">Kulüp kodu (sonradan değişmez)<input name="code" lang="en" class="input-field" type="text" pattern="[A-Za-zİı0-9]{3,12}" title="3-12 İngilizce harf veya rakam" maxlength="12" placeholder="Örn. KARTAL" style="text-transform:uppercase" required></label>
+          <label class="form-section-label" for="owner-new-pin">Kulüp yöneticisinin PIN'i (6-16 karakter)</label>
+          <div class="owner-pin">
+            <input id="owner-new-pin" name="pin" class="input-field" type="text" minlength="6" maxlength="16" autocomplete="off" required>
+            <button type="button" class="btn-secondary" data-new-pin>PIN Üret</button>
+          </div>
+          <button type="submit" class="btn-primary">Kulübü Aç</button>
+        </form>
+      </section>
+      <button type="button" id="owner-logout" class="btn-secondary">Çıkış</button>
+    </div>
+  </main>
+  <script src="/js/ui.js"></script>
+  <script src="/js/owner.js"></script>
+</body>
+</html>
