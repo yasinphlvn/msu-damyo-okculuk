@@ -1951,4 +1951,7 @@ window.OKZAR_EN = {
   'Kapatıldı': 'Closed',
   'Kullanımda': 'Open',
   '{}, gerekçe: {}': '{}, reason: {}',
+  'Birlikte atış': 'Shooting together',
+  'Sırayla atış': 'Alternate shooting',
+  'Atış düzenini değiştir': 'Change the shooting order',
 };
