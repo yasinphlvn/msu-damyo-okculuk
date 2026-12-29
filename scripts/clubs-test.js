@@ -294,6 +294,13 @@ async function main() {
 
   const wait = await call('POST', `${S}/api/profile/register`, { body: ath('efe', 'Efe Şahin') });
   assert.strictEqual(wait.profile.pending, true);
+  const findClub = (username, password) => call('POST', '/api/athlete/find-club', { body: { username, password } });
+  const { username: efe, password: efePassword } = ath('efe', 'Efe Şahin');
+  const home = await findClub(efe, efePassword);
+  assert.deepStrictEqual(home.clubs.map((c) => [c.code, c.name]), [['SAHIN', 'Şahinler']], 'sporcunun kulübü girişinden bulunur');
+  assert.strictEqual((await call('GET', `${S}/api/profile/me`, { token: home.clubs[0].token })).profile.username, efe);
+  assert.match((await findClub(efe, 'yanlis-sifre')).error, /Şifre hatalı/);
+  assert.match((await findClub('hic-yok', 'yanlis-sifre')).error, /kayıtlı sporcu yok/);
   const s = await connect(S);
   assert.strictEqual((await ask(s, 'athlete:join', { ...card, profileToken: wait.token })).approvalPending, true);
   const approveAs = (admin) => call('POST', `${S}/api/admin/profiles/${wait.profile.id}/approve`, { admin });

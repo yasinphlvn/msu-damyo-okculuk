@@ -8,9 +8,10 @@
   'use strict';
 
   const CLUB_KEY = 'okzar_club_v1';
+  const PROFILE_KEY = 'msu_damyo_profile_token_v1';
   const RETRY_MS = 3000;
   // Kulüp ayrımından önce bu telefonda açılmış kayıtlar ilk kulübündür
-  const OLD_KEYS = ['msu_damyo_archery_session_v1', 'msu_damyo_profile_token_v1', 'msu_damyo_admin_token'];
+  const OLD_KEYS = ['msu_damyo_archery_session_v1', PROFILE_KEY, 'msu_damyo_admin_token'];
   // Eski karekod ve davet bağlantılarında kulüp yazmaz
   const OLD_LINK_PARAMS = ['code', 'sifre', 'pin', 'mode', 'disc', 'duel'];
 
@@ -32,6 +33,7 @@
   const read = (key) => stores().map((s) => s.getItem(key)).find(Boolean) || '';
 
   // Yönetici kulüpleri gezerken telefonunun sporcu ekranı başka kulübe geçmesin
+  const canSignIn = window.location.pathname === '/';
   const isManager = window.location.pathname.startsWith('/yonetici');
 
   function remember(code) {
@@ -85,6 +87,26 @@
     }
   }
 
+  /** Kayıtlı sporcunun kulübünü kullanıcı adı ve şifresiyle bulur. */
+  async function signInAnywhere(username, password, onWait) {
+    for (;;) {
+      let result;
+      try {
+        const resp = await fetch('/api/athlete/find-club', {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({ username, password }),
+        });
+        result = await resp.json();
+      } catch {
+        return { ok: false, error: 'Sunucuya bağlanılamadı. Lütfen tekrar deneyin.' };
+      }
+      if (!result.notReady) return result;
+      onWait(result.error);
+      await new Promise((r) => setTimeout(r, RETRY_MS));
+    }
+  }
+
   function enter(nextCode) {
     remember(nextCode);
     const url = new URL(window.location.href);
@@ -102,29 +124,56 @@
     gate.setAttribute('aria-modal', 'true');
     gate.setAttribute('aria-labelledby', 'club-gate-title');
     gate.innerHTML = `
-      <form class="club-gate-card" autocomplete="off">
+      <div class="club-gate-card">
         <img src="/img/okzar-logo.svg" alt="OKZAR" width="548" height="108">
         <h1 id="club-gate-title">Kulübüne gir</h1>
+        ${canSignIn ? `<div class="mode-switch-bar">
+          <button type="button" class="mode-switch-btn active" data-way="code">Kulüp koduyla</button>
+          <button type="button" class="mode-switch-btn" data-way="login">Kayıtlı sporcuyum</button>
+        </div>` : ''}
+      <form data-way="code" autocomplete="off">
         <label for="club-code">Kulüp kodu</label>
         <input id="club-code" lang="en" class="input-field" type="text" maxlength="12" placeholder="Örn. KARTAL" autocapitalize="characters" spellcheck="false" required>
-        <p class="club-gate-note" role="status"></p>
         <button type="submit" class="btn-primary">Kulübe Gir</button>
+      </form>
+      <form data-way="login" class="hidden">
+        <label for="club-username">Kullanıcı adı</label>
+        <input id="club-username" class="input-field" type="text" maxlength="24" autocapitalize="none" autocomplete="username" spellcheck="false" required>
+        <label for="club-password">Şifre</label>
+        <input id="club-password" class="input-field" type="password" autocomplete="current-password" required>
+        <button type="submit" class="btn-primary">Giriş Yap</button>
+      </form>
+        <p class="club-gate-note" role="status"></p>
+        <div class="club-gate-found"></div>
         ${canCancel ? '<button type="button" class="btn-secondary">Vazgeç</button>' : ''}
         <a href="/antrenor">Antrenör müsün? Giriş yap ya da kulübünü aç</a>
         <div data-lang-switch></div>
-      </form>`;
+      </div>`;
     document.body.appendChild(gate);
     window.I18n.buildSwitches(gate);
     const input = gate.querySelector('input');
+    const forms = gate.querySelectorAll('form');
+    const found = gate.querySelector('.club-gate-found');
     const note = gate.querySelector('.club-gate-note');
     const submit = gate.querySelector('.btn-primary');
     const say = (text, bad = false) => {
       note.textContent = text;
       note.classList.toggle('bad', bad);
     };
-    say(message || 'Kodu antrenöründen al ya da verdiği karekodu telefonunun kamerasıyla okut.', isError);
+    const showWay = (way) => {
+      found.replaceChildren();
+      for (const el of gate.querySelectorAll('[data-way]')) {
+        if (el.tagName === 'FORM') el.classList.toggle('hidden', el.dataset.way !== way);
+        else el.classList.toggle('active', el.dataset.way === way);
+      }
+      say(way === 'code' ? 'Kodu antrenöründen al ya da verdiği karekodu telefonunun kamerasıyla okut.' : 'Kulübün kendiliğinden bulunur, kod yazman gerekmez.');
+      gate.querySelector(`form[data-way="${way}"] input`).focus();
+    };
+    for (const btn of gate.querySelectorAll('.mode-switch-btn')) btn.addEventListener('click', () => showWay(btn.dataset.way));
+    showWay('code');
+    if (message) say(message, isError);
     gate.querySelector('.btn-secondary')?.addEventListener('click', () => gate.remove());
-    gate.querySelector('form').addEventListener('submit', async (e) => {
+    forms[0].addEventListener('submit', async (e) => {
       e.preventDefault();
       const wanted = clean(input.value);
       if (!wanted) return;
@@ -134,7 +183,33 @@
       if (result.ok) enter(wanted);
       else say(result.error, true);
     });
-    input.focus();
+
+    const enterSignedIn = (club) => {
+      const name = keyOf(club.code, PROFILE_KEY);
+      for (const s of stores()) s.removeItem(name);
+      window.localStorage.setItem(name, club.token);
+      enter(club.code);
+    };
+    forms[1].addEventListener('submit', async (e) => {
+      e.preventDefault();
+      const btn = forms[1].querySelector('.btn-primary');
+      btn.disabled = true;
+      found.replaceChildren();
+      const result = await signInAnywhere(gate.querySelector('#club-username').value, gate.querySelector('#club-password').value, say);
+      btn.disabled = false;
+      if (!result.ok) return say(result.error, true);
+      if (result.clubs.length === 1) return enterSignedIn(result.clubs[0]);
+      say('Birden çok kulüpte kaydın var. Hangisine gireceksin?');
+      for (const club of result.clubs) {
+        const pick = document.createElement('button');
+        pick.type = 'button';
+        pick.className = 'btn-secondary';
+        pick.translate = false;
+        pick.textContent = club.name;
+        pick.addEventListener('click', () => enterSignedIn(club));
+        found.append(pick);
+      }
+    });
     return say;
   }
 

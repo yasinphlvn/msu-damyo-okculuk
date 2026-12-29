@@ -74,7 +74,7 @@ for (const [url, file] of Object.entries(PAGES)) app.get(url, (req, res) => res.
 app.get('/admin', (req, res) => res.redirect(req.query.k ? `/antrenor?k=${encodeURIComponent(req.query.k)}` : '/antrenor'));
 app.get('/kulupler', (req, res) => res.redirect('/yonetici'));
 
-app.use(['/api/owner', '/api/coach'], express.json());
+app.use(['/api/owner', '/api/coach', '/api/athlete'], express.json());
 clubs.mountOwnerRoutes(app);
 clubs.mountClubRoutes(app);
 
