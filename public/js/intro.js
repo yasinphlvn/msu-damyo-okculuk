@@ -1,5 +1,5 @@
 /* ==========================================================================
-   OKZAR açılışı: nişan, bırakış, altına saplanma, logo. Ses imzası üç notadır
+   OKZAR açılışı: tasarımcı imzası, nişan, bırakış, altına saplanma, logo. Ses imzası üç notadır
    (Re, Mi, La); her nota yay kirişi gibi çalınır ve slogandan bir kelimeyi getirir.
    draw() ve score() yalnızca zamana bağlıdır, bu yüzden görüntü ve ses kaymaz.
    ========================================================================== */
@@ -7,6 +7,9 @@
   'use strict';
 
   const T = { rings: [0.12, 0.38, 0.64, 0.9], hush: 1.12, release: 1.3, hit: 1.62, reveal: 1.76, letters: [2.0, 2.08, 2.16, 2.24], words: [2.6, 2.94, 3.3], end: 5.2 };
+  // Önce tasarımcının imzası: isim ikiye kesik gelir, kapanır, sonra yeniden açılıp OKZAR'a geçer
+  const CREDIT = { streak: 0.1, slam: 0.42, first: 0.62, role: 0.95, sheen: 1.1, open: 1.95, end: 2.35 };
+  const TOTAL = CREDIT.end + T.end;
   const GATE_MS = 3500; // dokunulmazsa sessiz başlar
   const NAVY = '#070d1c';
   const GOLD = '#ffc928';
@@ -331,6 +334,111 @@
     g.globalAlpha = 1;
   }
 
+  /** Kesik çizgisinin üstünü veya altını çizilebilir alan yapar. */
+  function clipHalf(g, W, H, cy, isTop) {
+    const lean = W * 0.045;
+    g.beginPath();
+    g.moveTo(-W, cy + lean * 3);
+    g.lineTo(W * 2, cy - lean * 3);
+    g.lineTo(W * 2, isTop ? -H : H * 2);
+    g.lineTo(-W, isTop ? -H : H * 2);
+    g.clip();
+  }
+
+  function drawCredit(g, W, H, t) {
+    const cy = H * 0.46;
+    const px = Math.min(W * 0.3, H * 0.34, 290);
+    const hit = at(t, CREDIT.slam, 0.12);
+    const jolt = t > CREDIT.slam ? Math.exp((CREDIT.slam - t) * 11) * px * 0.09 : 0;
+    const open = at(t, CREDIT.open, CREDIT.end - CREDIT.open) ** 2.2;
+    const drift = 1 + 0.045 * at(t, CREDIT.slam, CREDIT.open - CREDIT.slam);
+    const zoom = drift + open * 1.6;
+    g.fillStyle = '#04060c';
+    g.fillRect(0, 0, W, H);
+
+    // Arkadaki kırmızı levha kesik çizgisiyle aynı eğimde gelir
+    const slab = out(at(t, CREDIT.slam - 0.14, 0.34), 4);
+    if (slab) {
+      g.save();
+      g.translate(W / 2, cy);
+      g.scale(zoom, zoom);
+      g.rotate(-Math.atan(0.09));
+      const paint = g.createLinearGradient(-W, 0, W, 0);
+      paint.addColorStop(0, '#6d0618');
+      paint.addColorStop(0.55, '#e01b36');
+      paint.addColorStop(1, '#8d0a20');
+      g.fillStyle = paint;
+      g.fillRect(-W * 1.6 + W * 3.2 * (1 - slab), 0, W * 3.2, px * 0.62);
+      g.fillStyle = GOLD;
+      g.fillRect(-W * 1.6 - W * 3.2 * (1 - slab), px * 0.62, W * 3.2, Math.max(2, px * 0.022));
+      g.restore();
+    }
+
+    g.textAlign = 'center';
+    g.textBaseline = 'alphabetic';
+    for (const isTop of [true, false]) {
+      const side = isTop ? -1 : 1;
+      g.save();
+      g.translate(0, side * open * H * 0.75);
+      clipHalf(g, W, H, cy, isTop);
+      g.translate(W / 2 + side * (1 - hit) ** 2 * W * 1.3 + Math.sin(t * 170) * jolt, cy + Math.cos(t * 140) * jolt * 0.5);
+      g.scale(zoom, zoom);
+      g.globalAlpha = Math.min(1, hit * 3);
+      g.font = `italic 800 ${px}px "Barlow Condensed", "Arial Narrow", sans-serif`;
+      g.fillStyle = '#ffffff';
+      g.fillText('GÖKŞİN', 0, px * 0.36);
+      const sheen = at(t, CREDIT.sheen, 0.5);
+      if (sheen && sheen < 1) {
+        const x = mix(-px * 1.9, px * 1.9, sheen);
+        const band = g.createLinearGradient(x - px * 0.25, 0, x + px * 0.25, px * 0.1);
+        band.addColorStop(0, 'rgba(255,201,40,0)');
+        band.addColorStop(0.5, GOLD);
+        band.addColorStop(1, 'rgba(255,201,40,0)');
+        g.fillStyle = band;
+        g.fillText('GÖKŞİN', 0, px * 0.36);
+      }
+      g.restore();
+    }
+
+    // Kesik: önce ışık gibi geçer, sonra ince bir çizgi olarak kalır
+    const streak = at(t, CREDIT.streak, CREDIT.slam - CREDIT.streak);
+    if (streak && !open) {
+      g.save();
+      g.translate(W / 2, cy);
+      g.rotate(-Math.atan(0.09));
+      const x = mix(-W, W, streak ** 2);
+      g.fillStyle = streak < 1 ? '#ffffff' : '#04060c';
+      if (streak < 1) g.fillRect(x - W * 0.5, -1.5, W * 0.5, 3);
+      else g.fillRect(-W, -Math.max(1.5, px * 0.012), W * 2, Math.max(3, px * 0.024));
+      g.restore();
+    }
+
+    const words = [
+      ['DR. YASİN', CREDIT.first, 'right', -1, -px * 0.56, px * 0.27, 700, '#ffffff'],
+      [window.I18n.lang === 'en' ? 'DESIGNED BY' : 'TASARIM', CREDIT.role, 'left', 1, px * 0.93, px * 0.17, 600, GOLD],
+    ];
+    const half = px * 1.2;
+    for (const [text, start, from, side, y, size, weight, color] of words) {
+      const p = out(at(t, start, 0.24), 4);
+      if (!p || open) continue;
+      g.save();
+      g.globalAlpha = p;
+      g.translate(W / 2, cy + y);
+      g.scale(drift, drift);
+      g.font = `italic ${weight} ${size}px "Barlow Condensed", "Arial Narrow", sans-serif`;
+      g.textAlign = from === 'right' ? 'left' : 'right';
+      g.fillStyle = color;
+      g.fillText(text, side * half + side * (1 - p) * W * 0.4, 0);
+      g.restore();
+    }
+
+    const flash = t >= CREDIT.slam ? (1 - at(t, CREDIT.slam, 0.2)) ** 2 : 0;
+    g.globalAlpha = Math.max(flash * 0.9, at(t, CREDIT.end - 0.12, 0.12));
+    g.fillStyle = t < CREDIT.open ? '#ffffff' : NAVY;
+    g.fillRect(0, 0, W, H);
+    g.globalAlpha = 1;
+  }
+
   /** Dokunma beklenirken: nabız gibi atan altın nokta */
   function drawGate(g, W, H, t) {
     const x = W / 2;
@@ -359,9 +467,11 @@
     g.globalAlpha = 1;
     g.fillStyle = NAVY;
     g.fillRect(0, 0, W, H);
+    const main = t - CREDIT.end;
     if (gate) drawGate(g, W, H, t);
-    else if (t < T.reveal) drawShot(g, W, H, t);
-    else drawLogo(g, scratch, W, H, t, dpr, art);
+    else if (main < 0) drawCredit(g, W, H, t);
+    else if (main < T.reveal) drawShot(g, W, H, main);
+    else drawLogo(g, scratch, W, H, main, dpr, art);
   }
 
   // ==========================================================================
@@ -391,8 +501,9 @@
     return buffer;
   }
 
-  /** Açılışın bütün sesini t0 anına göre sıraya koyar; ana ses düğümünü döndürür. */
-  function score(ctx, t0) {
+  /** Açılışın bütün sesini başlangıç anına göre sıraya koyar; ana ses düğümünü döndürür. */
+  function score(ctx, startAt) {
+    const t0 = startAt + CREDIT.end;
     const master = ctx.createGain();
     master.gain.value = 0.62;
     const limiter = ctx.createDynamicsCompressor();
@@ -412,7 +523,7 @@
     /** points: [saniye, düzey] */
     const envelope = (points, send = 0) => {
       const gain = ctx.createGain();
-      gain.gain.setValueAtTime(0.0001, t0);
+      gain.gain.setValueAtTime(0.0001, startAt);
       points.forEach(([time, level], i) => {
         if (i === 0) gain.gain.setValueAtTime(Math.max(level, 0.0001), t0 + time);
         else gain.gain.exponentialRampToValueAtTime(Math.max(level, 0.0001), t0 + time);
@@ -461,6 +572,16 @@
       source.connect(gain);
       source.start(t0 + time);
     };
+
+    // Tasarımcı imzası: kesik geçer, iki yarı çarpışır, yeniden açılır (zamanlar OKZAR'ın başına göre eksi)
+    const c = Object.fromEntries(Object.entries(CREDIT).map(([name, time]) => [name, time - CREDIT.end]));
+    hiss('bandpass', 2.5, [[c.streak, 700], [c.slam, 7500]], [[c.streak, 0.01], [c.slam - 0.02, 0.55], [c.slam + 0.03, 0.0001]], 0.2);
+    tone('sine', [[c.slam, 170], [c.slam + 0.5, 34]], [[c.slam, 0.0001], [c.slam + 0.004, 1], [c.slam + 0.9, 0.0001]]);
+    tone('square', [[c.slam, 740], [c.slam + 0.09, 90]], [[c.slam, 0.0001], [c.slam + 0.003, 0.3], [c.slam + 0.12, 0.0001]], { send: 0.6, cutoff: [[c.slam, 5000], [c.slam + 0.1, 400]] });
+    hiss('highpass', 0.8, [[c.slam, 2500]], [[c.slam, 0.7], [c.slam + 0.28, 0.0001]], 0.8);
+    [73.42, 110, 146.83].forEach((freq) => tone('sawtooth', [[c.slam, freq], [c.open, freq * 0.995]], [[c.slam, 0.0001], [c.slam + 0.02, 0.14], [c.open, 0.03], [c.end, 0.0001]], { cutoff: [[c.slam, 3200], [c.open, 260]], send: 0.4 }));
+    [c.first, c.role].forEach((time) => hiss('bandpass', 3, [[time, 1800], [time + 0.1, 4200]], [[time, 0.22], [time + 0.12, 0.0001]], 0.3));
+    hiss('bandpass', 1.4, [[c.open, 300], [c.end, 3800]], [[c.open, 0.01], [c.end - 0.05, 0.5], [c.end + 0.04, 0.0001]], 0.3);
 
     // Nişan: yay gerilir, her halkada kısa bir vuruş, kalp atışı
     tone('sawtooth', [[0, 62], [T.hush, 124]], [[0, 0.001], [0.9, 0.11], [T.hush, 0.0001]], { cutoff: [[0, 180], [T.hush, 1100]] });
@@ -532,7 +653,7 @@
     const scratch = document.createElement('canvas');
     const art = new Image();
     art.src = '/img/keyart-portrait.webp';
-    document.fonts.load('italic 700 40px "Barlow Condensed"').catch(() => {});
+    for (const weight of [600, 700, 800]) document.fonts.load(`italic ${weight} 40px "Barlow Condensed"`, 'GÖKŞİN').catch(() => {});
     const still = window.matchMedia('(prefers-reduced-motion: reduce)').matches;
     const me = { overlay, frame: 0, gateTimer: 0, onTap: null, sound: null };
     session = me;
@@ -551,8 +672,8 @@
         }
       }
       const t = Math.max(0, (performance.now() - startedAt) / 1000);
-      draw(canvas, scratch, W, H, dpr, still ? T.end - 0.4 : t, { gate: waiting, art });
-      if (!waiting && t >= (still ? 1.8 : T.end)) {
+      draw(canvas, scratch, W, H, dpr, still ? TOTAL - 0.4 : t, { gate: waiting, art });
+      if (!waiting && t >= (still ? 1.8 : TOTAL)) {
         session = null;
         onEnd();
         return;
@@ -591,5 +712,5 @@
     tick();
   }
 
-  window.BrandIntro = { play, stop, draw, score, T };
+  window.BrandIntro = { play, stop, draw, score, T, TOTAL };
 })();

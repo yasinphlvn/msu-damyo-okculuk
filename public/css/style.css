@@ -538,18 +538,30 @@ button {
   margin-bottom: 14px;
 }
 
-.brand-modal-hero {
-  text-align: center;
-  padding: 18px 14px;
-  border-radius: var(--radius-lg);
-  background: radial-gradient(circle at 50% 0%, rgba(212, 175, 55, 0.18), rgba(4, 11, 22, 0.8));
-  border: 1px solid rgba(212, 175, 55, 0.32);
-  margin-bottom: 14px;
-}
+.brand-modal-hero { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 8px 16px; margin-bottom: 14px; }
+.brand-modal-hero img { width: 150px; height: auto; }
+.brand-modal-hero .brand-modal-slogan { margin: 0; font-family: var(--font-display); font-size: 1.3rem; font-weight: 600; line-height: 1; }
 
-.brand-modal-hero img { width: min(320px, 90%); height: auto; }
-.brand-modal-hero p { margin: 10px 0 0; font-size: 0.92rem; color: #e2e8f0; }
-.brand-modal-hero .brand-modal-slogan { font-family: var(--font-display); font-size: 1.5rem; font-weight: 600; line-height: 1; color: #fff; }
+/* Tasarımcı imzası: isim eğik bir çizgiyle ikiye kesilir, alt yarı kırmızı levhaya oturur */
+.gk-mark { display: inline-grid; justify-items: start; font-family: var(--font-display); font-style: italic; line-height: 1; color: #fff; }
+.gk-first { font-size: 0.3em; font-weight: 700; }
+.gk-name { position: relative; display: block; margin-top: 0.02em; padding: 0 0.14em 0 0.04em; font-weight: 800; background: linear-gradient(var(--gk-lean, 175deg), transparent 53%, #e01b36 53.5%); }
+.gk-name::before, .gk-name::after { content: attr(data-name); }
+.gk-name::before { display: block; clip-path: polygon(-5% -20%, 105% -20%, 105% 46%, -5% 55%); }
+.gk-name::after { position: absolute; inset: 0; padding: inherit; clip-path: polygon(-5% 60%, 110% 51%, 110% 130%, -5% 130%); transform: translateX(0.045em); }
+.gk-button { display: inline-flex; align-items: center; }
+.gk-button .gk-mark { font-size: 1.9rem; }
+
+.designer-card { position: relative; display: grid; gap: 4px; margin: 0 0 16px; padding: 74px 18px 18px; overflow: hidden; background: linear-gradient(100deg, rgba(4, 6, 12, 0.94) 30%, rgba(4, 6, 12, 0.3)), url('/img/keyart-portrait.webp') 50% 18% / cover; clip-path: polygon(0 0, calc(100% - 22px) 0, 100% 22px, 100% 100%, 22px 100%, 0 calc(100% - 22px)); }
+.designer-card .gk-mark { justify-self: start; font-size: clamp(4.4rem, 23vw, 7.6rem); }
+.designer-card p { margin: 12px 0 0; font-family: var(--font-display); font-size: 1.3rem; font-weight: 700; line-height: 1; color: var(--gold-400); }
+.designer-card small { color: var(--text-secondary); font-size: 0.95rem; }
+@media (prefers-reduced-motion: no-preference) {
+  #brand-modal:not(.hidden) .gk-name::before { animation: gkTop 0.45s 0.08s cubic-bezier(0.2, 1, 0.3, 1) backwards; }
+  #brand-modal:not(.hidden) .gk-name::after { animation: gkBottom 0.45s 0.08s cubic-bezier(0.2, 1, 0.3, 1) backwards; }
+}
+@keyframes gkTop { from { transform: translateX(-110%); } }
+@keyframes gkBottom { from { transform: translateX(110%); } }
 
 .brand-pillars {
   display: grid;

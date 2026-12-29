@@ -6,7 +6,7 @@
   const RETRY_MS = 3000;
   const $ = (id) => document.getElementById(id);
   const { escapeHtml } = window.UI;
-  const S = { token: localStorage.getItem(TOKEN_KEY) || '', clubs: [], applications: [], athletes: [], inviteOf: '' };
+  const S = { token: localStorage.getItem(TOKEN_KEY) || '', clubs: [], applications: [], athletes: [], inviteOf: '', activityOf: '' };
   const number = (n) => n.toLocaleString('tr-TR');
   const dateOf = (iso) => (iso ? new Date(iso).toLocaleDateString('tr-TR', { day: 'numeric', month: 'long', year: 'numeric' }) : 'Henüz yok');
 
@@ -88,9 +88,10 @@
             <td><strong>${escapeHtml(a.name)}</strong>${a.pending ? '<div class="profile-flag">Antrenör onayı bekliyor</div>' : ''}</td>
             <td>${escapeHtml(nameOf[a.code])}</td><td class="mono">${a.sessions}</td><td class="mono">${number(a.arrows)}</td>
             <td class="mono">${a.average.toFixed(2)}</td><td>${dateOf(a.lastShotAt)}</td>
+            <td><div class="owner-actions"><a class="btn-secondary" href="/yonetici/kulup?k=${a.code}&sporcu=${encodeURIComponent(a.id)}" style="text-decoration:none;">Aç</a><button type="button" class="btn-secondary" data-reset="${escapeHtml(a.id)}">Şifre Sıfırla</button></div></td>
           </tr>`
         )
-        .join('') || '<tr><td colspan="6" class="empty-state">Sporcu bulunamadı.</td></tr>';
+        .join('') || '<tr><td colspan="7" class="empty-state">Sporcu bulunamadı.</td></tr>';
   }
 
   function renderClubFilter() {
@@ -120,16 +121,33 @@
           ${c.pending ? `<p>Antrenörün onayını bekleyen: ${c.pending}</p>` : ''}
           ${backup}
           <div class="owner-actions">
-            <a class="btn-primary" href="/yonetici/kulup?k=${c.code}" style="text-decoration:none;">Kulübe Gir</a>
+            ${c.closed ? '' : `<a class="btn-primary" href="/yonetici/kulup?k=${c.code}" style="text-decoration:none;">Kulübe Gir</a>`}
             ${c.closed ? '' : '<button type="button" class="btn-secondary" data-act="invite">Karekod ve Bağlantı</button>'}
-            ${c.isFirst ? '' : `<button type="button" class="btn-secondary" data-act="pin">Şifreyi Yenile</button>
-            <button type="button" class="btn-secondary" data-act="${c.closed ? 'open' : 'close'}">${c.closed ? 'Yeniden Aç' : 'Kapat'}</button>`}
+            <button type="button" class="btn-secondary" data-act="pin">Kulüp Şifresini Yenile</button>
+            <button type="button" class="btn-secondary" data-act="signout">Antrenör Oturumlarını Kapat</button>
+            <button type="button" class="btn-secondary" data-act="activity">İşlem Geçmişi</button>
+            ${c.isFirst ? '' : `<button type="button" class="btn-secondary" data-act="${c.closed ? 'open' : 'close'}">${c.closed ? 'Yeniden Aç' : 'Kapat'}</button>`}
           </div>
+          <div class="owner-activity" ${S.activityOf === c.code ? '' : 'hidden'}></div>
           <div class="owner-invite" ${S.inviteOf === c.code ? '' : 'hidden'}></div>
         </li>`;
       })
       .join('');
     if (S.inviteOf) renderInvite(S.clubs.find((c) => c.code === S.inviteOf));
+    if (S.activityOf) renderActivity(S.activityOf);
+  }
+
+  async function renderActivity(code) {
+    const box = $('owner-list').querySelector(`[data-code="${code}"] .owner-activity`);
+    try {
+      const { activity } = await api('GET', `/api/owner/clubs/${code}/activity`);
+      const timeOf = (iso) => new Date(iso).toLocaleString('tr-TR', { day: 'numeric', month: 'short', hour: '2-digit', minute: '2-digit' });
+      box.innerHTML = activity.length
+        ? `<ul>${activity.map((e) => `<li><small>${timeOf(e.at)}</small> <b>${e.by === 'owner' ? 'Yönetici' : 'Antrenör'}</b> <span>${escapeHtml(e.action)}</span>${e.subject ? ` <span>(${escapeHtml(e.subject)})</span>` : ''}</li>`).join('')}</ul>`
+        : '<p>Henüz işlem yok.</p>';
+    } catch (err) {
+      box.textContent = err.message;
+    }
   }
 
   async function renderInvite(club) {
@@ -197,8 +215,17 @@
     },
     pin(club) {
       const pin = newPin();
-      if (!window.confirm(`${club.name} için yeni kulüp şifresi: ${pin}\nEski şifre çalışmayacak. Yeni şifreyi not alıp antrenöre ilet.`)) return null;
-      return change(club.code, { pin }, `${club.name} yeni şifresi: ${pin}`);
+      if (!window.confirm(`${club.name || club.code} için yeni kulüp şifresi: ${pin}\nEski şifre çalışmayacak. Yeni şifreyi not alıp antrenöre ilet.`)) return null;
+      return change(club.code, { pin }, `${club.name || club.code} yeni şifresi: ${pin}`);
+    },
+    async signout(club) {
+      if (!window.confirm(`${club.name || club.code} panelindeki bütün antrenör oturumları kapatılsın mı? Şifreyi bilen yeniden girebilir.`)) return;
+      await api('POST', `/api/owner/clubs/${club.code}/signout`);
+      showToast('Antrenör oturumları kapatıldı.');
+    },
+    activity(club) {
+      S.activityOf = S.activityOf === club.code ? '' : club.code;
+      render();
     },
     close(club) {
       if (!window.confirm(`${club.name} kapatılsın mı? Sporcular giremez, kayıtları silinmez.`)) return null;
@@ -255,6 +282,30 @@
     } catch (err) {
       showToast(err.message, 'error');
       button.disabled = false;
+    }
+  });
+  onSubmit('owner-announce', async ({ title, text, days }, form) => {
+    if (!window.confirm('Bu duyuru bütün kulüplerdeki sporculara gönderilsin mi?')) return;
+    const { count } = await api('POST', '/api/owner/announcements', { title, text, days: Number(days) });
+    form.reset();
+    showToast(`Duyuru ${count} kulübe gönderildi.`);
+  });
+  onSubmit('owner-password', async (values, form) => {
+    setToken((await api('PUT', '/api/owner/password', values)).token);
+    form.reset();
+    showToast('Yönetici şifren değişti.');
+  });
+  $('owner-athletes').addEventListener('click', async (e) => {
+    const button = e.target.closest('[data-reset]');
+    if (!button) return;
+    const athlete = S.athletes.find((a) => a.id === button.dataset.reset);
+    if (!window.confirm(`${athlete.name} için yeni geçici şifre oluşturulsun mu? Eski şifre ve açık girişler geçersiz olur.`)) return;
+    try {
+      const club = S.clubs.find((c) => c.code === athlete.code);
+      const { temporaryPassword } = await api('POST', `${base(club)}/api/admin/profiles/${encodeURIComponent(athlete.id)}/reset-password`);
+      window.alert(`${athlete.name} için geçici şifre: ${temporaryPassword}\n\nBu şifre bir daha gösterilmez. Sporcu giriş yaptıktan sonra Profilim bölümünden değiştirebilir.`);
+    } catch (err) {
+      showToast(err.message, 'error');
     }
   });
   $('owner-search').addEventListener('input', renderAthletes);

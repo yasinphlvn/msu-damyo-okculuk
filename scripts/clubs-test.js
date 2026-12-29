@@ -102,7 +102,7 @@ async function main() {
   assert.strictEqual((await setup(FIRST_PIN)).ok, true);
   assert.strictEqual((await setup(FIRST_PIN, 'baska bir sifre')).status, 409, 'şifre ikinci kez kurulamaz');
   assert.strictEqual((await call('POST', '/api/owner/login', { body: { password: 'yanlis' } })).status, 401);
-  const owner = (await call('POST', '/api/owner/login', { body: { password: OWNER_PASSWORD } })).token;
+  let owner = (await call('POST', '/api/owner/login', { body: { password: OWNER_PASSWORD } })).token;
   assert.ok(owner);
   assert.strictEqual((await call('GET', '/api/owner/clubs', { token: adminA })).status, 401, 'yönetici oturumu site sahibi sayılmaz');
   console.log('✅ 1. Site sahibi şifresi yalnızca bir kez, değiştirilmiş PIN ile kurulur.');
@@ -245,7 +245,7 @@ async function main() {
   assert.strictEqual(await login(B, '654321'), undefined);
   assert.strictEqual((await call('GET', `${B}/api/admin/overview`, { admin: adminB })).status, 401);
   assert.ok(await login(B, '998877'));
-  assert.strictEqual((await call('PUT', '/api/owner/clubs/DAMYO', { token: owner, body: { closed: true } })).status, 404, 'ilk kulüp kapatılamaz');
+  assert.strictEqual((await call('PUT', '/api/owner/clubs/DAMYO', { token: owner, body: { closed: true } })).status, 400, 'ilk kulüp kapatılamaz');
   console.log('✅ 7. Kapanan kulübe girilemez, kayıtları durur; PIN yenilenince eski oturum düşer.');
 
   // ---- 8a. Antrenör başvurusu, yönetici onayı ve yetkiler -------------------
@@ -303,6 +303,27 @@ async function main() {
   const everyone = (await call('GET', '/api/owner/athletes', { token: owner })).athletes;
   assert.deepStrictEqual(everyone.map((x) => `${x.code} ${x.name}`).sort(), ['DAMYO Ayşe Damyo', 'KARTAL Ayşe Kartal', 'SAHIN Efe Şahin']);
   assert.strictEqual((await call('GET', '/api/owner/athletes', { token: firstCoach })).status, 401);
+  // Yöneticinin ek yetkileri
+  const act = await call('GET', '/api/owner/clubs/SAHIN/activity', { token: owner });
+  const done = act.activity.map((e) => `${e.by} ${e.action} ${e.subject}`);
+  for (const line of ['coach Panele giriş yaptı ', 'coach Kulüp şifresini değiştirdi ', 'owner Kulüp şifresini değiştirdi ', 'coach Sporcuyu onayladı Efe Şahin']) assert.ok(done.includes(line), line);
+  assert.ok(!JSON.stringify(act).includes('yeni-sifre'), 'şifre geçmişe yazılmaz');
+  assert.strictEqual((await call('GET', '/api/owner/clubs/SAHIN/activity', { token: coach })).status, 401);
+  const reset = await call('POST', `${S}/api/admin/profiles/${wait.profile.id}/reset-password`, { token: owner });
+  assert.ok(reset.temporaryPassword, 'yönetici her kulüpte sporcu şifresi sıfırlar');
+  const opened = (await coachLogin('SAHIN', 'yeni-sifre-2')).token;
+  assert.strictEqual((await call('POST', '/api/owner/clubs/SAHIN/signout', { token: owner })).ok, true);
+  assert.strictEqual((await call('GET', `${S}/api/admin/overview`, { admin: opened })).status, 401, 'antrenör oturumları kapanır');
+  assert.strictEqual((await call('POST', '/api/owner/announcements', { token: owner, body: { title: 'Bakım', text: 'Herkese', days: 1 } })).count, 3);
+  assert.strictEqual((await call('GET', `${B}/api/admin/announcements`, { admin: owner })).announcements[0].title, 'Bakım');
+  assert.strictEqual((await call('PUT', '/api/owner/clubs/DAMYO', { token: owner, body: { pin: 'damyo-yeni' } })).ok, true, 'ilk kulübün şifresi de yenilenir');
+  assert.strictEqual((await coachLogin('DAMYO', FIRST_PIN)).status, 401);
+  const newPassword = 'yeni site sahibi';
+  assert.strictEqual((await call('PUT', '/api/owner/password', { token: owner, body: { password: 'yanlis', newPassword } })).status, 401);
+  const swapped = await call('PUT', '/api/owner/password', { token: owner, body: { password: OWNER_PASSWORD, newPassword } });
+  assert.ok(swapped.token);
+  assert.strictEqual((await call('GET', '/api/owner/clubs', { token: owner })).status, 401, 'eski yönetici oturumu düşer');
+  owner = swapped.token;
   console.log('✅ 8a. Kulüp ve antrenörü yönetici onaylar, sporcuyu antrenör; sistem ayarları ve bütün veriler yalnızca yöneticide.');
 
   // ---- 8. Drive kodu eskiye dönerse kulüp verisi ilk kulübe karışmaz -------

@@ -887,6 +887,11 @@
 
       showDashboard();
       renderMeta();
+      const athleteId = isManager && new URLSearchParams(window.location.search).get('sporcu');
+      if (athleteId) {
+        switchAdminTab('profiles');
+        window.CoachView.open(athleteId);
+      }
       renderLiveTable();
       await refreshQrCode('auto');
 
