@@ -64,8 +64,8 @@
     return `
       <li class="ann-item${a.active ? '' : ' is-over'}">
         <p class="ann-meta"><b>${a.targets ? escapeHtml(a.targets.join(', ')) : 'Herkese'}</b> ${date(a.createdAt)}, ${a.active ? `${date(a.expiresAt)} tarihine kadar görünür` : 'süresi doldu'}</p>
-        <h3>${escapeHtml(a.title)}</h3>
-        <p class="ann-text">${escapeHtml(a.text)}</p>
+        <h3 translate="no">${escapeHtml(a.title)}</h3>
+        <p class="ann-text" translate="no">${escapeHtml(a.text)}</p>
         <details data-id="${escapeHtml(a.id)}" ${S.open.has(a.id) ? 'open' : ''}>
           <summary>${a.readers.length} / ${total} sporcu okudu</summary>
           ${a.readers.length ? `<p><strong>Okuyan:</strong> ${a.readers.map((r) => `${escapeHtml(r.name)} (${date(r.at)})`).join(', ')}</p>` : ''}

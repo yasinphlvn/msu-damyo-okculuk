@@ -833,7 +833,7 @@
     } else {
       lines.push('Linke tıklayıp Ad Soyad ve yay stilinizi seçerek hemen başlayabilirsiniz.');
     }
-    const text = lines.join('\n');
+    const text = lines.map(window.I18n.t).join('\n');
 
     if (navigator.share) {
       try {

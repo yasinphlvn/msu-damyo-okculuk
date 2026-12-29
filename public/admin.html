@@ -3,6 +3,7 @@
 <head>
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover" />
+  <script src="/js/i18n.js"></script>
   <title>Antrenör Paneli | OKZAR</title>
   <meta name="theme-color" content="#071224" />
   <meta name="apple-mobile-web-app-capable" content="yes" />
@@ -57,6 +58,7 @@
     </form>
 
     <footer>
+      <div data-lang-switch></div>
       <a href="/">Sporcu ekranı</a>
       <a href="/yonetici">Yönetici girişi</a>
     </footer>
@@ -79,6 +81,7 @@
 
       <div class="ribbon-actions" style="flex-wrap:wrap;">
         <a id="back-to-clubs" href="/yonetici" class="btn-secondary hidden" style="text-decoration:none;"><svg class="ico" aria-hidden="true"><use href="/img/icons.svg#back"/></svg> Bütün Kulüpler</a>
+        <div data-lang-switch></div>
         <span id="adm-live-clock" class="brand-pill mono" style="cursor:default; border-color:rgba(212,175,55,0.38); color:var(--gold-300);">📅 —</span>
         <button type="button" id="open-projector-btn" class="btn-secondary"><svg class="ico" aria-hidden="true"><use href="/img/icons.svg#screen"/></svg> Projeksiyon Ekranı</button>
         <button type="button" data-system id="quick-drive-sync-btn" class="btn-secondary" style="border-color:rgba(52,211,153,0.45); color:#6ee7b7;"><svg class="ico" aria-hidden="true"><use href="/img/icons.svg#cloud"/></svg> Drive'a Kaydet</button>

@@ -49,7 +49,7 @@
   function renderTotals() {
     const sum = (key) => S.clubs.reduce((total, c) => total + c[key], 0);
     const facts = [
-      ['Kulüp', S.clubs.length],
+      ['Açık kulüp', S.clubs.filter((c) => !c.closed).length],
       ['Kayıtlı sporcu', sum('profiles')],
       ['Şu an çevrimiçi', sum('online')],
       ['Atılan ok', sum('arrows')],
@@ -115,7 +115,7 @@
           <div class="owner-head">
             ${c.logo ? `<img class="club-logo" src="${base(c)}${escapeHtml(c.logo)}" alt="">` : ''}
             <div><strong>${name}</strong><small>Kod: ${c.code}. ${facts}</small></div>
-            <span class="owner-state ${c.closed ? 'closed' : ''}">${c.closed ? 'Kapalı' : 'Açık'}</span>
+            <span class="owner-state ${c.closed ? 'closed' : ''}">${c.closed ? 'Kapatıldı' : 'Kullanımda'}</span>
           </div>
           ${c.coach ? `<p>Antrenör: <span>${escapeHtml(c.coach.name)}</span>, <span>${escapeHtml(c.coach.contact)}</span></p>` : ''}
           ${c.pending ? `<p>Antrenörün onayını bekleyen: ${c.pending}</p>` : ''}

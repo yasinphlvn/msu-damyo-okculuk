@@ -70,7 +70,7 @@
         <section class="lab-coach">
           <h3>${advice.status === 'approved' ? 'Antrenörün bu öneriyi onayladı' : 'Antrenöründen not'}</h3>
           ${advice.status === 'approved' && advice.title ? `<p>${escapeHtml(advice.title)}</p>` : ''}
-          ${advice.note ? `<p>${escapeHtml(advice.note)}</p>` : ''}
+          ${advice.note ? `<p translate="no">${escapeHtml(advice.note)}</p>` : ''}
         </section>` : ''}
       <section class="lab-action is-${action.kind}">
         <h3>${escapeHtml(action.title)}</h3>

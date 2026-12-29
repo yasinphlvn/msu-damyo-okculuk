@@ -313,7 +313,7 @@
     return duels.at(-1) || range;
   }
 
-  const minutesText = (sec) => `${String(sec / 60).replace('.', ',')} dk`;
+  const minutesText = (sec) => `${String(sec / 60).replace('.', window.I18n.decimal)} dk`;
 
   /** Ok toplama süresini yarım dakikalık adımlarla değiştiren satır */
   const collectStepper = (sec, attr) => `

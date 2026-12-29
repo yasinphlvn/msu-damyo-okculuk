@@ -55,7 +55,7 @@
       <section class="lab-coach ${approved ? '' : 'is-waiting'}">
         <h3>${approved ? 'Antrenörün planı onayladı' : 'Antrenör onayı bekliyor'}</h3>
         <p>${approved ? '' : 'Beklerken teknik çalışmalara başlayabilirsin. '}Plan ${dayText(until)} gününe kadar geçerli.</p>
-        ${plan.note ? `<p>${escapeHtml(plan.note)}</p>` : ''}
+        ${plan.note ? `<p translate="no">${escapeHtml(plan.note)}</p>` : ''}
       </section>
       <ul class="lab-findings">${plan.tasks.map((t) => taskHtml(t, approved)).join('')}</ul>
       ${approved ? '' : '<button type="button" class="btn-secondary" data-act="make-plan">Planı yeniden hazırla</button>'}

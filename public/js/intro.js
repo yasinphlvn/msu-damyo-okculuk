@@ -414,8 +414,8 @@
     }
 
     const words = [
-      ['DR. YASİN', CREDIT.first, 'right', -1, -px * 0.56, px * 0.27, 700, '#ffffff'],
-      [window.I18n.lang === 'en' ? 'DESIGNED BY' : 'TASARIM', CREDIT.role, 'left', 1, px * 0.93, px * 0.17, 600, GOLD],
+      ['DR. YASİN', CREDIT.first, 'right', -1, -px * 0.68, px * 0.27, 700, '#ffffff'],
+      [window.I18n.lang === 'en' ? 'DESIGN' : 'TASARIM', CREDIT.role, 'left', 1, px * 0.93, px * 0.17, 600, GOLD],
     ];
     const half = px * 1.2;
     for (const [text, start, from, side, y, size, weight, color] of words) {

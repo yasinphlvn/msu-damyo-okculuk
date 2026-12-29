@@ -43,7 +43,7 @@
 .owner-pin input { flex: 1; }
 .owner-top { display: flex; align-items: center; justify-content: space-between; gap: 12px; }
 .owner-top img { width: 150px; height: auto; }
-.owner-top button { min-height: 44px; }
+.owner-top #owner-logout { min-height: 44px; }
 .owner a:not([class]), .coach-gate a, #owner-setup-note a { color: var(--gold-400); }
 .owner p span { color: #fff; overflow-wrap: anywhere; }
 .owner-totals { display: grid; grid-template-columns: repeat(2, 1fr); gap: 2px; margin: 0 0 16px; clip-path: polygon(0 0, calc(100% - 16px) 0, 100% 16px, 100% 100%, 16px 100%, 0 calc(100% - 16px)); }
@@ -60,7 +60,7 @@
 .coach-gate p { margin: 0; color: var(--text-secondary); line-height: 1.45; }
 .coach-gate .mode-switch-bar { margin-bottom: 12px; }
 .coach-gate label .input-field { margin-top: 6px; }
-.coach-gate footer { display: flex; justify-content: space-between; margin-top: 18px; }
+.coach-gate footer { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 0 12px; margin-top: 18px; }
 .coach-gate footer a { padding: 12px 0; }
 .club-code-input { text-transform: uppercase; }
 .club-code-input::placeholder { text-transform: none; }
@@ -76,3 +76,15 @@ body.no-system [data-system] { display: none !important; }
 .owner-activity[hidden] { display: none; }
 .owner-activity small { color: var(--text-secondary); font-variant-numeric: tabular-nums; }
 .owner-activity b { color: var(--gold-400); font-weight: 600; }
+
+/* Dil seçimi */
+.lang-switch { display: inline-flex; background: var(--navy-950); }
+.lang-switch button { min-width: 44px; min-height: 44px; padding: 0 10px; border: 0; background: none; font-family: var(--font-display); font-size: 1rem; font-weight: 700; color: var(--text-secondary); cursor: pointer; }
+.lang-switch button[aria-pressed="true"] { background: var(--gold-400); color: #0b0f1c; }
+.coach-gate footer .lang-switch { order: 1; margin: 8px auto 0; }
+.sc-gate .lang-switch { align-self: center; }
+
+/* Panel telefonda ekran genişliğini aşmasın; geniş tablolar kendi içinde kayar */
+#admin-dashboard .ribbon-actions { flex: 0 1 auto; min-width: 0; }
+#admin-dashboard .panel-card, .admin-split > *, .admin-split > * > * { min-width: 0; }
+@media (max-width: 700px) { #admin-dashboard [style*="grid-template-columns"] > * { min-width: 0; } }
