@@ -292,6 +292,7 @@
     els.paneProfiles.classList.toggle('hidden', tabName !== 'profiles');
     els.paneBrackets.classList.toggle('hidden', tabName !== 'brackets');
     $('adm-pane-clock').classList.toggle('hidden', tabName !== 'clock');
+    $('adm-pane-honors').classList.toggle('hidden', tabName !== 'honors');
     $('adm-pane-penalties').classList.toggle('hidden', tabName !== 'penalties');
     if (tabName === 'penalties') window.ArcheryAdminPenalties.load();
     $('adm-pane-announcements').classList.toggle('hidden', tabName !== 'announcements');
@@ -302,6 +303,17 @@
     }
     if (tabName === 'pdf') {
       loadPdfAthletes();
+    }
+  }
+
+  async function vacateBelt(bow, bowName) {
+    if (!window.confirm(`${bowName} kemeri sahibinden alınsın mı? Sonraki düelloyu kazanan kayıtlı sporcu kemeri alır.`)) return;
+    try {
+      const data = await (await adminFetch(`/api/admin/belts/${bow}/vacate`, { method: 'POST' })).json();
+      if (!data.ok) throw new Error(data.error);
+      showToast('Kemer boşa çıkarıldı.', 'success');
+    } catch (err) {
+      showToast(err.message || 'Kemer işlemi tamamlanamadı.', 'error');
     }
   }
 
@@ -411,7 +423,7 @@
             <td class="mono" style="font-weight:800; color:var(--gold-300);">${r.rank ? `#${r.rank}` : '—'}</td>
             <td>
               <span class="online-dot ${r.online ? 'on' : ''}"></span>
-              <strong>${window.UI.rowPhotoHtml(r)}${escapeHtml(r.name)}</strong>${window.Penalty.badge(r.penalty)}
+              <strong>${window.UI.rowPhotoHtml(r)}${escapeHtml(r.name)}</strong>${window.Honors.badge(r)}${window.Penalty.badge(r.penalty)}
               ${r.rankTitle ? `<div style="font-size:0.72rem; color:var(--text-muted); margin-left:14px;">${escapeHtml(r.rankTitle)}</div>` : ''}
             </td>
             <td><span class="badge badge-disc">${escapeHtml(r.disciplineShort)}</span></td>
@@ -571,12 +583,15 @@
 
     const showBrackets = Admin.projMode === 'brackets';
     const showClock = Admin.projMode === 'clock';
-    els.projectorGrid.classList.toggle('hidden', showBrackets || showClock);
+    const showHonors = Admin.projMode === 'honors';
+    els.projectorGrid.classList.toggle('hidden', showBrackets || showClock || showHonors);
+    $('projector-honors').classList.toggle('hidden', !showHonors);
     $('projector-brackets').classList.toggle('hidden', !showBrackets);
     $('proj-clock').classList.toggle('hidden', !showClock);
     els.projectorOverlay.classList.toggle('clocking', showClock);
     window.ArcheryAdminClock.setProjecting(showClock);
-    if (showBrackets || showClock) return;
+    if (showHonors) $('projector-honors').innerHTML = window.Honors.boardHtml();
+    if (showBrackets || showClock || showHonors) return;
 
     const boards = Admin.leaderboards.boards?.[Admin.projMode] || {};
     // Boş kategoriler perdede yer kaplamasın
@@ -599,7 +614,7 @@
             (r) => `
             <li class="row ${window.Penalty.rowClass(r)}" data-id="${escapeHtml(r.id)}">
               <span class="row-rank">${window.Penalty.rank(r)}</span>
-              <span class="row-main"><strong>${window.UI.rowPhotoHtml(r)}${escapeHtml(r.name)}${window.Penalty.badge(r.penalty)}</strong><small><span>Seri ${r.endsCompleted}</span><span>10+X ${r.tensAndXs}</span><span>X ${r.xs}</span><span>Ort ${r.averagePerArrow.toFixed(2)}</span></small></span>
+              <span class="row-main"><strong>${window.UI.rowPhotoHtml(r)}${escapeHtml(r.name)}${window.Honors.badge(r)}${window.Penalty.badge(r.penalty)}</strong><small><span>Seri ${r.endsCompleted}</span><span>10+X ${r.tensAndXs}</span><span>X ${r.xs}</span><span>Ort ${r.averagePerArrow.toFixed(2)}</span></small></span>
               <span class="row-score">${window.Penalty.score(r)}</span>
             </li>`
           )
@@ -921,6 +936,7 @@
         window.ArcheryAdminClock.setBrackets(brackets);
       });
       window.ArcheryAdminClock.listen(Admin.socket);
+      window.Honors.listen(Admin.socket);
       window.ArcheryAdminPenalties.listen(Admin.socket);
       window.ArcheryAdminPenalties.setLeaderboards(Admin.leaderboards);
       window.ArcheryAdminPenalties.load();
@@ -1081,6 +1097,15 @@
         Admin.meta = data.meta;
         renderMeta();
       },
+    });
+    window.Honors.init({
+      showToast,
+      getDisciplines: () => Admin.config?.disciplines || {},
+      onChange: () => {
+        $('adm-pane-honors').innerHTML = window.Honors.boardHtml({ admin: true });
+        renderProjector();
+      },
+      vacate: vacateBelt,
     });
     window.ArcheryAdminPenalties.init({ adminFetch, showToast, formatDateTime: formatDateTimeTR, inspect: openInspector });
     window.ArcheryAdminBrackets.init({ adminFetch, showToast, getDiscipline, formatDateTime: formatDateTimeTR });

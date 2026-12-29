@@ -117,7 +117,7 @@
         return `
           <li class="duel-rival">
             <span class="duel-avatar foe" aria-hidden="true">${avatarHtml(r.name, r.photo)}</span>
-            <span class="duel-rival-name"><strong>${escapeHtml(r.name)}</strong>
+            <span class="duel-rival-name"><strong>${escapeHtml(r.name)}${window.Honors.badge(r)}</strong>
               <small>${r.arrowsShot ? `Ok ortalaması ${r.averagePerArrow.toFixed(2)}` : 'Henüz atışı yok'} • ${r.mode === 'competition' ? 'Müsabaka' : 'Antrenman'}</small>
             </span>
             <button type="button" class="btn-primary duel-invite-btn" data-duel="invite" data-id="${escapeHtml(r.id)}" ${duel || invited || r.inDuel ? 'disabled' : ''}>${label}</button>
@@ -144,6 +144,7 @@
         <p>Kendi kategorinden bir rakip seç, meydan oku. Oklarınız iki telefonda aynı anda açılır. Düello puanları skor kartını ve sıralamayı etkilemez.</p>
         ${duel ? `<button type="button" class="btn-primary btn-crimson" data-duel="open">${escapeHtml(duel.opponent.name)} ile düelloya dön</button>` : outgoingHtml()}
       </div>
+      ${window.Honors.beltHtml(D.opts.getBow())}
       <div class="panel-card">
         <h3 class="form-section-label">Çevrimiçi Rakipler</h3>
         ${list ? `<ul class="duel-list">${list}</ul>` : '<div class="empty-state">Kategorinde şu an çevrimiçi rakip yok. Aşağıdan bağlantı göndererek rakibini çağırabilirsin.</div>'}
@@ -316,6 +317,7 @@
         <i class="duel-flash"></i><i class="duel-ring"></i><i class="duel-ring late"></i>
         <div class="duel-vs">VS</div>
       </div>
+      ${duel.belt ? `<div class="duel-intro-belt"><span class="duel-belt">${icon('belt')} Altın Kemer maçı</span></div>` : ''}
       <div class="duel-go">${duel.setSystem ? '6 set puanına ulaşan kazanır' : '15 okta en çok puan kazanır'}</div>`;
     box.className = 'duel-intro';
     window.ArcherySound.playDuelClash(1.05);
@@ -365,6 +367,11 @@
     $('duel-stamp').className = 'duel-stamp';
   }
 
+  function beltResult({ belt, result }) {
+    if (belt === 'won') return result === 'win' ? 'Altın Kemer artık senin!' : 'Altın Kemer rakibine geçti';
+    return result === 'win' ? 'Kemerini korudun!' : 'Kemer sahibinde kaldı';
+  }
+
   function showResult(duel) {
     const won = duel.result === 'win';
     const box = $('duel-result');
@@ -372,10 +379,11 @@
     box.innerHTML = `
       <div class="duel-rays" aria-hidden="true"></div>
       <div class="duel-result-card" role="status">
-        <div class="duel-trophy" aria-hidden="true">${won ? '🏆' : '🛡️'}</div>
+        ${won && duel.belt ? window.Honors.beltArt(D.opts.getBow()) : `<div class="duel-trophy" aria-hidden="true">${won ? '🏆' : '🛡️'}</div>`}
         <h2>${won ? 'ZAFER!' : 'BU KEZ OLMADI'}</h2>
         <p>${duel.forfeit ? (won ? `${escapeHtml(duel.opponent.name)} düellodan çekildi.` : 'Düellodan çekildin.') : won ? `${escapeHtml(duel.opponent.name)} karşısında kazandın.` : `${escapeHtml(duel.opponent.name)} kazandı. Rövanş senin hakkın!`}</p>
         <div class="duel-final"><b>${duel.score.me}</b><span>-</span><b>${duel.score.opponent}</b></div>
+        ${duel.belt ? `<div class="duel-belt">${icon('belt')} ${beltResult(duel)}</div>` : ''}
         <div id="duel-rematch-state"></div>
         <button type="button" class="btn-primary btn-crimson" data-duel="rematch">🔁 Rövanş İste</button>
         <button type="button" class="btn-secondary" data-duel="close">Arenadan Çık</button>

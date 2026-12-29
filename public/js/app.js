@@ -937,7 +937,7 @@
       <li class="row ${r.id === App.athlete?.id ? 'is-me' : ''} ${window.Penalty.rowClass(r)}" data-id="${escapeHtml(r.id)}">
         <span class="row-rank">${window.Penalty.rank(r)}</span>
         <span class="row-main">
-          <strong><i class="online-dot ${r.online ? 'on' : ''}" title="${r.online ? 'Çevrimiçi' : 'Çevrimdışı'}"></i>${window.UI.rowPhotoHtml(r)}${escapeHtml(r.name)}${r.rankTitle && !compact ? ` <em>${escapeHtml(r.rankTitle)}</em>` : ''}${window.Penalty.badge(r.penalty)}</strong>
+          <strong><i class="online-dot ${r.online ? 'on' : ''}" title="${r.online ? 'Çevrimiçi' : 'Çevrimdışı'}"></i>${window.UI.rowPhotoHtml(r)}${escapeHtml(r.name)}${r.rankTitle && !compact ? ` <em>${escapeHtml(r.rankTitle)}</em>` : ''}${window.Honors.badge(r)}${window.Penalty.badge(r.penalty)}</strong>
           <small>${details.map((d) => `<span>${d}</span>`).join('')}</small>
           ${pills ? `<span class="row-pills">${pills}</span>` : ''}
         </span>
@@ -987,6 +987,8 @@
         renderLeaderboard();
       });
     });
+
+    window.Honors.renderStrip(disciplines[App.lbDiscipline].bowCode);
 
     const list = App.leaderboards.boards?.[App.lbMode]?.[App.lbDiscipline] || [];
     const ranked = list.filter((r) => r.rank);
@@ -1637,6 +1639,15 @@
     });
 
     window.Announcements.init({ ownershipProof });
+    window.Honors.init({
+      showToast,
+      getDisciplines: () => App.config?.disciplines || {},
+      getBow: () => App.config?.disciplines?.[App.athlete?.disciplineId || App.selectedDiscipline]?.bowCode,
+      onChange: () => {
+        renderLeaderboard();
+        window.ArcheryDuel.render();
+      },
+    });
     window.RoundSummary.init({ showToast });
     window.BowLab.init({
       showToast,
@@ -1682,6 +1693,7 @@
       getAthlete: () => App.athlete,
       getSocket: () => App.socket,
       getLeaderboards: () => App.leaderboards,
+      getBow: () => App.config.disciplines[App.athlete.disciplineId].bowCode,
       arrowColorClass,
       arrowPosition,
       showToast,
@@ -1844,6 +1856,7 @@
       window.ArcheryMatch.update(brackets);
       renderLeaderboard();
     });
+    window.Honors.listen(App.socket);
     window.ArcheryDuel.listen(App.socket);
     window.AthleteClock.listen(App.socket);
     window.Announcements.listen(App.socket);

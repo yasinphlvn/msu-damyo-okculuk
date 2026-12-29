@@ -802,7 +802,7 @@ button.bk-match:hover, button.bk-match:focus-visible { border-color: var(--gold-
 .cmp-grid { stroke: rgba(148, 163, 184, 0.16); }
 .cmp-cross { stroke: var(--text-muted); }
 .cmp-tip { position: absolute; top: 8px; padding: 8px 10px; border-radius: 8px; font-size: 0.78rem; pointer-events: none; background: var(--navy-800); border: 1px solid var(--border-slate); }
-#projector-overlay .mode-switch-bar { grid-template-columns: repeat(4, 1fr); }
+#projector-overlay .mode-switch-bar { grid-template-columns: repeat(5, auto); }
 .projector-brackets .bk-round { width: clamp(230px, 24vw, 420px); }
 .projector-brackets .bk-round h4, .projector-brackets .bk-side { font-size: clamp(0.9rem, 1.5vw, 1.5rem); }
 .projector-brackets .bk-meta { font-size: clamp(0.72rem, 1vw, 1rem); }
