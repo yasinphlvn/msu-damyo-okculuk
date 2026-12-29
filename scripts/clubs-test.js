@@ -1,0 +1,278 @@
+/* ==========================================================================
+   Kulüp ayrımı testi: kendi sunucusunu geçici klasörde, gerçek Apps Script'i
+   çalıştıran sahte bir Drive ile başlatır. Kulüplerin birbirini görmediğini,
+   her açılışta silinen diskten sonra ikisinin de Drive'dan döndüğünü dener.
+   ========================================================================== */
+const assert = require('assert');
+const fs = require('fs');
+const os = require('os');
+const path = require('path');
+const { spawn } = require('child_process');
+const { io } = require('socket.io-client');
+
+const PORT = 3984;
+const DRIVE_PORT = 3985;
+const BASE = `http://127.0.0.1:${PORT}`;
+const TMP = fs.mkdtempSync(path.join(os.tmpdir(), 'okzar-clubs-'));
+const B = '/k/KARTAL';
+const FIRST_PIN = 'ilk-kulup-7';
+const OWNER_PASSWORD = 'site sahibi 1';
+
+let server = null;
+let diskNo = 0;
+const sockets = [];
+
+async function until(label, fn, timeoutMs = 10000) {
+  const end = Date.now() + timeoutMs;
+  while (Date.now() < end) {
+    const value = await fn().catch(() => false);
+    if (value) return value;
+    await new Promise((r) => setTimeout(r, 50));
+  }
+  throw new Error(`Zaman aşımı: ${label}`);
+}
+
+async function call(method, url, { body, token, admin } = {}) {
+  const resp = await fetch(BASE + url, {
+    method,
+    headers: {
+      'Content-Type': 'application/json',
+      ...(token ? { Authorization: `Bearer ${token}` } : {}),
+      ...(admin ? { 'x-admin-token': admin } : {}),
+    },
+    body: body ? JSON.stringify(body) : undefined,
+  });
+  return { status: resp.status, ...(await resp.json().catch(() => ({}))) };
+}
+
+const drive = async (query = '') => (await fetch(`http://127.0.0.1:${DRIVE_PORT}/${query}`)).json();
+
+/** Render gibi: disk boş açılır, Drive dosyaları önceki sahte Drive'dan kalır. */
+async function start(files) {
+  diskNo += 1;
+  const seed = path.join(TMP, `seed${diskNo}.json`);
+  fs.writeFileSync(seed, JSON.stringify(files || {}));
+  server = spawn(process.execPath, ['-r', path.join(__dirname, 'fake-drive.js'), path.join(__dirname, '..', 'server.js')], {
+    env: {
+      ...process.env, PORT, DATA_DIR: path.join(TMP, `disk${diskNo}`), ADMIN_PIN: '2026', JOIN_CODE: '',
+      FAKE_DRIVE_PORT: DRIVE_PORT, FAKE_DRIVE_SEED: seed, GDRIVE_WEBHOOK_URL: 'https://script.google.com/macros/s/gizli/exec',
+    },
+    stdio: process.env.DEBUG ? 'inherit' : ['ignore', 'ignore', 'inherit'],
+  });
+  await until('sunucu açılışı', async () => (await call('GET', '/api/health')).driveBootRestoreDone);
+}
+
+async function restart() {
+  for (const s of sockets.splice(0)) s.disconnect();
+  const { files } = await drive();
+  const closed = new Promise((r) => server.once('exit', r));
+  server.kill('SIGKILL');
+  await closed;
+  await start(files);
+}
+
+async function connect(club = '') {
+  const socket = io(BASE + club, { transports: ['websocket'], forceNew: true, reconnection: false });
+  sockets.push(socket);
+  await new Promise((resolve, reject) => {
+    socket.once('connect', resolve);
+    socket.once('connect_error', reject);
+  });
+  return socket;
+}
+const ask = (socket, event, payload) => new Promise((r) => socket.emit(event, payload, r));
+const login = async (club, pin) => (await call('POST', `${club}/api/admin/login`, { body: { pin } })).token;
+const names = (boards) => Object.values(boards.boards).flatMap((mode) => Object.values(mode).flat()).map((r) => r.name).sort();
+
+const ath = (username, name) => ({ username, password: 'okcu1234', name, rankTitle: '' });
+const card = { mode: 'training', disciplineId: 'recurve_indoor' };
+
+async function main() {
+  await start();
+
+  // ---- 1. Site sahibi kurulumu --------------------------------------------
+  assert.strictEqual((await call('GET', '/api/owner/status')).hasOwner, false);
+  assert.strictEqual((await call('GET', '/api/owner/clubs')).status, 401);
+  const setup = (adminPin, password = OWNER_PASSWORD) => call('POST', '/api/owner/setup', { body: { adminPin, password } });
+  assert.strictEqual((await setup('2026')).status, 409, 'herkesin bildiği PIN ile site sahibi olunamaz');
+  let adminA = await login('', '2026');
+  adminA = (await call('PUT', '/api/admin/settings', { admin: adminA, body: { newPin: FIRST_PIN } })).token;
+  assert.strictEqual((await setup('yanlis')).status, 401);
+  assert.strictEqual((await setup(FIRST_PIN, 'kisa')).status, 400);
+  assert.strictEqual((await setup(FIRST_PIN)).ok, true);
+  assert.strictEqual((await setup(FIRST_PIN, 'baska bir sifre')).status, 409, 'şifre ikinci kez kurulamaz');
+  assert.strictEqual((await call('POST', '/api/owner/login', { body: { password: 'yanlis' } })).status, 401);
+  const owner = (await call('POST', '/api/owner/login', { body: { password: OWNER_PASSWORD } })).token;
+  assert.ok(owner);
+  assert.strictEqual((await call('GET', '/api/owner/clubs', { token: adminA })).status, 401, 'yönetici oturumu site sahibi sayılmaz');
+  console.log('✅ 1. Site sahibi şifresi yalnızca bir kez, değiştirilmiş PIN ile kurulur.');
+
+  // ---- 2. Drive kodu eskiyse kulüp açılmaz --------------------------------
+  const create = (body) => call('POST', '/api/owner/clubs', { token: owner, body: { code: 'kartal', name: 'Kartal Okçuluk', pin: '654321', ...body } });
+  await drive('?fault=no_clubs');
+  assert.match((await create()).error, /Apps Script kodu eski/);
+  await drive('?fault=');
+  assert.strictEqual((await create({ code: 'ŞİŞLİ' })).status, 400);
+  assert.strictEqual((await create({ pin: '1234' })).status, 400);
+  assert.strictEqual((await create({ code: 'damyo' })).status, 409);
+  const made = await create();
+  assert.deepStrictEqual([made.club.code, made.backedUp], ['KARTAL', true]);
+  assert.strictEqual((await create()).status, 409);
+  await until('yeni kulüp hazır', async () => (await call('GET', `${B}/api/health`)).driveBootRestoreDone);
+  assert.strictEqual((await call('GET', '/api/clubs/kartal')).club.name, 'Kartal Okçuluk');
+  assert.strictEqual((await call('GET', '/api/clubs/YOK')).status, 404);
+  assert.strictEqual((await call('GET', '/k/YOK/api/config')).status, 404);
+  console.log('✅ 2. Drive kodu eskiyken kulüp açılmaz, güncelken açılır.');
+
+  // ---- 3. Aynı kullanıcı adı, ayrı kişiler --------------------------------
+  const tokenA = (await call('POST', '/api/profile/register', { body: ath('ayse', 'Ayşe Damyo') })).token;
+  const tokenB = (await call('POST', `${B}/api/profile/register`, { body: ath('ayse', 'Ayşe Kartal') })).token;
+  assert.ok(tokenA && tokenB);
+  assert.strictEqual((await call('GET', '/api/profile/me', { token: tokenB })).status, 401);
+  assert.strictEqual((await call('GET', `${B}/api/profile/me`, { token: tokenA })).status, 401);
+
+  const a = await connect();
+  const b = await connect(B);
+  const leaks = [];
+  a.onAny((event, data) => JSON.stringify(data ?? '').includes('Kartal') && leaks.push(`A <- ${event}`));
+  b.onAny((event, data) => JSON.stringify(data ?? '').includes('Damyo') && leaks.push(`B <- ${event}`));
+  const joinedA = await ask(a, 'athlete:join', { ...card, profileToken: tokenA });
+  const joinedB = await ask(b, 'athlete:join', { ...card, profileToken: tokenB });
+  assert.ok(joinedA.ok && joinedB.ok);
+  assert.strictEqual((await ask(a, 'athlete:join', { ...card, profileToken: tokenB })).profileInvalid, true);
+  for (const [s, arrows] of [[a, ['X', '10', '9']], [b, ['8', '7', '6']]]) {
+    assert.strictEqual((await ask(s, 'score:submitEnd', { arrows })).ok, true);
+  }
+  assert.deepStrictEqual(names(await call('GET', '/api/leaderboards')), ['Ayşe Damyo']);
+  assert.deepStrictEqual(names(await call('GET', `${B}/api/leaderboards`)), ['Ayşe Kartal']);
+  assert.strictEqual((await call('GET', `/api/athletes/${joinedB.athlete.id}`)).status, 404);
+  assert.strictEqual((await ask(a, 'duel:invite', { athleteId: joinedA.athlete.id, opponentId: joinedB.athlete.id })).ok, false);
+  assert.strictEqual((await ask(b, 'score:submitEnd', { athleteId: joinedA.athlete.id, arrows: ['M', 'M', 'M'] })).ok, false);
+  console.log('✅ 3. Aynı kullanıcı adı iki kulüpte ayrı kişidir; kart, sıralama ve düello karışmaz.');
+
+  // ---- 4. Yönetici yetkisi, duyuru, ceza, süre, adres sızıntısı -----------
+  const adminB = await login(B, '654321');
+  assert.ok(adminB);
+  assert.strictEqual(await login('', '654321'), undefined);
+  assert.strictEqual(await login(B, FIRST_PIN), undefined);
+  assert.strictEqual(await login(B, '2026'), undefined, 'yeni kulüpte varsayılan PIN yoktur');
+  assert.strictEqual((await call('GET', '/api/admin/overview', { admin: adminB })).status, 401);
+  assert.strictEqual((await call('GET', `${B}/api/admin/overview`, { admin: adminA })).status, 401);
+
+  assert.strictEqual((await call('POST', `${B}/api/admin/announcements`, { admin: adminB, body: { text: 'Kartal duyurusu', title: 'Kartal duyurusu', to: 'all', days: 7 } })).ok, true);
+  assert.strictEqual((await call('GET', '/api/admin/announcements', { admin: adminA })).announcements.length, 0);
+  const penalty = { athleteId: joinedB.athlete.id, points: 5, reason: 'Kartal cezası' };
+  assert.strictEqual((await call('POST', '/api/admin/penalties', { admin: adminA, body: penalty })).ok, false);
+  assert.strictEqual((await call('POST', `${B}/api/admin/penalties`, { admin: adminB, body: penalty })).ok, true);
+  assert.strictEqual((await call('GET', '/api/admin/penalties', { admin: adminA })).penalties.length, 0);
+
+  const screenA = await connect();
+  const clocks = [];
+  screenA.emit('clock:watch');
+  screenA.on('clock:public', (view) => clocks.push(view));
+  await until('A süre ekranı', async () => clocks.length === 1);
+  assert.strictEqual((await ask(b, 'clock:admin', { token: adminB, action: 'perArrow', seconds: 40 })).ok, true);
+  assert.strictEqual((await ask(a, 'clock:admin', { token: adminB, action: 'perArrow', seconds: 40 })).ok, false);
+
+  const settings = await call('PUT', `${B}/api/admin/settings`, {
+    admin: adminB,
+    body: { clubName: 'Kartal SK', driveWebhookUrl: 'https://script.google.com/macros/s/baska/exec', driveAutoSync: false, sessionTitle: 'Kartal Kupası' },
+  });
+  assert.deepStrictEqual([settings.meta.club.name, settings.meta.settings.driveWebhookUrl, settings.meta.settings.driveAutoSync, settings.meta.settings.driveConnected], ['Kartal SK', '', true, true]);
+  const visibleToB = JSON.stringify([settings, await call('GET', `${B}/api/admin/overview`, { admin: adminB }), await call('GET', `${B}/api/admin/profiles`, { admin: adminB })]);
+  assert.ok(!visibleToB.includes('gizli'), "Drive adresi bütün kulüplerin yedeğini açar, diğer kulübe gösterilmemeli");
+  assert.strictEqual((await call('POST', `${B}/api/system/public-url`, { admin: adminB, body: { url: 'https://sahte.example' } })).status, 403);
+  assert.match((await call('GET', `${B}/api/qr`)).url, /\?k=KARTAL$/);
+  await new Promise((r) => setTimeout(r, 200));
+  assert.deepStrictEqual(leaks, []);
+  assert.strictEqual(clocks.length, 1, 'B kulübünün süresi A ekranına gelmemeli');
+  console.log('✅ 4. PIN, duyuru, ceza ve süre kulübe özel; Drive adresi diğer kulübe gösterilmez.');
+
+  // ---- 5. Saat tek adresten doğru kulübe bağlanır --------------------------
+  const watchTokens = {};
+  for (const [name, club, token] of [['A', '', tokenA], ['B', B, tokenB]]) {
+    const pair = await call('POST', '/api/watch/pair/start', { body: {} });
+    assert.strictEqual((await call('POST', `${club}/api/profile/watch`, { token, body: { code: pair.code } })).ok, true);
+    watchTokens[name] = (await call('POST', '/api/watch/pair/poll', { body: { pairId: pair.pairId } })).token;
+  }
+  assert.strictEqual((await call('GET', '/api/watch/state', { token: watchTokens.A })).name, 'Ayşe Damyo');
+  assert.strictEqual((await call('GET', '/api/watch/state', { token: watchTokens.B })).name, 'Ayşe Kartal');
+  const end = { cardId: joinedB.athlete.id, clientEndId: 'a'.repeat(24), arrows: ['X', 'X', 'X'] };
+  assert.strictEqual((await call('POST', '/api/watch/end', { token: watchTokens.B, body: end })).ok, true);
+  assert.strictEqual((await call('POST', '/api/watch/end', { token: watchTokens.A, body: end })).ok, false);
+  console.log('✅ 5. Saat tek adresle çalışır, puanı kendi kulübüne yazar.');
+
+  // ---- 6. Drive klasörleri ayrı, disk silinince ikisi de döner -------------
+  const LATEST = 'okzar_latest_backup.json';
+  const stored = await until('iki kulübün yedeği', async () => {
+    const { files } = await drive();
+    const own = files[`Kulupler/KARTAL/${LATEST}`]?.backupState;
+    return own?.settings.clubName === 'Kartal SK' && Object.values(own.athletes)[0]?.ends.length === 2 && files[LATEST].backupState.site.clubs.KARTAL && files;
+  });
+  assert.ok(!JSON.stringify(stored[LATEST].backupState.profiles).includes('Kartal'));
+  assert.ok(!JSON.stringify(stored[`Kulupler/KARTAL/${LATEST}`]).includes('Damyo'));
+  assert.ok(!('site' in stored[`Kulupler/KARTAL/${LATEST}`].backupState));
+  assert.ok(!('site' in (await call('GET', '/api/admin/export/json', { admin: adminA })).backupState));
+
+  await restart();
+  await until('B kulübü geri geldi', async () => (await call('GET', `${B}/api/health`)).driveBootRestoreDone);
+  assert.deepStrictEqual(names(await call('GET', '/api/leaderboards')), ['Ayşe Damyo']);
+  const boardB = await call('GET', `${B}/api/leaderboards`);
+  assert.deepStrictEqual([names(boardB), boardB.sessionTitle], [['Ayşe Kartal'], 'Kartal Kupası']);
+  assert.strictEqual((await call('GET', `${B}/api/profile/me`, { token: tokenB })).profile.name, 'Ayşe Kartal');
+  assert.strictEqual((await call('GET', '/api/watch/state', { token: watchTokens.B })).name, 'Ayşe Kartal');
+  assert.strictEqual((await call('GET', `${B}/api/admin/overview`, { admin: adminB })).status, 200, 'açık yönetici oturumu sürer');
+  assert.ok(await login('', FIRST_PIN));
+  assert.strictEqual((await call('GET', '/api/owner/clubs', { token: owner })).clubs.length, 2);
+  console.log("✅ 6. Yedekler ayrı klasörlerde; disk silinince iki kulüp de Drive'dan döner.");
+
+  // ---- 7. Kapatma, yeniden açma, PIN yenileme ------------------------------
+  const live = await connect(B);
+  const change = (body) => call('PUT', '/api/owner/clubs/KARTAL', { token: owner, body });
+  const dropped = new Promise((r) => live.once('disconnect', r));
+  assert.strictEqual((await change({ closed: true })).club.closed, true);
+  await dropped;
+  await assert.rejects(connect(B), /club_closed/);
+  assert.strictEqual((await call('GET', `${B}/api/leaderboards`)).status, 403);
+  assert.strictEqual((await call('GET', '/api/clubs/KARTAL')).clubClosed, true);
+  assert.strictEqual((await call('GET', '/api/watch/state', { token: watchTokens.B })).status, 403);
+  assert.strictEqual((await call('GET', '/api/leaderboards')).status, 200);
+  await restart();
+  assert.strictEqual((await call('GET', `${B}/api/leaderboards`)).status, 403, 'kapalı kulüp yeniden başlatınca da kapalı');
+  await until('kulüp yeniden açıldı', async () => (await change({ closed: false })).ok);
+  assert.deepStrictEqual(names(await call('GET', `${B}/api/leaderboards`)), ['Ayşe Kartal']);
+  assert.strictEqual((await change({ pin: '998877' })).ok, true);
+  assert.strictEqual(await login(B, '654321'), undefined);
+  assert.strictEqual((await call('GET', `${B}/api/admin/overview`, { admin: adminB })).status, 401);
+  assert.ok(await login(B, '998877'));
+  assert.strictEqual((await call('PUT', '/api/owner/clubs/DAMYO', { token: owner, body: { closed: true } })).status, 404, 'ilk kulüp kapatılamaz');
+  console.log('✅ 7. Kapanan kulübe girilemez, kayıtları durur; PIN yenilenince eski oturum düşer.');
+
+  // ---- 8. Drive kodu eskiye dönerse kulüp verisi ilk kulübe karışmaz -------
+  const { files } = await drive();
+  for (const s of sockets.splice(0)) s.disconnect();
+  const gone = new Promise((r) => server.once('exit', r));
+  server.kill('SIGKILL');
+  await gone;
+  process.env.FAKE_DRIVE_FAULT = 'no_clubs';
+  await start(files);
+  assert.deepStrictEqual(names(await call('GET', '/api/leaderboards')), ['Ayşe Damyo']);
+  assert.deepStrictEqual(names(await call('GET', `${B}/api/leaderboards`)), [], 'ilk kulübün yedeği başka kulübe yüklenmemeli');
+  const refused = await call('POST', `${B}/api/admin/drive/sync`, { admin: await login(B, '998877') });
+  assert.strictEqual(refused.ok, false);
+  assert.ok(!JSON.stringify((await drive()).files[LATEST].backupState.profiles).includes('Kartal'));
+  console.log('✅ 8. Drive kodu kulüpleri tanımıyorsa hiçbir kulüp ilk kulübün yedeğine yazmaz.');
+
+  console.log('\n🎉 Kulüp ayrımı testleri geçti.');
+}
+
+main()
+  .catch((err) => {
+    console.error('❌', err);
+    process.exitCode = 1;
+  })
+  .finally(() => {
+    for (const s of sockets) s.disconnect();
+    server?.kill('SIGKILL');
+    fs.rmSync(TMP, { recursive: true, force: true });
+  });

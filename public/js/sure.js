@@ -49,18 +49,22 @@
   document.addEventListener('visibilitychange', () => !document.hidden && !$('clock-gate') && Clock.keepAwake(true));
   renderSound();
 
-  const socket = window.io({ transports: ['polling', 'websocket'], reconnectionDelayMax: 5000 });
-  Clock.sync(socket);
-  // Yenilenen sayfa ses iznini kaybeder; perdedeki sayfa bu yüzden sormadan yenilenmez
-  window.AppUpdate.watch(socket, { autoReload: () => Boolean($('clock-gate')) });
-  socket.on('connect', () => {
-    $('clock-offline').classList.add('hidden');
-    socket.emit('clock:watch');
-  });
-  socket.on('disconnect', () => $('clock-offline').classList.remove('hidden'));
-  socket.on('clock:public', (data) => {
-    shown = data;
-    refresh();
-  });
-  setInterval(refresh, 1000); // süresi biten düello perdeden kalksın
+  function start() {
+    const socket = window.Club.connect({ transports: ['polling', 'websocket'], reconnectionDelayMax: 5000 });
+    Clock.sync(socket);
+    // Yenilenen sayfa ses iznini kaybeder; perdedeki sayfa bu yüzden sormadan yenilenmez
+    window.AppUpdate.watch(socket, { autoReload: () => Boolean($('clock-gate')) });
+    socket.on('connect', () => {
+      $('clock-offline').classList.add('hidden');
+      socket.emit('clock:watch');
+    });
+    socket.on('disconnect', () => $('clock-offline').classList.remove('hidden'));
+    socket.on('clock:public', (data) => {
+      shown = data;
+      refresh();
+    });
+    setInterval(refresh, 1000); // süresi biten düello perdeden kalksın
+  }
+
+  window.Club.ready().then((isReady) => isReady && start());
 })();

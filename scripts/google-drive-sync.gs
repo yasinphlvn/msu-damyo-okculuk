@@ -27,6 +27,9 @@
  *     "Atis_Arsivi_YYYY-AA.json" dosyaları + E-Tabloda "Kalıcı Arşiv" sekmesi.
  *     Uygulama, kaydı buradan geri okuyup doğrulamadan kendi hafızasından silmez.
  *
+ * - İlk kulübün dosyaları "OKZAR_Kayitlari" klasöründedir. Sonradan açılan her
+ *     kulübün dosyaları "Kulupler / KOD" alt klasöründe ayrı tutulur.
+ *
  * ESKİ SÜRÜMÜ KULLANIYORSANIZ: Bu kodu mevcut projenize yapıştırıp kaydedin, sonra
  * "Dağıt" -> "Dağıtımları yönet" -> kalem simgesi -> Sürüm: "Yeni sürüm" -> "Dağıt".
  * Böylece web uygulaması URL'si değişmez.
@@ -40,6 +43,9 @@ var LEGACY_NAMES = {};
 LEGACY_NAMES[FOLDER_NAME] = 'MSU_DAMYO_Okculuk_Kayitlari';
 LEGACY_NAMES[SHEET_NAME] = 'MSU_DAMYO_Okculuk_Skor_Tablosu';
 LEGACY_NAMES[BACKUP_JSON_NAME] = 'msu_damyo_latest_backup.json';
+var CLUBS_FOLDER_NAME = 'Kulupler';
+var CLUB_VERSION = 1;
+var CLUB_ = ''; // bu isteğin kulübü; boşsa ilk kulüp
 var ARCHIVE_VERSION = 1;
 var ARCHIVE_TAB = 'Kalıcı Arşiv';
 var ARCHIVE_FILE_PATTERN = /^Atis_Arsivi_(\d{4}-\d{2})\.json$/;
@@ -51,7 +57,32 @@ var SHEET_HEADERS = [
   'Seri', 'Ok Ort.', 'En İyi Seri', 'Seri Detayları (Tarih/Saatli)'
 ];
 
+function selectClub_(e) {
+  CLUB_ = (e && e.parameter && e.parameter.club) || '';
+  if (CLUB_ && !/^[A-Z0-9]{3,12}$/.test(CLUB_)) throw new Error('Geçersiz kulüp kodu.');
+}
+
+// Aynı anda gelen iki istek aynı adla iki klasör açmasın
+function getOrCreateSubfolder_(parent, name) {
+  var found = parent.getFoldersByName(name);
+  if (found.hasNext()) return found.next();
+  var lock = LockService.getUserLock();
+  lock.waitLock(30000);
+  try {
+    found = parent.getFoldersByName(name);
+    return found.hasNext() ? found.next() : parent.createFolder(name);
+  } finally {
+    lock.releaseLock();
+  }
+}
+
 function getOrCreateFolder_() {
+  var root = getOrCreateRootFolder_();
+  if (!CLUB_) return root;
+  return getOrCreateSubfolder_(getOrCreateSubfolder_(root, CLUBS_FOLDER_NAME), CLUB_);
+}
+
+function getOrCreateRootFolder_() {
   var folders = DriveApp.getFoldersByName(FOLDER_NAME);
   if (folders.hasNext()) {
     return folders.next();
@@ -280,6 +311,7 @@ function listArchiveMonths_(folder) {
 
 function doPost(e) {
   try {
+    selectClub_(e);
     var raw = e && e.postData && e.postData.contents ? e.postData.contents : '{}';
     var data = JSON.parse(raw);
 
@@ -339,6 +371,12 @@ function doPost(e) {
 function doGet(e) {
   try {
     var action = (e && e.parameter && e.parameter.action) ? e.parameter.action : 'status';
+    selectClub_(e);
+
+    if (action === 'club_info') {
+      return jsonOutput_({ ok: true, clubVersion: CLUB_VERSION, club: CLUB_ });
+    }
+
     var folder = getOrCreateFolder_();
 
     if (action === 'restore') {

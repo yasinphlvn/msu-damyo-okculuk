@@ -5,7 +5,7 @@
 (function () {
   'use strict';
 
-  const ADMIN_TOKEN_KEY = 'msu_damyo_admin_token';
+  const ADMIN_TOKEN_KEY = window.Club.key('msu_damyo_admin_token');
   const $ = (id) => document.getElementById(id);
 
   function getSavedToken() {
@@ -245,7 +245,7 @@
       ...(options.headers || {}),
       'x-admin-token': Admin.token,
     };
-    const resp = await fetch(url, { ...options, headers });
+    const resp = await fetch(window.Club.api(url), { ...options, headers });
     if (resp.status === 401) {
       clearSavedToken();
       Admin.token = '';
@@ -332,7 +332,7 @@
 
     const s = Admin.meta?.settings;
     if (s) {
-      if (!s.driveWebhookUrl) {
+      if (!s.driveConnected) {
         els.kpiDrive.textContent = '⚙️ Drive Bağla';
         els.kpiDrive.style.color = '#fbbf24';
       } else if (s.driveSyncInFlight || s.driveSyncPending) {
@@ -466,7 +466,7 @@
     const a = Admin.meta.driveArchive || {};
     let text = 'Son atışından 24 saat geçen kayıtlar Drive\'a yazılır, doğrulanır ve uygulamadan silinir.';
     let color = '';
-    if (!Admin.meta.settings.driveWebhookUrl) {
+    if (!Admin.meta.settings.driveConnected) {
       text = 'Google Drive bağlı değil. Bağlanana kadar hiçbir kayıt silinmez.';
       color = '#fbbf24';
     } else if (a.error) {
@@ -491,6 +491,7 @@
     if (!Admin.meta) return;
     const s = Admin.meta.settings;
     window.AdminPhotos.setCount(Admin.meta.pendingPhotos);
+    window.AdminClub.render(Admin.meta.club);
 
     els.driveWebhookInput.value = s.driveWebhookUrl || '';
     els.driveAutoSyncChk.checked = Boolean(s.driveAutoSync);
@@ -630,7 +631,7 @@
 
   async function openInspector(athleteId) {
     try {
-      const resp = await fetch(`/api/athletes/${encodeURIComponent(athleteId)}`);
+      const resp = await fetch(window.Club.api(`/api/athletes/${encodeURIComponent(athleteId)}`));
       const data = await resp.json();
       if (!data.ok || !data.athlete) {
         showToast('Sporcu detayı yüklenemedi.', 'error');
@@ -707,8 +708,7 @@
   }
 
   async function triggerDriveSync(reason = 'manual') {
-    const savedUrl = (Admin.meta?.settings?.driveWebhookUrl || '').trim();
-    if (!savedUrl) {
+    if (!Admin.meta?.settings?.driveConnected) {
       switchAdminTab('drive');
       if (els.driveWebhookInput) {
         els.driveWebhookInput.focus();
@@ -741,7 +741,7 @@
   async function refreshQrCode(target = Admin.qrTarget || 'auto') {
     try {
       Admin.qrTarget = target;
-      const resp = await fetch(`/api/qr?target=${encodeURIComponent(target)}`);
+      const resp = await fetch(window.Club.api(`/api/qr?target=${encodeURIComponent(target)}`));
       const qr = await resp.json();
       if (!qr.ok) return;
       Admin.qrInfo = qr;
@@ -856,9 +856,9 @@
   async function bootAuthenticatedAdmin() {
     try {
       const [cfgResp, ovResp, gsResp] = await Promise.all([
-        fetch('/api/config'),
+        fetch(window.Club.api('/api/config')),
         adminFetch('/api/admin/overview'),
-        fetch('/api/drive-script'),
+        fetch(window.Club.api('/api/drive-script')),
       ]);
 
       const cfg = await cfgResp.json();
@@ -883,7 +883,7 @@
 
       // Connect real-time Socket.IO as Admin (polling first -> seamless upgrade to websocket)
       if (Admin.socket) Admin.socket.disconnect();
-      Admin.socket = io({
+      Admin.socket = window.Club.connect({
         transports: ['polling', 'websocket'],
         reconnection: true,
         reconnectionAttempts: Infinity,
@@ -1055,6 +1055,15 @@
         renderProjector();
       },
     });
+    window.AdminClub.init({
+      showToast,
+      async save(body) {
+        const data = await (await adminFetch('/api/admin/settings', { method: 'PUT', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(body) })).json();
+        if (!data.ok) throw new Error(data.error || 'Kaydedilemedi.');
+        Admin.meta = data.meta;
+        renderMeta();
+      },
+    });
     window.ArcheryAdminPenalties.init({ adminFetch, showToast, formatDateTime: formatDateTimeTR, inspect: openInspector });
     window.ArcheryAdminBrackets.init({ adminFetch, showToast, getDiscipline, formatDateTime: formatDateTimeTR });
 
@@ -1064,7 +1073,7 @@
       const pin = els.gatePinInput.value.trim();
       if (!pin) return;
       try {
-        const resp = await fetch('/api/admin/login', {
+        const resp = await fetch(window.Club.api('/api/admin/login'), {
           method: 'POST',
           headers: { 'Content-Type': 'application/json' },
           body: JSON.stringify({ pin }),
@@ -2210,7 +2219,8 @@
     });
   }
 
-  document.addEventListener('DOMContentLoaded', () => {
+  document.addEventListener('DOMContentLoaded', async () => {
+    if (!(await window.Club.ready())) return;
     bindEvents();
     if (Admin.token) {
       bootAuthenticatedAdmin();

@@ -27,7 +27,7 @@
     let resp;
     let data;
     try {
-      resp = await fetch(path, {
+      resp = await fetch(window.Club.api(path), {
         method,
         headers: {
           'Content-Type': 'application/json',

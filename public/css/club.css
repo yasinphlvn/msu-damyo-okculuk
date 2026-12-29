@@ -1,0 +1,43 @@
+/* Kulüp kodu ekranı, menüdeki kulüp satırı, kulüp kimliği formu ve site sahibi sayfası */
+.club-gate { position: fixed; inset: 0; z-index: 100000; display: grid; place-items: center; padding: 20px; overflow: auto; background: var(--navy-950); }
+.club-gate-card { display: grid; gap: 12px; width: min(400px, 100%); }
+.club-gate-card img { width: min(300px, 80%); height: auto; margin-bottom: 18px; }
+.club-gate-card h1 { margin: 0 0 6px; font-family: var(--font-display); font-style: italic; font-weight: 800; font-size: 2.2rem; line-height: 1; text-transform: uppercase; }
+.club-gate-card label { font-weight: 600; }
+#club-code { font-family: var(--font-display); font-size: 1.6rem; font-weight: 700; letter-spacing: 0.08em; text-transform: uppercase; }
+.club-gate-note { min-height: 2.8em; margin: 0; font-size: 0.95rem; line-height: 1.4; color: var(--text-secondary); }
+.club-gate-note.bad { color: #ff9aa9; }
+
+.club-line { display: flex; align-items: center; gap: 10px; margin-top: 12px; font-family: var(--font-display); font-size: 1.25rem; font-weight: 700; line-height: 1.15; overflow-wrap: anywhere; }
+.club-line button { flex: none; min-height: 44px; padding: 6px 4px; font-size: 1rem; font-weight: 600; color: var(--gold-400); }
+.club-logo { flex: none; width: 40px; height: 40px; object-fit: contain; background: #fff; border-radius: var(--radius-sm); }
+.projector-head .club-logo { width: 64px; height: 64px; }
+.projector-title { display: flex; align-items: center; gap: 14px; }
+
+.club-form { display: grid; gap: 12px; }
+.club-form-logo { display: flex; flex-wrap: wrap; align-items: center; gap: 10px; }
+.club-form-logo .club-logo { width: 72px; height: 72px; }
+
+/* /kulupler */
+.owner { max-width: 760px; }
+.owner h1 { margin: 12px 0 16px; font-family: var(--font-display); font-style: italic; font-weight: 800; font-size: 2.2rem; line-height: 1; text-transform: uppercase; }
+.owner h2 { margin: 0 0 12px; font-family: var(--font-display); font-size: 1.4rem; font-weight: 700; }
+.owner p { color: var(--text-secondary); line-height: 1.5; }
+.owner form { display: grid; gap: 12px; }
+.owner .panel-card { margin-bottom: 16px; }
+.owner .btn-primary { width: auto; justify-self: start; padding: 11px 22px; }
+.owner-list { display: grid; margin: 0; padding: 0; list-style: none; }
+.owner-list > li { display: grid; gap: 10px; padding: 16px 0; border-top: 1px solid var(--border-slate); }
+.owner-list > li:first-child { border-top: 0; padding-top: 0; }
+.owner-head { display: flex; align-items: center; gap: 12px; }
+.owner-head strong { font-family: var(--font-display); font-size: 1.35rem; line-height: 1.1; overflow-wrap: anywhere; }
+.owner-head small { display: block; color: var(--text-secondary); font-size: 0.9rem; }
+.owner-state { margin-left: auto; font-weight: 600; color: var(--emerald-400); }
+.owner-state.closed { color: #ff9aa9; }
+.owner-actions { display: flex; flex-wrap: wrap; gap: 8px; }
+.owner-invite { display: flex; flex-wrap: wrap; align-items: center; gap: 16px; }
+.owner-invite[hidden] { display: none; }
+.owner-invite img { width: 180px; height: 180px; border-radius: var(--radius-sm); }
+.owner-invite p { flex: 1 1 260px; margin: 0; overflow-wrap: anywhere; }
+.owner-pin { display: flex; gap: 8px; }
+.owner-pin input { flex: 1; }

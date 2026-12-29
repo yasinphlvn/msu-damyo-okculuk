@@ -19,7 +19,8 @@
     "test:training": "node scripts/training-test.js",
     "test:penalty": "node scripts/penalty-test.js",
     "test:photos": "node scripts/photo-test.js",
-    "test:announcements": "node scripts/announcement-test.js"
+    "test:announcements": "node scripts/announcement-test.js",
+    "test:clubs": "node scripts/clubs-test.js"
   },
   "engines": {
     "node": ">=18.0.0"

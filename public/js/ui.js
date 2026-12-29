@@ -22,7 +22,7 @@
   }
 
   /** Fotoğraf varsa fotoğraf, yoksa baş harfler */
-  const avatarHtml = (name, photo) => (photo ? `<img class="avatar-img" src="${escapeHtml(photo)}" alt="">` : escapeHtml(initials(name)));
+  const avatarHtml = (name, photo) => (photo ? `<img class="avatar-img" src="${escapeHtml(window.Club.api(photo))}" alt="">` : escapeHtml(initials(name)));
 
   /** Sıralama satırında adın önündeki küçük fotoğraf */
   const rowPhotoHtml = (r) => (r.photo ? `<span class="row-photo">${avatarHtml(r.name, r.photo)}</span>` : '');
