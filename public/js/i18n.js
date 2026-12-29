@@ -30,8 +30,8 @@
     window.location.reload();
   }
 
-  function buildSwitches() {
-    for (const box of document.querySelectorAll('[data-lang-switch]')) {
+  function buildSwitches(root = document) {
+    for (const box of root.querySelectorAll('[data-lang-switch]')) {
       box.className = 'lang-switch';
       box.setAttribute('role', 'group');
       box.setAttribute('aria-label', 'Dil / Language');
@@ -44,9 +44,9 @@
       });
     }
   }
-  document.addEventListener('DOMContentLoaded', buildSwitches);
+  document.addEventListener('DOMContentLoaded', () => buildSwitches());
 
-  window.I18n = { lang, t: (s) => s, setLang, decimal: lang === 'en' ? '.' : ',' };
+  window.I18n = { lang, t: (s) => s, setLang, buildSwitches, decimal: lang === 'en' ? '.' : ',' };
   document.documentElement.lang = lang;
   if (lang === 'tr') return;
 

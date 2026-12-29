@@ -9,7 +9,12 @@
 .club-gate-note.bad { color: #ff9aa9; }
 
 .club-line { display: flex; align-items: center; gap: 10px; margin-top: 12px; font-family: var(--font-display); font-size: 1.25rem; font-weight: 700; line-height: 1.15; overflow-wrap: anywhere; }
-.club-line button { flex: none; min-height: 44px; padding: 6px 4px; font-size: 1rem; font-weight: 600; color: var(--gold-400); }
+.club-line { padding: 10px 12px; background: rgba(4, 6, 12, 0.72); }
+.club-line span { flex: 1; min-width: 0; }
+.club-line small { display: block; font-size: 0.85rem; font-weight: 600; color: var(--text-secondary); }
+.club-line button { flex: none; }
+.club-gate-card a { padding: 10px 0; text-align: center; color: var(--gold-400); }
+.club-gate-card .lang-switch { justify-self: center; }
 .club-logo { flex: none; width: 40px; height: 40px; object-fit: contain; background: #fff; border-radius: var(--radius-sm); }
 .projector-head .club-logo { width: 64px; height: 64px; }
 .projector-title { display: flex; align-items: center; gap: 14px; }

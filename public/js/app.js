@@ -1192,12 +1192,12 @@
   function renderClubLine() {
     const club = App.config.club;
     const line = $('club-line');
-    line.classList.toggle('hidden', !club.name && !window.Club.hasChoice);
+    line.classList.remove('hidden');
     line.innerHTML = `
       ${club.logo ? `<img class="club-logo" src="${escapeHtml(window.Club.api(club.logo))}" alt="">` : ''}
-      <span>${escapeHtml(club.name || club.code)}</span>
-      ${window.Club.hasChoice ? '<button type="button">Değiştir</button>' : ''}`;
-    line.querySelector('button')?.addEventListener('click', window.Club.change);
+      <span><small>Kulübün</small><strong translate="no">${escapeHtml(club.name || club.code)}</strong></span>
+      <button type="button" class="btn-secondary">Kulüp Değiştir</button>`;
+    line.querySelector('button').addEventListener('click', window.Club.change);
   }
 
   async function verifyJoinCodeWithServer(code, fromQr = false) {

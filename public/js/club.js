@@ -52,7 +52,7 @@
     const saved = clean(read(CLUB_KEY));
     if (saved) return saved;
     const isOldUser = OLD_KEYS.some(read) || OLD_LINK_PARAMS.some((p) => params.has(p));
-    return isOldUser || (Site.ready && !Site.hasOthers) ? Site.firstCode : '';
+    return isOldUser ? Site.firstCode : '';
   }
 
   const code = pickCode();
@@ -106,12 +106,15 @@
         <img src="/img/okzar-logo.svg" alt="OKZAR" width="548" height="108">
         <h1 id="club-gate-title">Kulübüne gir</h1>
         <label for="club-code">Kulüp kodu</label>
-        <input id="club-code" lang="en" class="input-field" type="text" maxlength="12" autocapitalize="characters" spellcheck="false" required>
+        <input id="club-code" lang="en" class="input-field" type="text" maxlength="12" placeholder="Örn. KARTAL" autocapitalize="characters" spellcheck="false" required>
         <p class="club-gate-note" role="status"></p>
-        <button type="submit" class="btn-primary">Devam Et</button>
+        <button type="submit" class="btn-primary">Kulübe Gir</button>
         ${canCancel ? '<button type="button" class="btn-secondary">Vazgeç</button>' : ''}
+        <a href="/antrenor">Antrenör müsün? Giriş yap ya da kulübünü aç</a>
+        <div data-lang-switch></div>
       </form>`;
     document.body.appendChild(gate);
+    window.I18n.buildSwitches(gate);
     const input = gate.querySelector('input');
     const note = gate.querySelector('.club-gate-note');
     const submit = gate.querySelector('.btn-primary');
@@ -186,7 +189,5 @@
     ready,
     connect,
     change: () => openGate({ canCancel: true }),
-    /** Tek kulüplü sitede kulüp seçimi gösterilmez. */
-    hasChoice: Site.hasOthers || !isFirst,
   };
 })();
