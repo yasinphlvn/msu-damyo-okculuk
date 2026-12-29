@@ -44,7 +44,7 @@
           <div><dd>${athlete.xs}</dd><dt>X</dt></div>
         </dl>
         <div class="rs-actions">
-          ${held ? '<p class="pen-note">Sonucun, ceza bitip yönetici onaylayınca sıralamaya girer ve paylaşılabilir.</p>' : `<button type="button" class="btn-primary btn-hero" data-rs="share">${icon('share')} Paylaş</button>`}
+          ${held ? '<p class="pen-note">Sonucun, ceza bitip antrenörün onaylayınca sıralamaya girer ve paylaşılabilir.</p>' : `<button type="button" class="btn-primary btn-hero" data-rs="share">${icon('share')} Paylaş</button>`}
           <button type="button" class="btn-secondary" data-rs="advice">${icon('target')} Atışlarımı Değerlendir</button>
           <button type="button" class="btn-secondary" data-rs="close">Kapat</button>
         </div>

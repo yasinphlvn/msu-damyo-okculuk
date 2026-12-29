@@ -63,13 +63,18 @@ app.use(express.static(PUBLIC_DIR, { setHeaders: (res) => res.setHeader('Cache-C
 app.get('/favicon.ico', (req, res) => res.sendFile(path.join(PUBLIC_DIR, 'img', 'okzar-icon.svg')));
 
 const PAGES = {
-  '/admin': 'admin.html',
+  '/antrenor': 'admin.html', // a club's coach: signs in with the club's code and password
+  '/yonetici': 'kulupler.html', // the site's manager: every club, applications and all athletes
+  '/yonetici/kulup': 'admin.html', // one club's panel, opened with the manager's own sign-in
   '/sure': 'sure.html', // full-screen shooting clock for a projector or TV; needs no login and shows no scores
-  '/kulupler': 'kulupler.html', // the site owner opens and closes clubs here
 };
 for (const [url, file] of Object.entries(PAGES)) app.get(url, (req, res) => res.sendFile(path.join(PUBLIC_DIR, file)));
 
-app.use('/api/owner', express.json());
+// Addresses from before the coach and manager sign-ins were separated
+app.get('/admin', (req, res) => res.redirect(req.query.k ? `/antrenor?k=${encodeURIComponent(req.query.k)}` : '/antrenor'));
+app.get('/kulupler', (req, res) => res.redirect('/yonetici'));
+
+app.use(['/api/owner', '/api/coach'], express.json());
 clubs.mountOwnerRoutes(app);
 clubs.mountClubRoutes(app);
 
@@ -99,11 +104,11 @@ server.listen(PORT, '0.0.0.0', () => {
   if (access.publicUrl) {
     console.log(` Online HTTPS Link:  ${access.publicUrl}`);
   }
-  console.log(` Yönetici Paneli:    http://localhost:${PORT}/admin (PIN: ${access.pin})`);
+  console.log(` Antrenör Paneli:    http://localhost:${PORT}/antrenor (kulüp şifresi: ${access.pin})`);
   if (access.joinCode) {
     console.log(` Katılım Şifresi:    ${access.joinCode} (Zorunlu)`);
   }
-  console.log(` Kulüpler:           http://localhost:${PORT}/kulupler`);
+  console.log(` Yönetici Paneli:    http://localhost:${PORT}/yonetici`);
   console.log(`====================================================================`);
 
   // Automatically restore latest cloud vault from Google Drive on every boot (zero data loss on Render restarts!)

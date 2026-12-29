@@ -5,7 +5,9 @@
 (function () {
   'use strict';
 
-  const ADMIN_TOKEN_KEY = window.Club.key('msu_damyo_admin_token');
+  // The manager enters every club with one sign-in; a coach's sign-in belongs to one club
+  const { isManager } = window.Club;
+  const ADMIN_TOKEN_KEY = isManager ? 'okzar_owner_token' : window.Club.key('msu_damyo_admin_token');
   const $ = (id) => document.getElementById(id);
 
   function getSavedToken() {
@@ -63,8 +65,6 @@
   const els = {
     toastContainer: $('toast-container'),
     authGate: $('admin-auth-gate'),
-    gateLoginForm: $('gate-login-form'),
-    gatePinInput: $('gate-pin-input'),
     dashboard: $('admin-dashboard'),
     sessionHeading: $('admin-session-heading'),
     liveClock: $('adm-live-clock'),
@@ -256,9 +256,13 @@
   }
 
   function showAuthGate() {
+    if (isManager) {
+      window.location.href = '/yonetici';
+      return;
+    }
     els.dashboard.classList.add('hidden');
     els.authGate.classList.remove('hidden');
-    els.gatePinInput.focus();
+    window.CoachGate.open();
   }
 
   function formatDateTR(iso) {
@@ -490,7 +494,12 @@
   function renderMeta() {
     if (!Admin.meta) return;
     const s = Admin.meta.settings;
-    window.AdminPhotos.setCount(Admin.meta.pendingPhotos);
+    const { isSystem, hasOwner } = Admin.meta;
+    window.AdminPhotos.setCount(Admin.meta.pendingPhotos, Admin.meta.pendingProfiles);
+    document.body.classList.toggle('no-system', !isSystem);
+    if (!isSystem && Admin.activeTab === 'drive') switchAdminTab('live');
+    $('owner-setup-note').classList.toggle('hidden', hasOwner || !isSystem);
+    $('setting-approve-athletes').checked = Admin.meta.settings.approveAthletes;
     window.AdminClub.render(Admin.meta.club);
 
     els.driveWebhookInput.value = s.driveWebhookUrl || '';
@@ -622,7 +631,7 @@
           <strong>Seri ${Number(c.endNumber)} ${c.action === 'delete' ? 'silindi' : 'düzeltildi'}</strong>
           <span>${pills(c.before)}</span>
           ${c.after ? `<span>→</span><span>${pills(c.after)}</span>` : ''}
-          ${c.by === 'admin' ? '<span>(yönetici)</span>' : ''}
+          ${c.by === 'admin' ? '<span>(antrenör)</span>' : ''}
         </div>`
         )
         .join('')}
@@ -950,6 +959,8 @@
       let warning = '';
       if (!data.ready) {
         warning = "⚠️ Drive yedeği henüz okunamadı. Yedek yüklenene kadar yeni kayıt alınmaz ve mevcut yedeğin üzerine yazılmaz.";
+      } else if (Admin.meta?.isSystem === false) {
+        warning = data.driveConnected ? '' : 'Yedekleme kapalı. Yöneticine haber ver.';
       } else if (!data.driveConnected) {
         warning = data.isCloudHost
           ? '⚠️ Google Drive bağlı değil. Render yeniden başladığında bu profiller silinir. Kalıcı olmaları için Drive bağlantısını kurun.'
@@ -960,12 +971,14 @@
       els.profilesDriveWarning.textContent = warning;
       els.profilesDriveWarning.classList.toggle('hidden', !warning);
 
-      window.ArcheryCoach.update(data.profiles);
-      if (data.profiles.length === 0) {
+      const profiles = data.profiles.filter((p) => !p.pending);
+      window.AdminPhotos.renderAthletes(data.profiles.filter((p) => p.pending));
+      window.ArcheryCoach.update(profiles);
+      if (profiles.length === 0) {
         els.profilesTbody.innerHTML = '<tr><td colspan="10" class="empty-state">Henüz kayıtlı profil yok.</td></tr>';
         return;
       }
-      els.profilesTbody.innerHTML = data.profiles
+      els.profilesTbody.innerHTML = profiles
         .map(
           (p) => `
           <tr>
@@ -1067,31 +1080,6 @@
     window.ArcheryAdminPenalties.init({ adminFetch, showToast, formatDateTime: formatDateTimeTR, inspect: openInspector });
     window.ArcheryAdminBrackets.init({ adminFetch, showToast, getDiscipline, formatDateTime: formatDateTimeTR });
 
-    // Gate Login
-    els.gateLoginForm.addEventListener('submit', async (e) => {
-      e.preventDefault();
-      const pin = els.gatePinInput.value.trim();
-      if (!pin) return;
-      try {
-        const resp = await fetch(window.Club.api('/api/admin/login'), {
-          method: 'POST',
-          headers: { 'Content-Type': 'application/json' },
-          body: JSON.stringify({ pin }),
-        });
-        const data = await resp.json();
-        if (!resp.ok || !data.ok) {
-          showToast(data.error || 'Hatalı PIN kodu.', 'error');
-          return;
-        }
-        Admin.token = data.token;
-        saveToken(data.token);
-        els.gatePinInput.value = '';
-        await bootAuthenticatedAdmin();
-      } catch {
-        showToast('Sunucuya bağlanılamadı.', 'error');
-      }
-    });
-
     // Safe Logout
     els.logoutBtn.addEventListener('click', async () => {
       try {
@@ -1102,9 +1090,11 @@
       clearSavedToken();
       Admin.token = '';
       if (Admin.socket) Admin.socket.disconnect();
+      showToast('Çıkış yapıldı.');
       showAuthGate();
-      showToast('Yönetici oturumu güvenli şekilde kapatıldı.');
     });
+
+    $('adm-kpi-waiting-card').addEventListener('click', () => switchAdminTab('profiles'));
 
     // Clickable Drive KPI card opens Drive setup tab
     if (els.kpiDriveCard) {
@@ -1306,6 +1296,7 @@
           requireJoinCode,
           publicUrl: els.settingPublicUrl ? els.settingPublicUrl.value.trim() : '',
           competitionLocked: els.settingCompLocked.checked,
+          approveAthletes: $('setting-approve-athletes').checked,
         };
         if (els.settingNewPin.value.trim()) {
           body.newPin = els.settingNewPin.value.trim();
@@ -1330,7 +1321,7 @@
         await refreshQrCode(Admin.qrTarget);
         showToast(
           data.pinChanged
-            ? '🔐 Yönetici PIN kodu değiştirildi ve Google Drive’a kalıcı olarak kaydedildi. Bir sonraki girişte yeni PIN’i kullanın.'
+            ? 'Kulüp şifresi değişti. Bir sonraki girişte yeni şifreyi kullan.'
             : 'Oturum, QR ve güvenlik ayarları güncellendi!',
           'success'
         );
@@ -2220,12 +2211,16 @@
   }
 
   document.addEventListener('DOMContentLoaded', async () => {
+    if (isManager) {
+      document.title = 'Yönetici Paneli | OKZAR';
+      $('panel-role').textContent = 'Yönetici Paneli';
+      $('back-to-clubs').classList.remove('hidden');
+      document.body.classList.add('is-manager');
+    }
+    // A coach without a chosen club signs in with the club's code first
+    if (!isManager && (!window.Club.code || !Admin.token || window.CoachGate.wantsApply())) return showAuthGate();
     if (!(await window.Club.ready())) return;
     bindEvents();
-    if (Admin.token) {
-      bootAuthenticatedAdmin();
-    } else {
-      showAuthGate();
-    }
+    bootAuthenticatedAdmin();
   });
 })();

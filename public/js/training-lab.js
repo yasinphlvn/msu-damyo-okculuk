@@ -114,7 +114,7 @@
             <button type="button" class="btn-secondary" data-consent="off">İzni kaldır ve kayıtları sil</button>
           </div>`
         : `
-          <p class="lab-lead">Omuz durumu sağlık verisidir ve isteğe bağlıdır. İzin verirsen profilinle birlikte sunucuda ve yöneticinin Google Drive yedeğinde saklanır. Antrenör ekranında ancak ayrıca paylaşırsan görünür. İznini istediğin an geri alıp kayıtları silebilirsin.</p>
+          <p class="lab-lead">Omuz durumu sağlık verisidir ve isteğe bağlıdır. İzin verirsen profilinle birlikte sunucuda ve yöneticinin Google Drive yedeğinde saklanır. Antrenörün ve yönetici onu ancak ayrıca paylaşırsan görür. İznini istediğin an geri alıp kayıtları silebilirsin.</p>
           <button type="button" class="btn-secondary" data-consent="keep">Açık rıza veriyorum</button>`}
       <p class="profile-hint">Bu ekran teşhis koymaz. Uyarı sınırı (alışılanın 1,3 katı) genç tenisçilerle yapılan bir araştırmadan alınmıştır; okçulukta kesin sınır değildir.</p>`;
   }

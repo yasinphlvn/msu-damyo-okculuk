@@ -110,7 +110,7 @@
         </div>
 
         <footer class="menu-foot">
-          <button type="button" id="open-admin-btn"><svg class="ico" aria-hidden="true"><use href="/img/icons.svg#lock"/></svg> Yönetici</button>
+          <a href="/antrenor" data-club-link><svg class="ico" aria-hidden="true"><use href="/img/icons.svg#lock"/></svg> Antrenör Girişi</a>
           <button type="button" id="open-brand-modal-btn">Tasarım: <span>Dr. Yasin Gökşin</span></button>
         </footer>
       </section>
@@ -127,7 +127,7 @@
               <label for="athlete-join-code-input" class="form-section-label" style="margin:0; color:var(--gold-300);">Oturum Katılım Şifresi *</label>
               <span id="join-code-status-badge" style="font-size:0.74rem; color:#6ee7b7; font-weight:700;" class="hidden">QR / Şifre Doğrulandı</span>
             </div>
-            <input id="athlete-join-code-input" class="input-field mono" type="text" placeholder="Yöneticinin paylaştığı katılım şifresini girin" maxlength="24" style="text-transform:uppercase; letter-spacing:0.08em;" />
+            <input id="athlete-join-code-input" class="input-field mono" type="text" placeholder="Antrenörünün paylaştığı katılım şifresini girin" maxlength="24" style="text-transform:uppercase; letter-spacing:0.08em;" />
           </div>
 
           <div id="guest-name-fields" class="form-grid-2">
@@ -174,19 +174,6 @@
         </form>
       </section>
 
-      <!-- Admin login -->
-      <section id="step-admin" class="step hidden">
-        <div class="step-head">
-          <button type="button" class="icon-btn step-back" aria-label="Menüye dön"><svg class="ico" aria-hidden="true"><use href="/img/icons.svg#back"/></svg></button>
-          <h2>Yönetici Girişi</h2>
-        </div>
-        <form id="admin-login-form" autocomplete="off">
-          <label for="admin-pin-input" class="form-section-label">Yönetici PIN kodu</label>
-          <input id="admin-pin-input" class="input-field" type="password" inputmode="numeric" required />
-          <p class="step-note">Canlı puanlar, sıralamalar, projeksiyon ekranı, Excel çıktıları ve Google Drive yedekleri burada.</p>
-          <button type="submit" class="btn-primary btn-crimson btn-hero">Paneli Aç <svg class="ico" aria-hidden="true"><use href="/img/icons.svg#next"/></svg></button>
-        </form>
-      </section>
     </div>
 
     <!-- ====================================================================
@@ -224,7 +211,7 @@
         <div class="scoring-layout">
           <div class="shot-panel">
             <div id="pending-bar" class="pending-bar hidden" role="status"></div>
-            <div id="lock-warning-banner" class="wa-rule-note is-lock hidden">Müsabaka puan girişi yönetici tarafından kilitlendi. Sıralamayı ve skor kartını izleyebilirsin.</div>
+            <div id="lock-warning-banner" class="wa-rule-note is-lock hidden">Müsabaka puan girişi antrenör tarafından kilitlendi. Sıralamayı ve skor kartını izleyebilirsin.</div>
             <div id="compound-indoor-hint" class="wa-rule-note hidden"><strong>Makaralı salon kuralı:</strong> Yalnızca 2 cm iç halka 10 sayılır, dış 10 halkası 9 puandır.</div>
             <div id="edit-mode-bar" class="edit-bar hidden">
               <span id="edit-mode-text">Seri düzenleniyor</span>
@@ -455,7 +442,7 @@
           </div>
           <div id="login-error" class="profile-error hidden" role="alert"></div>
           <button type="submit" class="btn-primary">Giriş Yap</button>
-          <p class="profile-hint">Şifreni unuttuysan yöneticinden sıfırlamasını iste.</p>
+          <p class="profile-hint">Şifreni unuttuysan antrenöründen sıfırlamasını iste.</p>
         </form>
 
         <form id="profile-register-form" class="profile-form hidden">

@@ -275,7 +275,7 @@ async function network() {
   const tmp = fs.mkdtempSync(path.join(os.tmpdir(), 'okculuk-clock-'));
   const server = spawn(process.execPath, ['server.js'], {
     cwd: path.join(__dirname, '..'),
-    env: { ...process.env, PORT: String(PORT), DATA_DIR: tmp, GDRIVE_WEBHOOK_URL: '', ADMIN_PIN: '2026', JOIN_CODE: '' },
+    env: { ...process.env, PORT: String(PORT), DATA_DIR: tmp, GDRIVE_WEBHOOK_URL: '', ADMIN_PIN: '2026', ATHLETE_APPROVAL: 'off', JOIN_CODE: '' },
     stdio: process.env.DEBUG ? 'inherit' : 'ignore',
   });
   const sockets = [];

@@ -7,7 +7,6 @@
 
   const STORAGE_KEY = window.Club.key('msu_damyo_archery_session_v1');
   const JOIN_CODE_KEY = window.Club.key('msu_damyo_join_code_v1');
-  const ADMIN_TOKEN_KEY = window.Club.key('msu_damyo_admin_token');
   const PROFILE_TOKEN_KEY = window.Club.key('msu_damyo_profile_token_v1');
   const DEVICE_KEY = 'msu_damyo_device_key_v1';
   const PENDING_KEY = window.Club.key('msu_damyo_pending_ends_v1');
@@ -151,7 +150,6 @@
     entrySessionTitle: $('entry-session-title'),
     entryLiveCount: $('entry-live-count'),
     athleteJoinForm: $('athlete-join-form'),
-    adminLoginForm: $('admin-login-form'),
     joinCodeBox: $('join-code-box'),
     joinCodeStatusBadge: $('join-code-status-badge'),
     athleteJoinCodeInput: $('athlete-join-code-input'),
@@ -161,7 +159,6 @@
     trainingTargetChips: $('training-target-chips'),
     disciplineCards: $('discipline-cards'),
     selectedRuleNote: $('selected-rule-note'),
-    adminPinInput: $('admin-pin-input'),
 
     athleteView: $('athlete-view'),
     athleteBottomNav: $('athlete-bottom-nav'),
@@ -252,7 +249,7 @@
   // ==========================================================================
   // MAIN MENU -> SETUP -> SCORING
   // ==========================================================================
-  const STEPS = ['menu', 'setup', 'admin'];
+  const STEPS = ['menu', 'setup'];
 
   function showStep(step) {
     STEPS.forEach((s) => $(`step-${s}`).classList.toggle('hidden', s !== step));
@@ -1489,10 +1486,6 @@
         openSetup(tile.dataset.menu);
       });
     });
-    $('open-admin-btn').addEventListener('click', () => {
-      openStep('admin');
-      els.adminPinInput.focus();
-    });
     document.querySelectorAll('.step-back').forEach((btn) => btn.addEventListener('click', closeStep));
     window.addEventListener('popstate', (e) => showStep(e.state?.step || 'menu'));
 
@@ -1539,30 +1532,6 @@
         disciplineId: App.selectedDiscipline,
         trainingTargetEnds: App.trainingTargetEnds,
       });
-    });
-
-    // Admin login form submit
-    els.adminLoginForm.addEventListener('submit', async (e) => {
-      e.preventDefault();
-      const pin = els.adminPinInput.value.trim();
-      if (!pin) return;
-      try {
-        const resp = await fetch(window.Club.api('/api/admin/login'), {
-          method: 'POST',
-          headers: { 'Content-Type': 'application/json' },
-          body: JSON.stringify({ pin }),
-        });
-        const data = await resp.json();
-        if (!resp.ok || !data.ok) {
-          showToast(data.error || 'Hatalı PIN kodu.', 'error');
-          return;
-        }
-        safeStore.set(ADMIN_TOKEN_KEY, data.token, false);
-        safeStore.set(ADMIN_TOKEN_KEY, data.token, true);
-        window.location.href = window.Club.link('/admin');
-      } catch {
-        showToast('Sunucuya bağlanılamadı.', 'error');
-      }
     });
 
     // Score keypad buttons
@@ -1739,7 +1708,7 @@
     }
 
     if (urlTab === 'admin') {
-      openStep('admin');
+      window.location.href = window.Club.link('/antrenor');
     } else if (urlCode || urlMode || urlDisc || duelLink) {
       // QR veya davet bağlantısıyla gelen doğrudan ad yazma ekranına geçer
       openSetup(urlMode === 'training' ? 'training' : 'competition');
@@ -1894,7 +1863,7 @@
         showToast(
           reason === 'auto_archive'
             ? 'Son atışınızın üzerinden 24 saat geçtiği için oturumunuz arşivlendi.'
-            : 'Oturum yönetici tarafından sıfırlandı veya arşivlendi.'
+            : 'Oturum antrenör tarafından sıfırlandı veya arşivlendi.'
         );
       }
     });
