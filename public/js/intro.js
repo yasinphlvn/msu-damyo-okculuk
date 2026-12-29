@@ -647,7 +647,7 @@
     const scratch = document.createElement('canvas');
     const art = new Image();
     art.src = '/img/keyart-portrait.webp';
-    document.fonts.load('600 40px "Barlow Condensed"', 'DR. YASİN GÖKŞİN').catch(() => {});
+    for (const font of ['600', 'italic 600', 'italic 700', 'italic 800']) document.fonts.load(`${font} 40px "Barlow Condensed"`, 'GÖKŞİN Aim').catch(() => {});
     const still = window.matchMedia('(prefers-reduced-motion: reduce)').matches;
     const me = { overlay, frame: 0, gateTimer: 0, onTap: null, sound: null };
     session = me;
