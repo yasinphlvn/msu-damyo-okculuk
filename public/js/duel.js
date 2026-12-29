@@ -155,10 +155,10 @@
   async function shareLink() {
     const me = D.opts.getAthlete();
     const url = window.location.origin + window.Club.link('/', { mode: me.mode, disc: me.disciplineId, duel: me.id });
-    const text = `${me.name} seni OKZAR düellosuna çağırıyor! Bağlantıyı aç, adını yaz, düello başlasın:`;
+    const text = window.I18n.t(`${me.name} seni OKZAR düellosuna çağırıyor! Bağlantıyı aç, adını yaz, düello başlasın:`);
     try {
       if (navigator.share) {
-        await navigator.share({ title: 'OKZAR Düellosu', text, url });
+        await navigator.share({ title: window.I18n.t('OKZAR Düellosu'), text, url });
         return;
       }
       await navigator.clipboard.writeText(`${text} ${url}`);

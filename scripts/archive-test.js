@@ -44,7 +44,7 @@ const localDb = () => JSON.parse(fs.readFileSync(dbFile, 'utf8'));
 async function startServer(fault) {
   const child = spawn(process.execPath, ['-r', path.join(__dirname, 'fake-drive.js'), path.join(__dirname, '..', 'server.js')], {
     env: {
-      ...process.env, PORT, DATA_DIR: dataDir, ADMIN_PIN: '2026', FAKE_DRIVE_PORT: DRIVE_PORT, FAKE_DRIVE_FAULT: fault,
+      ...process.env, PORT, DATA_DIR: dataDir, ADMIN_PIN: '2026', ATHLETE_APPROVAL: 'off', FAKE_DRIVE_PORT: DRIVE_PORT, FAKE_DRIVE_FAULT: fault,
       GDRIVE_WEBHOOK_URL: 'https://script.google.com/macros/s/test/exec',
     },
     stdio: ['ignore', 'ignore', 'inherit'],

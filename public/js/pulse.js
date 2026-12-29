@@ -14,7 +14,7 @@
   const HIT_RADIUS = 28;
   const HINT = 'Ayrıntı için bir noktaya dokun.';
 
-  const num = (v) => v.toFixed(2).replace('.', ',');
+  const num = (v) => v.toFixed(2).replace('.', window.I18n.decimal);
   const range = (g) => (g.minBpm === g.maxBpm ? `${g.minBpm}` : `${g.minBpm}-${g.maxBpm}`);
   let picked = '';
 

@@ -18,6 +18,7 @@
   };
 
   const RETRY_MS = 4000;
+  const APPROVAL_CHECK_MS = 15000;
   const WAKE_WAIT_MS = 90000; // Uykudan uyanan sunucu yedeği yükleyene kadar
 
   const escapeHtml = (s) => Profile.opts.escapeHtml(s);
@@ -76,6 +77,10 @@
       training: data.training,
     };
     renderEntryBox();
+    if (data.profile.pending) {
+      clearTimeout(Profile.retryTimer);
+      Profile.retryTimer = setTimeout(refresh, APPROVAL_CHECK_MS);
+    }
   }
 
   function clear() {
@@ -93,8 +98,10 @@
     try {
       const data = await api('GET', '/api/profile/me');
       if (token !== Profile.token) return false; // bu arada çıkış yapıldı ya da başka profile geçildi
+      const wasPending = Profile.data?.profile.pending;
       apply(data);
       if (!$('profile-modal').classList.contains('hidden')) renderModal();
+      if (wasPending && !data.profile.pending) toast('Antrenörün kaydını onayladı. Atışa başlayabilirsin.', 'success');
       return true;
     } catch (err) {
       if (token !== Profile.token) return false;
@@ -122,7 +129,9 @@
     if (signedIn) {
       $('profile-user-name').textContent = p ? p.name : 'Profil yükleniyor...';
       const t = Profile.data?.stats?.totals;
-      $('profile-user-sub').textContent = p
+      $('profile-user-sub').textContent = p?.pending
+        ? 'Antrenörünün onayı bekleniyor. Onaylanınca atışa başlayabilirsin.'
+        : p
         ? [p.rankTitle, `@${p.username}`, t && t.arrows ? `${t.arrows} ok, ort. ${t.averagePerArrow.toFixed(2)}` : '']
             .filter(Boolean)
             .join(' • ')

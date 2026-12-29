@@ -538,19 +538,20 @@ button {
   margin-bottom: 14px;
 }
 
-.brand-modal-hero {
-  text-align: center;
-  padding: 18px 14px;
-  border-radius: var(--radius-lg);
-  background: radial-gradient(circle at 50% 0%, rgba(212, 175, 55, 0.18), rgba(4, 11, 22, 0.8));
-  border: 1px solid rgba(212, 175, 55, 0.32);
-  margin-bottom: 14px;
-}
+.brand-modal-hero { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 8px 16px; margin-bottom: 14px; }
+.brand-modal-hero img { width: 150px; height: auto; }
+.brand-modal-hero .brand-modal-slogan { margin: 0; font-family: var(--font-display); font-size: 1.3rem; font-weight: 600; line-height: 1; }
 
-.brand-modal-hero img { width: min(320px, 90%); height: auto; }
-.brand-modal-hero p { margin: 10px 0 0; font-size: 0.92rem; color: #e2e8f0; }
-.brand-modal-hero .brand-modal-slogan { font-family: var(--font-display); font-size: 1.5rem; font-weight: 600; line-height: 1; color: #fff; }
+/* Tasarımcı imzası: stüdyo logosu gibi küçük YG amblemi ve aralıklı ad */
+.yg-mark { display: inline-flex; align-items: center; gap: 0.75em; font-family: var(--font-display); font-size: 0.82rem; font-weight: 600; line-height: 1; letter-spacing: 0.22em; text-transform: uppercase; white-space: nowrap; color: #fff; }
+.yg-mark svg { flex: none; width: 2.9em; height: 1.82em; overflow: visible; }
+.yg-button { display: inline-flex; align-items: center; min-height: 44px; }
 
+.designer-card { position: relative; display: grid; gap: 4px; margin: 0 0 16px; padding: 26px 20px 20px; overflow: hidden; background: linear-gradient(100deg, rgba(4, 6, 12, 0.94) 30%, rgba(4, 6, 12, 0.3)), url('/img/keyart-portrait.webp') 50% 18% / cover; clip-path: polygon(0 0, calc(100% - 22px) 0, 100% 22px, 100% 100%, 22px 100%, 0 calc(100% - 22px)); }
+.designer-card .yg-mark { flex-direction: column; align-items: flex-start; gap: 0.95em; font-size: 0.95rem; }
+.designer-card .yg-mark svg { width: 5.4em; height: 3.39em; }
+.designer-card p { margin: 14px 0 0; font-family: var(--font-display); font-size: 1.05rem; font-weight: 700; line-height: 1; color: var(--gold-400); }
+.designer-card small { color: var(--text-secondary); font-size: 0.95rem; }
 .brand-pillars {
   display: grid;
   grid-template-columns: repeat(3, 1fr);

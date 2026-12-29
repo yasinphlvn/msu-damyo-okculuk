@@ -3,7 +3,8 @@
 <head>
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover" />
-  <title>Yönetici Paneli | OKZAR</title>
+  <script src="/js/i18n.js"></script>
+  <title>Antrenör Paneli | OKZAR</title>
   <meta name="theme-color" content="#071224" />
   <meta name="apple-mobile-web-app-capable" content="yes" />
   <meta name="mobile-web-app-capable" content="yes" />
@@ -26,26 +27,42 @@
   <div id="toast-container" class="toast-container"></div>
 
   <!-- ======================================================================
-       ADMIN LOGIN GATE
+       ANTRENÖR GİRİŞİ VE KULÜP BAŞVURUSU (js/coach-gate.js)
        ====================================================================== -->
-  <div id="admin-auth-gate" class="app-shell" style="max-width:480px; padding-top:46px;">
-    <section class="hero-banner" style="text-align:center;">
-      <img src="/img/okzar-logo.svg" alt="OKZAR" width="548" height="108" style="width:min(280px, 80%); height:auto; margin-bottom:12px;" />
-      <h1>Yönetici Komuta Paneli</h1>
-      <p>Müsabaka, antrenman ve bulut yönetimi</p>
-    </section>
+  <main id="admin-auth-gate" class="app-shell coach-gate">
+    <header>
+      <img src="/img/okzar-logo.svg" alt="OKZAR" width="548" height="108" />
+      <h1>Antrenör Girişi</h1>
+    </header>
+    <div class="mode-switch-bar">
+      <button type="button" class="mode-switch-btn active" data-gate="login">Giriş Yap</button>
+      <button type="button" class="mode-switch-btn" data-gate="apply">Yeni Kulüp Aç</button>
+    </div>
 
-    <section class="entry-card">
-      <form id="gate-login-form" autocomplete="off">
-        <label for="gate-pin-input" class="form-section-label">Yönetici PIN Kodu</label>
-        <input id="gate-pin-input" class="input-field" type="password" inputmode="numeric" placeholder="PIN kodunu girin" required style="margin-bottom:14px;" />
-        <button type="submit" class="btn-primary btn-crimson">Paneli Aç</button>
-      </form>
-      <div style="text-align:center; margin-top:14px;">
-        <a href="/" data-club-link style="color:var(--gold-300); font-size:0.84rem; text-decoration:none;">← Sporcu Giriş Ekranına Dön</a>
-      </div>
-    </section>
-  </div>
+    <form id="gate-login" class="panel-card club-form">
+      <label class="form-section-label">Kulüp kodu<input name="code" lang="en" class="input-field club-code-input" type="text" maxlength="12" autocapitalize="characters" autocomplete="username" spellcheck="false" required /></label>
+      <label class="form-section-label">Kulüp şifresi<input name="password" class="input-field" type="password" autocomplete="current-password" required /></label>
+      <p class="gate-note hidden" role="status"></p>
+      <button type="submit" class="btn-primary">Giriş Yap</button>
+    </form>
+
+    <form id="gate-apply" class="panel-card club-form hidden">
+      <p>Başvurun yöneticiye gider. Onaylanınca burada yazdığın kod ve şifreyle girersin.</p>
+      <label class="form-section-label">Kulüp adı<input name="name" class="input-field" type="text" minlength="2" maxlength="40" required /></label>
+      <label class="form-section-label">Kulüp kodu (sporcuların yazacağı kısa ad, sonradan değişmez)<input name="code" lang="en" class="input-field club-code-input" type="text" pattern="[A-Za-zİı0-9]{3,12}" title="3-12 İngilizce harf veya rakam" maxlength="12" placeholder="Örn. KARTAL" autocapitalize="characters" autocomplete="off" spellcheck="false" required /></label>
+      <label class="form-section-label">Adın ve soyadın<input name="coachName" class="input-field" type="text" minlength="3" maxlength="60" autocomplete="name" required /></label>
+      <label class="form-section-label">Telefonun veya e-postan (yalnızca yönetici görür)<input name="contact" class="input-field" type="text" minlength="5" maxlength="80" required /></label>
+      <label class="form-section-label">Kulüp şifresi (6-16 karakter)<input name="password" class="input-field" type="password" minlength="6" maxlength="16" autocomplete="new-password" required /></label>
+      <p class="gate-note hidden" role="status"></p>
+      <button type="submit" class="btn-primary">Başvuruyu Gönder</button>
+    </form>
+
+    <footer>
+      <div data-lang-switch></div>
+      <a href="/">Sporcu ekranı</a>
+      <a href="/yonetici">Yönetici girişi</a>
+    </footer>
+  </main>
 
   <!-- ======================================================================
        ADMIN COMMAND CENTER
@@ -56,21 +73,25 @@
       <div class="crest-block">
         <img class="crest-svg" src="/img/okzar-icon.svg" alt="" />
         <div class="crest-text">
-          <div id="admin-club-name" class="crest-org">Yönetici Komuta Paneli</div>
+          <div id="panel-role" class="panel-role">Antrenör Paneli</div>
+          <div id="admin-club-name" class="crest-org"></div>
           <div id="admin-session-heading" class="crest-title">OKZAR</div>
         </div>
       </div>
 
       <div class="ribbon-actions" style="flex-wrap:wrap;">
+        <a id="back-to-clubs" href="/yonetici" class="btn-secondary hidden" style="text-decoration:none;"><svg class="ico" aria-hidden="true"><use href="/img/icons.svg#back"/></svg> Bütün Kulüpler</a>
+        <div data-lang-switch></div>
         <span id="adm-live-clock" class="brand-pill mono" style="cursor:default; border-color:rgba(212,175,55,0.38); color:var(--gold-300);">📅 —</span>
         <button type="button" id="open-projector-btn" class="btn-secondary"><svg class="ico" aria-hidden="true"><use href="/img/icons.svg#screen"/></svg> Projeksiyon Ekranı</button>
-        <button type="button" id="quick-drive-sync-btn" class="btn-secondary" style="border-color:rgba(52,211,153,0.45); color:#6ee7b7;"><svg class="ico" aria-hidden="true"><use href="/img/icons.svg#cloud"/></svg> Drive'a Kaydet</button>
+        <button type="button" data-system id="quick-drive-sync-btn" class="btn-secondary" style="border-color:rgba(52,211,153,0.45); color:#6ee7b7;"><svg class="ico" aria-hidden="true"><use href="/img/icons.svg#cloud"/></svg> Drive'a Kaydet</button>
         <a href="/" data-club-link class="btn-secondary" style="text-decoration:none;"><svg class="ico" aria-hidden="true"><use href="/img/icons.svg#target"/></svg> Sporcu Ekranı</a>
         <button type="button" id="admin-logout-btn" class="btn-secondary" style="border-color:rgba(225,38,69,0.45); color:#fda4af;">Çıkış</button>
       </div>
     </header>
 
     <!-- 4 Top Command KPIs -->
+    <div id="owner-setup-note" class="wa-rule-note hidden" style="margin-bottom:12px;">Yönetici girişin henüz ayrılmadı. <a href="/yonetici">Yönetici şifreni belirle</a>; bu şifreden sonra kulüp şifresiyle girenler yalnızca antrenör yetkisi alır.</div>
     <section class="admin-grid-4">
       <div class="kpi-tile primary">
         <div class="kpi-label">Toplam / Çevrimiçi Sporcu</div>
@@ -84,7 +105,11 @@
         <div class="kpi-label">Antrenman Sporcuları</div>
         <div id="adm-kpi-train" class="kpi-value">0</div>
       </div>
-      <div id="adm-kpi-drive-card" class="kpi-tile" style="cursor:pointer;" title="Google Drive bulut ayarlarını aç">
+      <div id="adm-kpi-waiting-card" class="kpi-tile" role="button" tabindex="0" style="cursor:pointer;">
+        <div class="kpi-label">Onayını Bekleyen</div>
+        <div id="adm-kpi-waiting" class="kpi-value">0</div>
+      </div>
+      <div data-system id="adm-kpi-drive-card" class="kpi-tile" style="cursor:pointer;" title="Google Drive bulut ayarlarını aç">
         <div class="kpi-label">Google Drive Durumu</div>
         <div id="adm-kpi-drive" class="kpi-value" style="font-size:0.92rem;">⚙️ Kurulum İçin Tıkla</div>
       </div>
@@ -99,9 +124,9 @@
       <button type="button" class="filter-tab" data-adm-tab="announcements"><svg class="ico" aria-hidden="true"><use href="/img/icons.svg#bell"/></svg> Duyurular</button>
       <button type="button" class="filter-tab" data-adm-tab="analytics"><svg class="ico" aria-hidden="true"><use href="/img/icons.svg#user"/></svg> Sporcu Analiz &amp; 30+ Gün Geçmiş</button>
       <button type="button" class="filter-tab" data-adm-tab="pdf"><svg class="ico" aria-hidden="true"><use href="/img/icons.svg#file"/></svg> Toplu PDF Analizleri</button>
-      <button type="button" class="filter-tab" data-adm-tab="drive"><svg class="ico" aria-hidden="true"><use href="/img/icons.svg#cloud"/></svg> Google Drive Bulut Hafıza &amp; Excel</button>
+      <button type="button" data-system class="filter-tab" data-adm-tab="drive"><svg class="ico" aria-hidden="true"><use href="/img/icons.svg#cloud"/></svg> Google Drive Yedekleri</button>
       <button type="button" class="filter-tab" data-adm-tab="sessions"><svg class="ico" aria-hidden="true"><use href="/img/icons.svg#folder"/></svg> Oturum, Kilit &amp; Arşivler</button>
-      <button type="button" class="filter-tab" data-adm-tab="profiles"><svg class="ico" aria-hidden="true"><use href="/img/icons.svg#card"/></svg> Sporcu Profilleri <span id="photo-count" class="filter-count hidden" title="Onay bekleyen fotoğraf"></span></button>
+      <button type="button" class="filter-tab" data-adm-tab="profiles"><svg class="ico" aria-hidden="true"><use href="/img/icons.svg#card"/></svg> Sporcu Profilleri <span id="photo-count" class="filter-count hidden" title="Onay bekleyen"></span></button>
     </div>
 
     <!-- ====================================================================
@@ -264,11 +289,12 @@
       <div style="display:flex; align-items:center; justify-content:space-between; flex-wrap:wrap; gap:10px; margin-bottom:12px;">
         <div>
           <h2 style="margin:0 0 4px; font-family:var(--font-display); font-size:1.15rem; color:var(--gold-300);">Kayıtlı Sporcu Profilleri</h2>
-          <div style="font-size:0.8rem; color:var(--text-secondary);">Sporcular kendileri kaydolur. Atış kayıtları silinse de profiller ve oturum özetleri kalır.</div>
+          <div style="font-size:0.8rem; color:var(--text-secondary);">Sporcular kendileri kaydolur, sen onaylarsın. Atış kayıtları silinse de profiller ve oturum özetleri kalır.</div>
         </div>
         <button type="button" id="profiles-refresh-btn" class="btn-secondary">🔄 Yenile</button>
       </div>
       <div id="profiles-drive-warning" class="wa-rule-note hidden" role="status" style="margin-bottom:12px;"></div>
+      <div id="athlete-queue" class="photo-queue hidden"></div>
       <div id="photo-queue" class="photo-queue hidden"></div>
       <div id="compare-box" class="compare-box hidden">
         <strong>Haftalık ok ortalaması (son 12 hafta)</strong>
@@ -402,11 +428,8 @@
 
           <hr style="border:none; border-top:1px solid var(--border-slate); margin:18px 0;" />
 
-          <h3 style="margin:0 0 8px; font-family:var(--font-display); font-size:1rem;">📊 Anlık Excel / CSV ve Yerel Yedek</h3>
+          <h3 style="margin:0 0 8px; font-family:var(--font-display); font-size:1rem;">Yerel Yedek</h3>
           <div style="display:flex; flex-wrap:wrap; gap:9px; margin-bottom:16px;">
-            <button type="button" id="export-csv-all-btn" class="btn-secondary">📥 Excel (.CSV) — Tümü</button>
-            <button type="button" id="export-csv-comp-btn" class="btn-secondary">🏆 Excel (.CSV) — Müsabaka</button>
-            <button type="button" id="export-csv-train-btn" class="btn-secondary">🎯 Excel (.CSV) — Antrenman</button>
             <button type="button" id="export-json-btn" class="btn-secondary">💾 Tam JSON Yedek İndir</button>
             <label class="btn-secondary" style="cursor:pointer; display:inline-flex; align-items:center;">
               📤 JSON Yedek Yükle
@@ -458,7 +481,7 @@
             </div>
             <button type="submit" class="btn-primary" style="width:auto; justify-self:start; padding:11px 22px;">Adı Kaydet</button>
           </form>
-          <p data-first-club style="font-size:0.85rem; color:var(--text-secondary);">Başka kulüpleri <a href="/kulupler" style="color:var(--gold-300);">Kulüpler sayfasından</a> açarsınız.</p>
+          <p style="font-size:0.9rem; color:var(--text-secondary);">Başka bir kulüp de açmak istersen <a href="/antrenor?basvuru=1" style="color:var(--gold-300);">yeni kulüp başvurusu yap</a>.</p>
 
           <hr style="border:none; border-top:1px solid var(--border-slate); margin:20px 0;" />
 
@@ -483,15 +506,20 @@
               </label>
             </div>
 
-            <div>
+            <div data-system>
               <label for="setting-public-url" class="form-section-label">🌐 Özel Online Yayın Adresi (İsteğe Bağlı)</label>
               <input id="setting-public-url" class="input-field mono" type="url" placeholder="Boş bırakın (Otomatik Cloudflare / Wi-Fi IP algılanır) veya https://..." />
             </div>
 
             <div>
-              <label for="setting-new-pin" class="form-section-label">Yeni Yönetici PIN (Değiştirmek için girin)</label>
-              <input id="setting-new-pin" class="input-field" type="password" placeholder="Boş bırakırsanız mevcut PIN korunur (4-16 hane)" />
+              <label for="setting-new-pin" class="form-section-label">Yeni kulüp şifresi (antrenör girişi)</label>
+              <input id="setting-new-pin" class="input-field" type="password" placeholder="Boş bırakırsan şifre değişmez (4-16 karakter)" autocomplete="new-password" />
             </div>
+
+            <label style="display:flex; align-items:center; gap:9px; font-size:0.88rem; cursor:pointer;">
+              <input id="setting-approve-athletes" type="checkbox" style="width:18px; height:18px; accent-color:var(--gold-400);" />
+              <span><strong>Yeni sporcular onayımı beklesin</strong> (onaylayana kadar profilleriyle atış yapamazlar)</span>
+            </label>
 
             <label style="display:flex; align-items:center; gap:9px; font-size:0.88rem; cursor:pointer; padding:10px 12px; border-radius:10px; background:rgba(200,16,46,0.12); border:1px solid rgba(200,16,46,0.35);">
               <input id="setting-comp-locked" type="checkbox" style="width:18px; height:18px; accent-color:var(--crimson-400);" />
@@ -515,6 +543,12 @@
         </div>
 
         <div class="panel-card">
+          <h2 style="margin:0 0 12px; font-family:var(--font-display); font-size:1.1rem; color:var(--gold-300);">Excel Olarak İndir</h2>
+          <div style="display:flex; flex-wrap:wrap; gap:9px; margin-bottom:20px;">
+            <button type="button" id="export-csv-all-btn" class="btn-secondary">📥 Excel (.CSV) Tümü</button>
+            <button type="button" id="export-csv-comp-btn" class="btn-secondary">🏆 Excel (.CSV) Müsabaka</button>
+            <button type="button" id="export-csv-train-btn" class="btn-secondary">🎯 Excel (.CSV) Antrenman</button>
+          </div>
           <h2 style="margin:0 0 12px; font-family:var(--font-display); font-size:1.1rem; color:var(--gold-300);">🗄️ Arşivlenmiş Oturumlar</h2>
           <div id="adm-archives-list" style="display:flex; flex-direction:column; gap:10px;">
             <div class="empty-state">Henüz arşivlenmiş oturum yok.</div>
@@ -531,7 +565,7 @@
         <div style="display:flex; align-items:center; justify-content:space-between; flex-wrap:wrap; gap:10px; margin-bottom:12px;">
           <div>
             <h2 style="margin:0 0 4px; font-family:var(--font-display); font-size:1.18rem; color:var(--gold-300);">
-              📈 Yöneticiye Özel Sporcu Analizi &amp; Kalıcı Atış Kasası
+              📈 Sporcu Analizi &amp; Kalıcı Atış Kasası
             </h2>
             <div style="font-size:0.8rem; color:var(--text-secondary);">
               Son atışından 24 saat geçen kayıtlar Google Drive arşivine taşınır. Buradaki analizler ve listeler arşivdeki kayıtları da içerir.
@@ -758,7 +792,7 @@
     <div class="modal-card" style="width:min(980px, 98vw); max-height:92vh; overflow-y:auto;">
       <div class="modal-header" style="position:sticky; top:0; background:rgba(7,18,36,0.96); z-index:5; padding-bottom:10px; border-bottom:1px solid var(--border-subtle);">
         <div>
-          <div style="font-size:0.72rem; letter-spacing:0.14em; color:var(--gold-400); font-weight:700;">YÖNETİCİYE ÖZEL SPORCU PERFORMANS ANALİZİ</div>
+          <div style="font-size:0.72rem; letter-spacing:0.14em; color:var(--gold-400); font-weight:700;">SPORCU PERFORMANS ANALİZİ</div>
           <div id="anl-modal-name" style="font-family:var(--font-display); font-size:1.35rem; font-weight:700; color:#fff;">—</div>
           <div id="anl-modal-sub" style="font-size:0.8rem; color:var(--text-secondary);">—</div>
         </div>
@@ -949,6 +983,7 @@
   <script src="/js/admin-photos.js"></script>
   <script src="/js/admin-announcements.js"></script>
   <script src="/js/admin-club.js"></script>
+  <script src="/js/coach-gate.js"></script>
   <script src="/js/admin.js"></script>
 </body>
 </html>

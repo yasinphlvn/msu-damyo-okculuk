@@ -37,7 +37,7 @@ async function start() {
       DATA_DIR: path.join(TMP, `disk${diskNo}`),
       MOCK_DRIVE_FILE: DRIVE,
       GDRIVE_WEBHOOK_URL: 'https://script.google.com/macros/s/test/exec',
-      ADMIN_PIN: '2026',
+      ADMIN_PIN: '2026', ATHLETE_APPROVAL: 'off',
       JOIN_CODE: '',
     },
     stdio: process.env.DEBUG ? 'inherit' : 'ignore',

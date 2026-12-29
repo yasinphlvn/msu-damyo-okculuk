@@ -48,7 +48,7 @@
         <h3>${icon('penalty')} ${waiting ? 'Ceza tamamlandı' : `${minus(info.points)} ceza puanı`}</h3>
         ${info.reasons?.length ? `<p><strong>Gerekçe:</strong> ${info.reasons.map(escapeHtml).join(', ')}</p>` : ''}
         <div class="pen-bar"><i style="width:${(paid / info.points) * 100}%"></i></div>
-        <p>${waiting ? 'Sonucun, yönetici onaylayınca sıralamaya döner.' : `${paid} puan kapandı, ${info.remaining} puan kaldı. Attığın oklar önce cezadan düşer.`}</p>
+        <p>${waiting ? 'Sonucun, antrenörün onaylayınca sıralamaya döner.' : `${paid} puan kapandı, ${info.remaining} puan kaldı. Attığın oklar önce cezadan düşer.`}</p>
       </section>`;
   }
 
@@ -95,7 +95,7 @@
     if (info?.status === 'active' && !(seen.points >= info.points)) {
       play('given', minus(info.points), 'Ceza Puanı', info.reasons?.join(', ') || 'Attığın oklar önce bu cezayı kapatır');
     } else if (info?.status === 'awaiting' && seen.status !== 'awaiting') {
-      play('paid', '0', 'Ceza Tamamlandı', 'Şimdi yönetici onayı bekleniyor');
+      play('paid', '0', 'Ceza Tamamlandı', 'Şimdi antrenör onayı bekleniyor');
     } else if (!held && seen.status) {
       play('lifted', '✓', 'Ceza Kalktı', 'Sonucun yeniden sıralamada');
     }

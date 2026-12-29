@@ -1,7 +1,7 @@
 # OKZAR: Canlı Okçuluk Skoru
 
 **Aim. Release. Rule.**  
-Tasarım: Dr. Yasin Gökşin, Y·G APEX™
+**Tasarım ve geliştirme: DR. YASİN GÖKŞİN** · Y·G APEX™
 
 [![Deploy to Render](https://render.com/images/deploy-to-render-button.svg)](https://render.com/deploy?repo=https://github.com/yasinphlvn/msu-damyo-okculuk)
 
@@ -20,7 +20,7 @@ Sporcuların kendi telefonlarından anlık bağlanarak seri puanlarını girebil
   3. **Makaralı Yay — Kapalı Salon (18m):** 20 seri × 3 ok (60 ok, maks 600 puan, WA İç 10 kuralı)
   4. **Makaralı Yay — Açık Hava (50m):** 12 seri × 6 ok (72 ok, maks 720 puan)
   - Her stil **yalnızca kendi kategorisindeki ve kendi modundaki** sporcularla resmi WA eşitlik bozma kuralına (`Toplam Puan → 10+X → X`) göre otomatik sıralanır.
-- **🔐 Yönetici Komuta Paneli (`/admin`, Varsayılan PIN: `2026`):**
+- **🔐 Antrenör Paneli (`/antrenor`, ilk kulübün varsayılan şifresi: `2026`):**
   - Tüm sporcuların canlı puanları, detaylı seri/ok inceleme, anlık atış akışı, **akıllı çoklu cihaz QR kodu (Online HTTPS + Yerel Wi-Fi otomatik algılama)**, **tam ekran QR büyütme**, **sporcu katılım şifresi / QR otomatik doğrulama**, WhatsApp/tek tık davet paylaşımı, müsabaka kilidi, arşivleme ve 4 kategoriyi aynı anda gösteren **Projeksiyon / Salon Ekranı**.
 - **📄 Toplu PDF Analizleri:** Yönetici panelindeki sekmeden dönem, mod, kategori ve sporcu seçilir; takım özeti, bireysel analizler, grafikler ve renkli ok dökümü uygulamadaki görünümüyle tek PDF'te alınır.
 - **👤 Kalıcı Sporcu Profilleri:**
@@ -34,7 +34,9 @@ Sporcuların kendi telefonlarından anlık bağlanarak seri puanlarını girebil
   - Düzeltilen ve silinen seriler eski değerleriyle kaydedilir ve **İncele** penceresinde görünür.
   - 15 dakikada aynı adresten 8, toplamda 30 hatalı PIN denemesinden sonra yönetici girişi bekletilir.
 - **🏟️ Ayrı Kulüpler:** Tek sitede her kulübün sporcuları, sıralaması, düelloları, elemeleri, duyuruları, süresi, arşivi ve yönetici PIN'i ayrıdır (`lib/clubs.js`, `lib/club.js`).
-  - Site sahibi `/kulupler` sayfasından kulüp açar, kapatır ve PIN yeniler. Şifresini ilk kulübün yönetici PIN'iyle bir kez belirler; varsayılan PIN kabul edilmez. Unutulursa Render'da `OWNER_PASSWORD` tanımlanır.
+  - **Yönetici (`/yonetici`)** kulüp başvurularını onaylar, kulüp açar ve kapatır, kulüp ve sporcu şifrelerini sıfırlar, her kulübün paneline girer, işlem geçmişini görür. Drive ve yayın adresi gibi sistem ayarları yalnızca yöneticinindir. Şifresini ilk kulübün şifresiyle bir kez belirler; varsayılan şifre kabul edilmez. Unutulursa Render'da `OWNER_PASSWORD` tanımlanır.
+  - **Antrenör (`/antrenor`)** kulüp kodu ve kulüp şifresiyle girer, isterse aynı sayfadan yeni kulüp için başvurur. Kendi kulübünün adını ve şifresini değiştirir, yeni sporcuları ve fotoğrafları onaylar, duyuru gönderir. Sporcu onayı panelden kapatılabilir; `ATHLETE_APPROVAL=off` yeni kulüpler için varsayılanı kapatır.
+- **🌐 Dil:** Ekranlar Türkçe ve İngilizce kullanılabilir (TR / EN düğmesi, seçim cihazda saklanır). Metinler kodda Türkçe yazılır, İngilizcesi `public/js/lang-en.js` dosyasındadır. Yeni metinden sonra `npm install --no-save acorn && node scripts/i18n-scan.js` eksikleri listeler. Saat uygulaması, Excel dosyaları ve Drive tabloları Türkçedir.
   - Sporcu karekodu okutur ya da kulüp kodunu yazar (`/k/KOD` kısa adrestir). Telefon kulübü hatırlar.
   - Kulüp ayrımından önceki kayıtlar ilk kulübündür (kodu `DAMYO`, `FIRST_CLUB_CODE` ile değişir). Dosyaları, Drive yedeği ve adresleri aynı kalır.
   - Diğer kulüplerin yedeği aynı Drive'da `OKZAR_Kayitlari/Kulupler/KOD` klasöründedir. Yeni kulüp açmadan önce Apps Script kodunu güncelleyip yeni sürüm olarak dağıtın; eski kodla kulüp açılmaz.
@@ -72,7 +74,7 @@ Sporcuların kendi telefonlarından anlık bağlanarak seri puanlarını girebil
 
 ## 📱 Tüm Cihazlarda QR & Şifre Paylaşımı
 
-1. Yönetici Panelinden (`/admin`) **Oturum, Kilit & Arşivler** sekmesine girerek isterseniz **Sporcu Katılım Şifresi** belirleyip *"Katılımda QR veya Şifre Zorunlu Olsun"* seçeneğini açabilirsiniz.
+1. Antrenör panelinden (`/antrenor`) **Oturum, Kilit & Arşivler** sekmesine girerek isterseniz **Sporcu Katılım Şifresi** belirleyip *"Katılımda QR veya Şifre Zorunlu Olsun"* seçeneğini açabilirsiniz.
 2. **QR Kodunu Büyüt** ile ekrana yansıtılan QR kodu okutan tüm telefon/tabletler (`?code=...` üzerinden) şifreyi otomatik doğrulayarak hemen katılır.
 3. **Davet Linki & Şifre Paylaş** butonuyla link ve şifreyi WhatsApp/SMS üzerinden paylaşabilirsiniz; linki manuel açan cihazlar paylaşılan şifreyi girerek bağlanır.
 
@@ -111,7 +113,8 @@ npm start
 ```
 
 - **Sporcu & Giriş Ekranı:** `http://localhost:3000/`
-- **Yönetici Komuta Paneli:** `http://localhost:3000/admin` (Varsayılan PIN: `2026`)
+- **Antrenör Paneli:** `http://localhost:3000/antrenor` (Kulüp kodu `DAMYO`, varsayılan şifre `2026`)
+- **Yönetici Paneli:** `http://localhost:3000/yonetici`
 - **Otomatik Doğrulama & Yük Testi:** `npm test`
 - **Profil Testi (kendi sunucusunu açar):** `npm run test:profiles`
 - **Puan Güvenliği Testi (kendi sunucusunu açar):** `npm run test:guard`

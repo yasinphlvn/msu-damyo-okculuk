@@ -16,12 +16,12 @@
   function render({ profile, photoStatus }) {
     const { pending, rejected } = photoStatus;
     const text = pending
-      ? 'Yönetici onayı bekleniyor. Onaylanana kadar bu fotoğrafı yalnızca sen görürsün.'
+      ? 'Antrenör onayı bekleniyor. Onaylanana kadar bu fotoğrafı yalnızca sen görürsün.'
       : rejected
         ? 'Son gönderdiğin fotoğraf onaylanmadı. Başka bir fotoğraf gönderebilirsin.'
         : profile.photo
           ? 'Fotoğrafın yayında.'
-          : 'Yönetici onaylayınca sıralamada, düelloda ve projeksiyonda görünür.';
+          : 'Antrenörün onaylayınca sıralamada, düelloda ve projeksiyonda görünür.';
     $('profile-photo').innerHTML = `
       <span class="photo-thumb${pending ? ' waiting' : ''}">${window.UI.avatarHtml(profile.name, pending || profile.photo)}</span>
       <div class="photo-text">
@@ -143,7 +143,7 @@
 
     $('photo-cancel').addEventListener('click', closeCrop);
     $('photo-send').addEventListener('click', async () => {
-      if (await run($('photo-send'), 'PUT', 'photo', { image: toJpeg() }, 'Fotoğrafın yönetici onayına gönderildi.')) closeCrop();
+      if (await run($('photo-send'), 'PUT', 'photo', { image: toJpeg() }, 'Fotoğrafın antrenör onayına gönderildi.')) closeCrop();
     });
     // Esc önce kırpmayı kapatsın, altındaki profil penceresini değil
     document.addEventListener('keydown', (e) => {

@@ -55,7 +55,7 @@
       <section class="lab-coach ${approved ? '' : 'is-waiting'}">
         <h3>${approved ? 'Antrenörün planı onayladı' : 'Antrenör onayı bekliyor'}</h3>
         <p>${approved ? '' : 'Beklerken teknik çalışmalara başlayabilirsin. '}Plan ${dayText(until)} gününe kadar geçerli.</p>
-        ${plan.note ? `<p>${escapeHtml(plan.note)}</p>` : ''}
+        ${plan.note ? `<p translate="no">${escapeHtml(plan.note)}</p>` : ''}
       </section>
       <ul class="lab-findings">${plan.tasks.map((t) => taskHtml(t, approved)).join('')}</ul>
       ${approved ? '' : '<button type="button" class="btn-secondary" data-act="make-plan">Planı yeniden hazırla</button>'}
@@ -114,7 +114,7 @@
             <button type="button" class="btn-secondary" data-consent="off">İzni kaldır ve kayıtları sil</button>
           </div>`
         : `
-          <p class="lab-lead">Omuz durumu sağlık verisidir ve isteğe bağlıdır. İzin verirsen profilinle birlikte sunucuda ve yöneticinin Google Drive yedeğinde saklanır. Antrenör ekranında ancak ayrıca paylaşırsan görünür. İznini istediğin an geri alıp kayıtları silebilirsin.</p>
+          <p class="lab-lead">Omuz durumu sağlık verisidir ve isteğe bağlıdır. İzin verirsen profilinle birlikte sunucuda ve yöneticinin Google Drive yedeğinde saklanır. Antrenörün ve yönetici onu ancak ayrıca paylaşırsan görür. İznini istediğin an geri alıp kayıtları silebilirsin.</p>
           <button type="button" class="btn-secondary" data-consent="keep">Açık rıza veriyorum</button>`}
       <p class="profile-hint">Bu ekran teşhis koymaz. Uyarı sınırı (alışılanın 1,3 katı) genç tenisçilerle yapılan bir araştırmadan alınmıştır; okçulukta kesin sınır değildir.</p>`;
   }

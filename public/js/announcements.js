@@ -48,8 +48,8 @@
             (a) => `
         <li class="ann-item${a.fresh ? ' is-new' : ''}">
           <p class="ann-meta">${a.personal ? '<b>Sana özel</b> ' : ''}${dateText(a.createdAt)}</p>
-          <h3>${escapeHtml(a.title)}</h3>
-          <p class="ann-text">${textHtml(a.text)}</p>
+          <h3 translate="no">${escapeHtml(a.title)}</h3>
+          <p class="ann-text" translate="no">${textHtml(a.text)}</p>
         </li>`
           )
           .join('')

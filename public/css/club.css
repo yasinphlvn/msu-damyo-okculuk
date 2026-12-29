@@ -41,3 +41,50 @@
 .owner-invite p { flex: 1 1 260px; margin: 0; overflow-wrap: anywhere; }
 .owner-pin { display: flex; gap: 8px; }
 .owner-pin input { flex: 1; }
+.owner-top { display: flex; align-items: center; justify-content: space-between; gap: 12px; }
+.owner-top img { width: 150px; height: auto; }
+.owner-top #owner-logout { min-height: 44px; }
+.owner a:not([class]), .coach-gate a, #owner-setup-note a { color: var(--gold-400); }
+.owner p span { color: #fff; overflow-wrap: anywhere; }
+.owner-totals { display: grid; grid-template-columns: repeat(2, 1fr); gap: 2px; margin: 0 0 16px; clip-path: polygon(0 0, calc(100% - 16px) 0, 100% 16px, 100% 100%, 16px 100%, 0 calc(100% - 16px)); }
+.owner-totals div { padding: 14px 18px; background: var(--navy-800); }
+.owner-totals dt { color: var(--text-secondary); font-size: 0.92rem; }
+.owner-totals dd { margin: 0; font-family: var(--font-display); font-style: italic; font-weight: 800; font-size: 2.3rem; line-height: 1; font-variant-numeric: tabular-nums; }
+.owner-filter { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; margin-bottom: 12px; }
+@media (min-width: 640px) { .owner-totals { grid-template-columns: repeat(4, 1fr); } }
+
+/* Antrenör girişi */
+.coach-gate { max-width: 480px; }
+.coach-gate header img { width: 150px; height: auto; }
+.coach-gate h1 { margin: 22px 0 16px; font-family: var(--font-display); font-style: italic; font-weight: 800; font-size: 2.4rem; line-height: 1; text-transform: uppercase; }
+.coach-gate p { margin: 0; color: var(--text-secondary); line-height: 1.45; }
+.coach-gate .mode-switch-bar { margin-bottom: 12px; }
+.coach-gate label .input-field { margin-top: 6px; }
+.coach-gate footer { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 0 12px; margin-top: 18px; }
+.coach-gate footer a { padding: 12px 0; }
+.club-code-input { text-transform: uppercase; }
+.club-code-input::placeholder { text-transform: none; }
+.gate-note.bad { color: #ff9aa9; }
+
+/* Yalnızca yöneticinin gördüğü sistem ayarları */
+body.no-system [data-system] { display: none !important; }
+.panel-role { font-family: var(--font-display); font-weight: 700; color: var(--gold-400); }
+.is-manager .top-ribbon { box-shadow: inset 0 4px 0 #e01b36; }
+.menu-foot a { display: inline-flex; align-items: center; gap: 6px; min-height: 44px; padding: 6px 2px; font-family: var(--font-display); font-size: 1rem; font-weight: 600; color: var(--text-secondary); text-decoration: none; }
+.owner-foot { margin-top: 28px; }
+.owner-activity ul { display: grid; gap: 6px; max-height: 300px; margin: 0; padding: 12px; overflow: auto; list-style: none; background: var(--navy-950); }
+.owner-activity[hidden] { display: none; }
+.owner-activity small { color: var(--text-secondary); font-variant-numeric: tabular-nums; }
+.owner-activity b { color: var(--gold-400); font-weight: 600; }
+
+/* Dil seçimi */
+.lang-switch { display: inline-flex; background: var(--navy-950); }
+.lang-switch button { min-width: 44px; min-height: 44px; padding: 0 10px; border: 0; background: none; font-family: var(--font-display); font-size: 1rem; font-weight: 700; color: var(--text-secondary); cursor: pointer; }
+.lang-switch button[aria-pressed="true"] { background: var(--gold-400); color: #0b0f1c; }
+.coach-gate footer .lang-switch { order: 1; margin: 8px auto 0; }
+.sc-gate .lang-switch { align-self: center; }
+
+/* Panel telefonda ekran genişliğini aşmasın; geniş tablolar kendi içinde kayar */
+#admin-dashboard .ribbon-actions { flex: 0 1 auto; min-width: 0; }
+#admin-dashboard .panel-card, .admin-split > *, .admin-split > * > * { min-width: 0; }
+@media (max-width: 700px) { #admin-dashboard [style*="grid-template-columns"] > * { min-width: 0; } }

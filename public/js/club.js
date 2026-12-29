@@ -31,7 +31,11 @@
   };
   const read = (key) => stores().map((s) => s.getItem(key)).find(Boolean) || '';
 
+  // Yönetici kulüpleri gezerken telefonunun sporcu ekranı başka kulübe geçmesin
+  const isManager = window.location.pathname.startsWith('/yonetici');
+
   function remember(code) {
+    if (isManager) return;
     for (const s of stores()) {
       try {
         if (code) s.setItem(CLUB_KEY, code);
@@ -57,7 +61,8 @@
 
   const api = (path) => (path.startsWith('/api/') ? prefix + path : path);
   /** Telefonda saklanan kaydın adı; ilk kulübünkiler eskisi gibi kalır. */
-  const key = (name) => (isFirst || !code ? name : `${name}@${code}`);
+  const keyOf = (clubCode, name) => (clubCode === Site.firstCode || !clubCode ? name : `${name}@${clubCode}`);
+  const key = (name) => keyOf(code, name);
   /** Aynı kulüpte açılacak sayfa adresi */
   const link = (path, extra = {}) => `${path}?${new URLSearchParams({ k: code, ...extra })}`;
 
@@ -160,7 +165,7 @@
     const socket = window.io(prefix || '/', opts);
     const retry = () => setTimeout(() => socket.connect(), RETRY_MS);
     socket.on('connect_error', (err) => {
-      if (err.message === 'club_closed') openGate({ message: 'Bu kulüp şu an kapalı. Kulüp yöneticinize sorun.', isError: true });
+      if (err.message === 'club_closed') openGate({ message: 'Bu kulüp şu an kapalı. Antrenörünüze sorun.', isError: true });
       if (!socket.active) retry();
     });
     socket.on('disconnect', (reason) => {
@@ -173,8 +178,10 @@
   window.Club = {
     code,
     isFirst,
+    isManager,
     api,
     key,
+    keyOf,
     link,
     ready,
     connect,

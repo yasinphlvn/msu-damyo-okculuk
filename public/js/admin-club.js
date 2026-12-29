@@ -14,7 +14,7 @@
 
   /** @param {{ code: string, isFirst: boolean, name: string, logo: string }} club */
   function render(club) {
-    $('admin-club-name').textContent = club.name || (window.Club.hasChoice ? club.code : 'Yönetici Komuta Paneli');
+    $('admin-club-name').textContent = club.name || club.code;
     if (document.activeElement !== $('club-name')) $('club-name').value = club.name;
     setLogo($('club-form-logo'), club.logo);
     setLogo($('proj-club-logo'), club.logo);

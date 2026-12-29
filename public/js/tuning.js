@@ -30,7 +30,7 @@
   const DEFAULT_EYE_TO_SIGHT_CM = 85;
 
   const bowTypeOf = (disciplineId) => (String(disciplineId).startsWith('compound') ? 'compound' : 'recurve');
-  const trNumber = (n, digits = 1) => String(Number(Number(n).toFixed(digits))).replace('.', ',');
+  const trNumber = (n, digits = 1) => String(Number(Number(n).toFixed(digits))).replace('.', globalThis.I18n?.decimal || ',');
 
   // ---- Puan ---------------------------------------------------------------
   /** Okun merkezinin düştüğü halka. Çizgiye değen ok üst puandır; kararı atıcı verir. */

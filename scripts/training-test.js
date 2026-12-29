@@ -174,7 +174,7 @@ function testInsights() {
 async function testServer() {
   const server = spawn('node', ['server.js'], {
     cwd: path.join(__dirname, '..'),
-    env: { ...process.env, PORT: String(PORT), DATA_DIR: TMP, GDRIVE_WEBHOOK_URL: '', ADMIN_PIN: '2026' },
+    env: { ...process.env, PORT: String(PORT), DATA_DIR: TMP, GDRIVE_WEBHOOK_URL: '', ADMIN_PIN: '2026', ATHLETE_APPROVAL: 'off' },
     stdio: ['ignore', 'ignore', 'inherit'],
   });
   const socket = io(BASE, { transports: ['websocket'] });
