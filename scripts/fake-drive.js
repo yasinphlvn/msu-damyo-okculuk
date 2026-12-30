@@ -98,9 +98,17 @@ const spreadsheet = (id) => {
   });
 };
 let created = null;
+const mails = [];
 
 const lock = { waitLock: () => {}, releaseLock: () => {} };
 const script = vm.createContext({
+  MailApp: {
+    sendEmail: (to, subject, body) => {
+      if (fault === 'mail') throw new Error('fake mail failure');
+      mails.push({ to, subject, body });
+    },
+  },
+  Session: { getEffectiveUser: () => ({ getEmail: () => 'sahip@example.com' }) },
   DriveApp: {
     getFoldersByName: () => iterator([folderHandle('')]),
     getFileById: () => ({ moveTo: (id) => (created.id = id) }),
@@ -134,14 +142,6 @@ globalThis.fetch = async (input, options = {}) => {
   return new Response(script.doGet({ parameter }).text);
 };
 
-const parsed = (text) => {
-  try {
-    return JSON.parse(text);
-  } catch {
-    return text; // the manager's code file is plain text
-  }
-};
-
 http
   .createServer((req, res) => {
     const url = new URL(req.url, 'http://x');
@@ -149,7 +149,8 @@ http
     res.end(
       JSON.stringify({
         posts,
-        files: Object.fromEntries([...files].map(([name, f]) => [name, parsed(f.content)])),
+        mails,
+        files: Object.fromEntries([...files].map(([name, f]) => [name, JSON.parse(f.content)])),
         tabs: Object.fromEntries(tabs),
       })
     );
