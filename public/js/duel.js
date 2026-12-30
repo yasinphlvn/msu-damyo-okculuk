@@ -338,7 +338,7 @@
 
   async function playReveal(duel, run) {
     window.AthleteClock.setDuelReady(false);
-    const round = completedRounds(duel).at(-1);
+    const round = completedRounds(duel).slice(-1)[0];
     const [mine, foe] = [asList(round.me), asList(round.opponent)];
     $('duel-round').textContent = round.shootOff ? '🔥 Altın Ok' : round.label;
     $('duel-entry').innerHTML = '<div class="duel-waiting"><p class="duel-reveal-text" role="status">Oklar açılıyor…</p></div>';

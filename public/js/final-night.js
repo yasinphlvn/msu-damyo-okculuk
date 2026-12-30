@@ -158,7 +158,7 @@
     q('.fn-round').textContent = m.phase === 'judge' ? 'Hakem kararı' : shootOff ? 'Tek ok' : `${done + 1}. set`;
     drawScore(m, done);
     if (m.phase === 'judge') {
-      const last = Rules.roundsOf(m).at(-1);
+      const last = Rules.roundsOf(m).slice(-1)[0];
       SIDES.forEach((s) => drawSide(s, last[s], 1));
       say('Oklar eşit. Merkeze yakın oku hakem belirleyecek.', { hot: true });
       setTense(true);
