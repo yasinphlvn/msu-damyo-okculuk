@@ -9,6 +9,7 @@ const path = require('path');
 const { spawn } = require('child_process');
 const { io } = require('socket.io-client');
 const { isFromEarlierDay } = require('../lib/card-day');
+const { withLateEnds } = require('../lib/late-ends');
 
 const PORT = 3974;
 const BASE = `http://localhost:${PORT}`;
@@ -23,7 +24,13 @@ function rules() {
   const late = card('2026-12-30T20:30:00Z', '2026-12-30T21:30:00Z');
   assert.strictEqual(isFromEarlierDay(late, at('2026-12-30T22:00:00Z')), false, 'gece yarısını geçen atış bölünmez');
   assert.strictEqual(isFromEarlierDay(late, at('2026-12-30T22:30:00Z')), true, 'atış bitince kapanır');
-  console.log('✅ 1. Gün sınırı');
+  const ends = (list) => list?.map((e) => e.recordedAt);
+  const [first, second, third] = ['2026-12-30T10:00:00Z', '2026-12-30T10:03:00Z', '2026-12-30T10:06:00Z'];
+  assert.deepStrictEqual(ends(withLateEnds(card(first, third), card(first, second))), [first, second, third], 'eski sunucudaki seri eklenir');
+  assert.strictEqual(withLateEnds(card(first, second), card(first)), null, 'yeni bir şey yok');
+  assert.strictEqual(withLateEnds({ ...card(first), corrections: [{ action: 'delete' }] }, card(first, second)), null, 'silinen seri geri gelmez');
+  assert.strictEqual(withLateEnds({ ends: [{ recordedAt: third, clientEndId: 'k' }] }, { ends: [{ recordedAt: second, clientEndId: 'k' }] }), null, 'aynı seri iki kez sayılmaz');
+  console.log('✅ 1. Gün sınırı ve yayın geçişi');
 }
 
 async function network() {

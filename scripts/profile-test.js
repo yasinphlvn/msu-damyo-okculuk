@@ -180,11 +180,16 @@ async function run() {
   const overlap = JSON.parse(fs.readFileSync(DRIVE, 'utf8'));
   const late = { ...Object.values(overlap.backupState.profiles)[0], id: 'eski-sunucu-kaydi', username: 'gec.kayit', sessions: {} };
   overlap.backupState.profiles[late.id] = late;
+  const at = new Date().toISOString();
+  overlap.backupState.athletes['gec-kart'] = {
+    id: 'gec-kart', name: 'Geç Kart', mode: 'training', disciplineId: 'recurve_indoor', createdAt: at, updatedAt: at,
+    ends: [{ arrows: ['10', '9', '8'], recordedAt: at }],
+  };
   fs.writeFileSync(DRIVE, JSON.stringify(overlap));
   const fresh = await call('POST', '/api/profile/register', { body: { username: 'yeni.kayit', password: 'okcu-456', name: 'Yeni Kayıt' } });
   await until('iki kaydın birleşmesi', async () => {
     const names = Object.values(drive().profiles).map((p) => p.username);
-    return names.includes('gec.kayit') && names.includes('yeni.kayit');
+    return names.includes('gec.kayit') && names.includes('yeni.kayit') && drive().athletes['gec-kart']?.totalScore === 27;
   });
   admin = await adminLogin();
   await call('DELETE', `/api/admin/profiles/${late.id}`, { admin });
