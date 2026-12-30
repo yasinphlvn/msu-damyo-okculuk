@@ -1912,6 +1912,7 @@ window.OKZAR_EN = {
   'Geçersiz seri kimliği.': 'Invalid end ID.',
   'Bu maç artık açık değil. Set kaydedilmedi.': 'This match is no longer open. The set was not saved.',
   'Bu kart artık açık değil. Seri kaydedilmedi.': 'This card is no longer open. The end was not saved.',
+  'Çok fazla hatalı şifre denendi. {} dakika sonra tekrar deneyin.': 'Too many wrong passwords. Try again in {} minutes.',
   'Çok fazla hatalı kod girildi. {} dakika sonra tekrar deneyin.': 'Too many wrong codes. Try again in {} minutes.',
   'Kod bulunamadı. Saatteki güncel kodu girin.': 'Code not found. Enter the current code from the watch.',
   'Bağlı saat yok.': 'No watch is connected.',

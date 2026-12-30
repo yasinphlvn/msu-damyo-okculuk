@@ -122,11 +122,15 @@ globalThis.fetch = async (input, options = {}) => {
   const url = new URL(String(input));
   if (url.hostname !== 'script.google.com') return realFetch(input, options);
   if (fault === 'down') throw new Error('fake network failure');
+  if (fault === (options.method === 'POST' ? 'slow_writes' : 'slow_reads')) await new Promise((r) => setTimeout(r, 3000));
   const parameter = Object.fromEntries(url.searchParams);
   if (fault === 'no_clubs') delete parameter.club; // an old script never looks at it
   if (options.method === 'POST') {
     posts += 1;
-    return new Response(script.doPost({ parameter, postData: { contents: options.body } }).text);
+    const answer = script.doPost({ parameter, postData: { contents: options.body } }).text;
+    // FAKE_DRIVE_DUMP: what Drive holds, readable after the server is gone
+    if (process.env.FAKE_DRIVE_DUMP) fs.writeFileSync(process.env.FAKE_DRIVE_DUMP, JSON.stringify(Object.fromEntries([...files].map(([name, f]) => [name, parsed(f.content)]))));
+    return new Response(answer);
   }
   // Scripts deployed before the archive or the clubs existed answer unknown actions with a plain status
   if (fault === 'no_clubs' && parameter.action === 'club_info') return new Response('{"ok":true,"service":"old"}');
