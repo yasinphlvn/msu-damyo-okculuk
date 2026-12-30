@@ -2272,4 +2272,5 @@ window.OKZAR_EN = {
   'Antrenman, {}': 'Practice, {}',
   'Antrenörün başlattığı ortak süre sürüyor.': "The coach's shared clock is running.",
   'Son seri': 'Last end',
+  "Yeni gün, kartın 0'dan başladı. Önceki atışların geçmişinde duruyor.": 'New day, your card starts from 0. Your earlier shots are kept in your history.',
 };

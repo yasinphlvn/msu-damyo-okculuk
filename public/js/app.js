@@ -1876,6 +1876,7 @@
 
     App.socket.on('athlete:removed', ({ athleteId, reason }) => {
       if (App.athlete && App.athlete.id === athleteId) {
+        const { athleteId: _old, ...saved } = readJson(STORAGE_KEY, {});
         safeStore.remove(STORAGE_KEY);
         App.athlete = null;
         window.ArcheryDuel.reset();
@@ -1885,6 +1886,11 @@
         els.entryView.classList.remove('hidden');
         showStep('menu');
         window.ArcheryProfile.refresh();
+        if (reason === 'new_day') {
+          joinAsAthlete(saved, true); // aynı kategoride 0'dan yeni kart
+          showToast('Yeni gün, kartın 0\'dan başladı. Önceki atışların geçmişinde duruyor.');
+          return;
+        }
         showToast(
           reason === 'auto_archive'
             ? 'Son atışınızın üzerinden 24 saat geçtiği için oturumunuz arşivlendi.'

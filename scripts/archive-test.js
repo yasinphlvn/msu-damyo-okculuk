@@ -16,7 +16,7 @@ const dbFile = path.join(dataDir, 'archery-db.json');
 function athlete(id, name, hoursAgo, arrows = [['X', '10', '9'], ['X', '8', 'M']]) {
   const at = new Date(Date.now() - hoursAgo * HOUR).toISOString();
   return {
-    id, name, rankTitle: '', mode: 'training', disciplineId: 'recurve_indoor', trainingTargetEnds: 0,
+    id, name, rankTitle: '', mode: 'competition', disciplineId: 'recurve_indoor', trainingTargetEnds: 0,
     ends: arrows.map((a) => ({ arrows: a, recordedAt: at, editedAt: null })),
     createdAt: at, updatedAt: at,
   };
