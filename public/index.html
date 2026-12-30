@@ -24,6 +24,7 @@
   <link rel="stylesheet" href="/css/penalty.css" />
   <link rel="stylesheet" href="/css/profile-photo.css" />
   <link rel="stylesheet" href="/css/announcements.css" />
+  <link rel="stylesheet" href="/css/attendance.css" />
   <link rel="stylesheet" href="/css/honors.css" />
   <link rel="stylesheet" href="/css/season-story.css" />
   <link rel="stylesheet" href="/css/club.css" />
@@ -102,6 +103,8 @@
             <span class="tile-text"><strong>Düello</strong><small>Rakibine meydan oku</small></span>
           </button>
         </div>
+
+        <button type="button" id="menu-attendance" class="menu-attendance hidden"></button>
 
         <button type="button" id="menu-honors" class="menu-honors hidden" data-honors="open"></button>
 
@@ -742,6 +745,16 @@
     </div>
   </div>
 
+  <div id="attendance" class="bow-lab hidden" role="dialog" aria-modal="true" aria-labelledby="attendance-title">
+    <div class="lab-body">
+      <div class="lab-head">
+        <h2 id="attendance-title">Yoklama</h2>
+        <button type="button" id="attendance-close" class="icon-btn" data-att="close" aria-label="Kapat">✕</button>
+      </div>
+      <div id="attendance-body"></div>
+    </div>
+  </div>
+
   <div id="honors-view" class="bow-lab hidden" role="dialog" aria-modal="true" aria-labelledby="honors-title">
     <div class="lab-body">
       <div class="lab-head">
@@ -803,6 +816,7 @@
   <script src="/js/training-lab.js"></script>
   <script src="/js/pressure.js"></script>
   <script src="/js/announcements.js"></script>
+  <script src="/js/attendance.js"></script>
   <script src="/js/app.js"></script>
 </body>
 </html>
