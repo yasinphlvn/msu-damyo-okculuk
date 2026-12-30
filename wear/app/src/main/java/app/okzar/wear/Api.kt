@@ -31,6 +31,10 @@ class Api(private val site: String, private val token: String?) {
     fun shot(clock: Clock): JSONObject =
         request("POST", "/api/watch/shot", JSONObject().put("clockId", clock.id).put("remainingMs", clock.remainingMs))
 
+    /** Final Gecesi perdesindeki canlı nabız; sunucu saklamaz. */
+    fun pulse(cardId: String, bpm: Int): JSONObject =
+        request("POST", "/api/watch/pulse", JSONObject().put("cardId", cardId).put("bpm", bpm))
+
     fun submitEnd(end: JSONObject): JSONObject = request("POST", "/api/watch/end", end)
 
     private fun request(method: String, path: String, body: JSONObject?): JSONObject {

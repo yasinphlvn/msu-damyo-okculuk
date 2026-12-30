@@ -388,6 +388,14 @@
       [196, 155.56].forEach((freq, i) => this._playNote(ctx, freq, now + 0.3 + i * 0.32, 0.6, 'sawtooth', 0.07));
     }
 
+    /** Son ok beklenirken kalp atışı */
+    playHeartbeat() {
+      const ctx = this.ensureContext();
+      if (!ctx) return;
+      this._playDrum(ctx, ctx.currentTime, 0.5);
+      this._playDrum(ctx, ctx.currentTime + 0.22, 0.3);
+    }
+
     _playDrum(ctx, at, peakGain = 0.32) {
       const osc = ctx.createOscillator();
       const g = ctx.createGain();

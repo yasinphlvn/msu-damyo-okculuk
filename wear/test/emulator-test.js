@@ -219,6 +219,16 @@ async function run() {
   await waitFor(/1\. set atış ekranı.*Düello · 0 - 0/);
   screenshot('duello');
   const duelId = rivalState.duels[0].id;
+  // Final Gecesi perdesi açılınca, izin verdiyse nabzı maç boyunca canlı gider
+  const { token: coach } = await call('POST', '/api/admin/login', { body: { pin: '2026' } });
+  const projector = io(BASE, { transports: ['websocket'], forceNew: true });
+  let live = [];
+  projector.on('final:pulse', (list) => (live = list));
+  await call('PUT', '/api/profile/watch', { token, body: { livePulseConsent: true } });
+  projector.emit('final:watch', { token: coach });
+  await waitFor(/1\. set atış ekranı/);
+  adb('emu', 'sensor', 'set', 'heart-rate', String(BPM + 20));
+  await until('canlı nabız', () => live[0]?.bpm === BPM + 20 && live[0].id === `duel:${duelId}`);
   // Aynı profilin arkadaki antrenman sekmesi yeniden bağlanır: saat düelloda kalmalı
   const oldTab = io(BASE, { transports: ['websocket'], forceNew: true });
   await oldTab.emitWithAck('athlete:join', { mode: 'training', disciplineId: 'recurve_indoor', profileToken: token });
@@ -237,6 +247,7 @@ async function run() {
     assert.ok(sent.ok, sent.error);
   }
   await waitFor(/ZAFER!\. 6 - 0/);
+  projector.disconnect();
   screenshot('zafer');
   tap(0, 1.6);
   await waitFor(/Seri 1 atış ekranı.*Müsabaka/);

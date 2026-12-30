@@ -22,6 +22,7 @@
   <link rel="stylesheet" href="/css/profile-photo.css" />
   <link rel="stylesheet" href="/css/announcements.css" />
   <link rel="stylesheet" href="/css/honors.css" />
+  <link rel="stylesheet" href="/css/final-night.css" />
   <link rel="stylesheet" href="/css/club.css" />
 </head>
 <body>
@@ -889,7 +890,9 @@
           <button type="button" class="mode-switch-btn proj-mode-btn" data-proj-mode="brackets">Eleme</button>
           <button type="button" class="mode-switch-btn proj-mode-btn" data-proj-mode="honors">Hafta</button>
           <button type="button" class="mode-switch-btn proj-mode-btn" data-proj-mode="clock">Süre</button>
+          <button type="button" class="mode-switch-btn proj-mode-btn" data-proj-mode="final">Final Gecesi</button>
         </div>
+        <select id="final-pick" class="input-field hidden" aria-label="Yayındaki maç"></select>
         <button type="button" id="proj-fullscreen-btn" class="btn-secondary">Tam Ekran</button>
         <button type="button" id="close-projector-btn" class="btn-secondary">Kapat</button>
       </div>
@@ -900,6 +903,19 @@
     <div id="projector-grid" class="projector-grid"></div>
     <div id="projector-honors" class="projector-honors hidden"></div>
     <div id="projector-brackets" class="projector-brackets hidden"></div>
+    <div id="final-stage" class="final-stage hidden">
+      <header class="fn-top">
+        <img src="/img/okzar-logo.svg" alt="OKZAR" width="548" height="108" />
+        <h2>Final Gecesi</h2>
+        <p><strong id="fn-kind"></strong><span id="fn-category"></span></p>
+        <span id="fn-stake" class="fn-belt hidden"><svg class="ico" aria-hidden="true"><use href="/img/icons.svg#belt"/></svg> Altın Kemer maçı</span>
+        <em>Canlı</em>
+      </header>
+      <div id="fn-scene" class="fn-scene"></div>
+      <div id="fn-clock" class="fn-clock hidden"></div>
+      <div id="fn-caption" class="fn-caption" role="status"></div>
+      <div id="fn-layer" class="fn-layer hidden"></div>
+    </div>
 
     <div class="projector-brand-ticker">
       <img src="/img/okzar-logo.svg" alt="OKZAR" width="548" height="108" />
@@ -981,6 +997,8 @@
   <script src="/js/honors.js"></script>
   <script src="/js/shot-clock.js"></script>
   <script src="/js/admin-clock.js"></script>
+  <script src="/js/final-rules.js"></script>
+  <script src="/js/final-night.js"></script>
   <script src="/js/tuning.js"></script>
   <script src="/js/training-rules.js"></script>
   <script src="/js/insights.js"></script>

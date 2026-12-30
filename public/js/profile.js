@@ -317,6 +317,10 @@
         : 'Saatin bağlı. Yalnızca puanın kaydediliyor, nabız kaydı kapalı.';
       $('watch-outdated').classList.toggle('hidden', !watch.outdated);
       $('watch-consent-btn').textContent = watch.pulseConsent ? 'Nabız Kaydını Kapat' : 'Nabız Kaydına İzin Ver';
+      $('watch-live-status').textContent = watch.livePulseConsent
+        ? 'Final Gecesi perdesinde canlı nabzın salondakilere görünür. Kaydedilmez.'
+        : 'Canlı nabzın Final Gecesi perdesinde gösterilmiyor.';
+      $('watch-live-btn').textContent = watch.livePulseConsent ? 'Canlı Nabzımı Gizle' : 'Canlı Nabzımı Perdede Göster';
     }
 
     window.PulseAnalysis.render(pulseAnalysis, { getDiscipline: Profile.opts.getDiscipline, escapeHtml });
@@ -461,6 +465,11 @@
       const allow = !Profile.data.watch.pulseConsent;
       if (allow && !window.confirm('Atış sırasındaki nabzının profiline kaydedilmesine açık rıza veriyor musun? İznini istediğin an geri alabilirsin.')) return;
       await api('PUT', '/api/profile/watch', { pulseConsent: allow });
+    });
+    bindWatchButton('watch-live-btn', async () => {
+      const allow = !Profile.data.watch.livePulseConsent;
+      if (allow && !window.confirm('Düello ve eleme maçlarında canlı nabzının Final Gecesi perdesinde, salondaki herkese gösterilmesine açık rıza veriyor musun? Nabız sağlık verisidir. Bu gösterim kaydedilmez, iznini istediğin an geri alabilirsin.')) return;
+      await api('PUT', '/api/profile/watch', { livePulseConsent: allow });
     });
     bindWatchButton('watch-unlink-btn', () => api('DELETE', '/api/profile/watch'));
     bindWatchButton('watch-pulse-delete-btn', async () => {
