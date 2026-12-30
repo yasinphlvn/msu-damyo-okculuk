@@ -769,7 +769,7 @@
   async function refreshQrCode(target = Admin.qrTarget || 'auto') {
     try {
       Admin.qrTarget = target;
-      const resp = await fetch(window.Club.api(`/api/qr?target=${encodeURIComponent(target)}`));
+      const resp = await adminFetch(`/api/qr?target=${encodeURIComponent(target)}`);
       const qr = await resp.json();
       if (!qr.ok) return;
       Admin.qrInfo = qr;
@@ -1352,10 +1352,9 @@
         if (data.token) {
           Admin.token = data.token;
           saveToken(data.token);
-          if (Admin.socket && Admin.socket.connected) {
-            Admin.socket.emit('admin:subscribe', { token: Admin.token });
-          }
         }
+        // Şifre değişince sunucu bütün panelleri canlı yayından çıkarır
+        if (data.pinChanged && Admin.socket?.connected) Admin.socket.emit('admin:subscribe', { token: Admin.token });
         Admin.meta = data.meta;
         els.settingNewPin.value = '';
         renderMeta();
