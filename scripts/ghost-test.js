@@ -11,8 +11,8 @@ const { spawn } = require('child_process');
 const { io } = require('socket.io-client');
 const { bestRunOf } = require('../lib/ghosts');
 
-const PORT = 3979;
-const DRIVE_PORT = 3978;
+const PORT = 3976;
+const DRIVE_PORT = 3975;
 const BASE = `http://127.0.0.1:${PORT}`;
 const TMP = fs.mkdtempSync(path.join(os.tmpdir(), 'okculuk-ghost-'));
 const DB_FILE = path.join(TMP, 'archery-db.json');

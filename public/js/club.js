@@ -141,6 +141,7 @@
         <input id="club-username" class="input-field" type="text" maxlength="24" autocapitalize="none" autocomplete="username" spellcheck="false" required>
         <label for="club-password">Şifre</label>
         <input id="club-password" class="input-field" type="password" autocomplete="current-password" required>
+        <button type="button" class="forgot-btn">Şifremi unuttum</button>
         <button type="submit" class="btn-primary">Giriş Yap</button>
       </form>
         <p class="club-gate-note" role="status"></p>
@@ -182,6 +183,31 @@
       submit.disabled = false;
       if (result.ok) enter(wanted);
       else say(result.error, true);
+    });
+
+    forms[1].querySelector('.forgot-btn').addEventListener('click', async (e) => {
+      const btn = e.currentTarget;
+      const username = gate.querySelector('#club-username');
+      if (!username.value.trim()) {
+        say('Önce kullanıcı adını yaz, sonra "Şifremi unuttum" düğmesine bas.', true);
+        return username.focus();
+      }
+      if (!window.confirm('Şifreni sıfırlaması için antrenörüne haber verilsin mi?')) return null;
+      btn.disabled = true;
+      try {
+        const resp = await fetch('/api/athlete/forgot', {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({ username: username.value }),
+        });
+        const result = await resp.json();
+        say(result.ok ? 'Antrenörüne haber verildi. Sana vereceği geçici şifreyle gir, sonra Profilim bölümünden değiştir.' : result.error, !result.ok);
+      } catch {
+        say('Sunucuya bağlanılamadı. Lütfen tekrar deneyin.', true);
+      } finally {
+        btn.disabled = false;
+      }
+      return null;
     });
 
     const enterSignedIn = (club) => {
