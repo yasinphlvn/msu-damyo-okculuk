@@ -160,12 +160,55 @@
   .sc-signals { display: grid; grid-template-columns: 1fr 1fr; gap: 1.4cqw; font-size: 3.7cqw; }
 }
 
+/* ---- Sürenin yanındaki canlı sıralama ---- */
+.sc-split { display: grid; grid-template: minmax(0, 1fr) / minmax(0, 1fr); min-height: 0; background: #070c18; }
+.sc-split.with-board { grid-template-columns: minmax(0, 58fr) minmax(0, 42fr); }
+.sc-split:not(.with-board, .board-full) > .range-board, .sc-split.board-full > .sc-stage { display: none; }
+.sc-split.with-board .sc-signals li:not(.on) { display: none; }
+.range-board { container-type: size; min-width: 0; min-height: 0; overflow: hidden; color: #fff; background: #070c18; display: grid; grid-template-columns: repeat(var(--columns), minmax(0, 1fr)); align-content: start; }
+.rb-table { --row: calc(94cqh / var(--lines)); min-width: 0; padding: calc(var(--row) * 0.2) 1.4cqw 0; font-family: var(--font-display); font-size: min(var(--row) * 0.62, (6.6cqw - 1cqw * var(--columns)) / var(--columns)); }
+.rb-table li { display: grid; grid-template-columns: 1.7em minmax(0, 1fr) 4em 1.9em 2.7em; align-items: center; gap: 0 0.35em; padding: 0 0.5em 0 0; }
+.rb-table h2 { display: flex; align-items: center; gap: 0.35em; height: calc(var(--row) * 1.4); margin: 0; padding: 0 0.5em 0 0.4em; font-size: 1em; line-height: 1; color: #0b0f18; background: var(--gold-400); }
+.rb-table h2 strong { flex: none; font-style: italic; font-weight: 800; font-size: 1.15em; text-transform: uppercase; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.rb-table h2 small { min-width: 0; overflow: hidden; text-overflow: ellipsis; padding: 0.15em 0.4em; font-size: 0.72em; font-weight: 700; white-space: nowrap; color: #fff; background: #0b0f18; }
+.rb-table h2 span { flex: none; font-size: 0.72em; font-weight: 700; }
+.rb-table h2 .rb-notes { display: grid; justify-items: start; gap: 0.15em; }
+.rb-table h2 .rb-last { margin-left: auto; width: 5.55em; }
+.rb-table h2 .rb-arrows { width: 2.6em; }
+.rb-table h2 .rb-score { width: 3.75em; }
+.rb-table ol { margin: 0; padding: 0; list-style: none; }
+.rb-table li { height: var(--row); line-height: 1; background: #101a30; border-bottom: 0.25cqh solid #070c18; }
+.rb-table li:nth-child(even) { background: #0c1426; }
+.rb-table li.is-held { opacity: 0.65; }
+.rb-rank { text-align: center; font-style: italic; font-weight: 800; color: var(--gold-400); }
+.rb-name { display: flex; align-items: center; gap: 0.35em; min-width: 0; }
+.rb-name strong { min-width: 0; padding: 0.1em 0; font-weight: 700; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.rb-name .row-photo { flex: none; width: 1.25em; height: 1.25em; margin: 0; }
+.rb-time { flex: none; padding: 0.12em 0.35em; font-style: normal; font-size: 0.72em; font-weight: 700; font-variant-numeric: tabular-nums; color: #fff; background: var(--fill); }
+.rb-time[data-light='yellow'] { color: #0b0f18; }
+.rb-time:empty { display: none; }
+.rb-table :is(.rb-last, .rb-arrows, .rb-score) { text-align: right; font-variant-numeric: tabular-nums; white-space: nowrap; }
+.rb-table li .rb-last { font-size: 0.72em; color: #b6c2d6; }
+.rb-table li .rb-score { font-style: italic; font-weight: 800; font-size: 1.2em; }
+
+/* Dik ekran: tablo sürenin altında, atış alanı çizimi yerine geçer */
+@media (max-aspect-ratio: 1/1) {
+  .sc-split.with-board { grid-template: minmax(0, 60fr) minmax(0, 40fr) / minmax(0, 1fr); }
+  .sc-split.with-board .sc-scene { display: none; }
+  .sc-split .range-board { --columns: 1 !important; grid-template-columns: minmax(0, 1fr); }
+}
+
 /* ---- /sure sayfası ---- */
 .sc-page { overflow: hidden; }
-.sc-page #clock-stage { position: fixed; inset: 0; }
-.sc-tools { position: fixed; right: 12px; bottom: 12px; display: flex; gap: 8px; opacity: 0.25; transition: opacity 0.2s; }
-.sc-tools:is(:hover, :focus-within) { opacity: 1; }
-.sc-offline { position: fixed; left: 50%; bottom: 14px; padding: 10px 18px; transform: translateX(-50%); font-weight: 600; color: #0b0f18; background: var(--gold-400); }
+.sc-page { position: fixed; inset: 0; display: flex; flex-direction: column; background: #070c18; }
+.sc-page .sc-split { flex: 1; }
+.sc-dock { display: flex; align-items: center; gap: 8px; padding: 8px max(10px, env(safe-area-inset-right, 0px)) calc(8px + env(safe-area-inset-bottom, 0px)) max(10px, env(safe-area-inset-left, 0px)); background: #070c18; }
+.sc-dock .clock-buttons { flex: 1; }
+.sc-dock .clock-buttons.hidden, .sc-tools > .hidden { display: none; }
+.sc-tools { display: flex; align-items: center; gap: 8px; margin-left: auto; }
+.sc-tools .btn-secondary { width: auto; padding: 10px 16px; text-decoration: none; }
+@media (max-width: 560px) { .sc-dock { flex-direction: column; align-items: stretch; } }
+.sc-offline { position: fixed; z-index: 3; left: 50%; bottom: 84px; padding: 10px 18px; transform: translateX(-50%); font-weight: 600; color: #0b0f18; background: var(--gold-400); }
 .sc-gate { position: fixed; inset: 0; z-index: 10; display: grid; align-content: center; justify-items: center; gap: 16px; padding: 24px; text-align: center; background: rgba(5, 9, 20, 0.95); }
 .sc-gate img { width: min(80%, 460px); height: auto; }
 .sc-gate h1 { margin: 0; font-family: var(--font-display); font-style: italic; font-weight: 800; font-size: clamp(2.2rem, 6vw, 4rem); line-height: 1; text-transform: uppercase; }
@@ -225,7 +268,7 @@
 .clock-admin { display: grid; grid-template-columns: minmax(280px, 380px) minmax(0, 1fr); gap: 18px; align-items: start; }
 .clock-form { display: grid; gap: 12px; }
 .clock-form fieldset { min-width: 0; margin: 0; padding: 0; border: 0; }
-.clock-form fieldset[hidden], .clock-form label[hidden] { display: none; }
+.clock-form :is(fieldset, label, p)[hidden] { display: none; }
 .clock-form .mode-switch-bar { margin: 0; }
 .clock-preview { aspect-ratio: 16 / 9; }
 .clock-buttons { display: flex; flex-wrap: wrap; align-items: stretch; gap: 8px; }
@@ -236,7 +279,7 @@
 .clock-side { display: grid; gap: 12px; }
 .projector-overlay .proj-clock { flex: 1; display: flex; flex-direction: column; gap: 1.4vh; min-height: 0; }
 .projector-overlay .proj-clock.hidden { display: none; }
-.proj-clock-stage { flex: 1; min-height: 340px; }
+.proj-clock > .sc-split { flex: 1; }
 #projector-overlay .proj-strip { font-size: 1.4vw; }
 @media (max-width: 900px) { .clock-admin { grid-template-columns: 1fr; } }
 
@@ -252,9 +295,17 @@
 .projector-overlay.clocking { gap: 1vh; padding: 1vh 1vw; }
 .projector-overlay.clocking :is(.projector-head h2, .projector-brand-ticker) { display: none; }
 .projector-overlay.clocking .projector-head { justify-content: flex-end; }
-/* Tam ekranda düğmeler fareyi alt veya üst kenara götürünce görünür */
+/* Tam ekranda düğmeler dokununca veya fare oynayınca görünür (clock-remote.js) */
 .projector-overlay.clocking:fullscreen { padding: 0; }
 .projector-overlay.clocking:fullscreen :is(.projector-head, .clock-buttons) { position: absolute; left: 0; right: 0; z-index: 2; padding: 10px; opacity: 0; background: rgba(5, 9, 20, 0.85); transition: opacity 0.2s; }
 .projector-overlay.clocking:fullscreen .projector-head { top: 0; }
 .projector-overlay.clocking:fullscreen .clock-buttons { bottom: 0; }
-.projector-overlay.clocking:fullscreen :is(.projector-head, .clock-buttons):is(:hover, :focus-within) { opacity: 1; }
+.projector-overlay.clocking:fullscreen:not(.remote-awake) :is(.projector-head, .clock-buttons) { pointer-events: none; }
+.projector-overlay.clocking:fullscreen.remote-awake :is(.projector-head, .clock-buttons) { opacity: 1; }
+:fullscreen .sc-dock { position: absolute; left: 0; right: 0; bottom: 0; z-index: 2; background: rgba(5, 9, 20, 0.85); transition: opacity 0.2s; }
+:fullscreen .sc-page:not(.remote-awake) .sc-dock { opacity: 0; pointer-events: none; }
+/* Klavyeyle gezerken veya kalan ok seçilirken kapanmaz */
+:fullscreen .sc-page .sc-dock:has(select:focus, :focus-visible), .projector-overlay.clocking:fullscreen :is(.projector-head, .clock-buttons):has(select:focus, :focus-visible) { opacity: 1; pointer-events: auto; }
+#proj-strip { cursor: pointer; }
+/* Yan tutulan telefonda düğmeler ekrana sığar */
+@media (max-height: 480px) { .clock-buttons > * { min-height: 44px; padding-block: 6px; } .projector-overlay.clocking .projector-head :is(button, .mode-switch-bar) { min-height: 0; padding-block: 5px; } }

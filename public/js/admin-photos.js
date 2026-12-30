@@ -66,9 +66,10 @@
         <li>
           <div>
             <strong>${escapeHtml(p.name)}</strong>
-            <small>${escapeHtml([p.rankTitle, `@${p.username}`].filter(Boolean).join(' • '))}</small>
+            <small>${escapeHtml([window.AdminIdentity.text(p), `@${p.username}`].filter(Boolean).join(' • '))}</small>
             <div class="photo-actions">
               <button type="button" class="btn-primary" data-athlete-approve="${escapeHtml(p.id)}">Onayla</button>
+              <button type="button" class="btn-secondary" data-identity-edit="${escapeHtml(p.id)}">Bilgileri Düzenle</button>
               <button type="button" class="btn-secondary" data-athlete-reject="${escapeHtml(p.id)}" data-name="${escapeHtml(p.name)}">Reddet</button>
             </div>
           </div>

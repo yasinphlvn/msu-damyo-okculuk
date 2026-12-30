@@ -27,6 +27,7 @@ Sporcuların kendi telefonlarından anlık bağlanarak seri puanlarını girebil
   - Sporcular kullanıcı adı ve şifreyle kaydolur; istatistiklerini **Profilim** ekranında her cihazdan görür. Profilsiz atış da mümkündür.
   - Profil, oturum özetlerini kendi içinde saklar; ham atış kayıtları silinse de istatistikler kalır.
   - Giriş ekranlarındaki **Şifremi unuttum** düğmesi sporcuyu antrenörüne, antrenörü yöneticiye bildirir. Şifre kendiliğinden değişmez.
+  - Ad, bölüm, branş ve sınıf sonradan değişebilir: sporcu **Profilim > Bilgilerimi Düzenle**, yönetici **Sporcu Profilleri > Bilgileri Düzenle**. Atışlar, rekorlar ve kemer hesaba bağlıdır, değişmez.
   - Yönetici, **Sporcu Profilleri** sekmesinden şifre sıfırlayabilir ve profil silebilir.
   - Sporcu **Profilim** ekranından fotoğraf ekler. Fotoğraf, yönetici **Sporcu Profilleri** sekmesinde onaylayınca sıralamada, düelloda ve projeksiyonda görünür; Drive yedeğiyle birlikte saklanır.
   - Render'da kalıcılık için Drive adresini servis ayarlarındaki **Environment** bölümüne `GDRIVE_WEBHOOK_URL` olarak ekleyin. Yalnızca panele yazılan adres yeniden başlatmada kaybolur.

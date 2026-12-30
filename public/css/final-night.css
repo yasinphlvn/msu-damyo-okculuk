@@ -105,7 +105,7 @@
 .fn-layer.idle p { margin: calc(var(--u) * 1) 0 0; font-size: calc(var(--u) * 2.6); font-weight: 600; }
 
 .fn-photo.big { width: calc(var(--u) * 21); height: calc(var(--u) * 21); font-size: calc(var(--u) * 11); }
-.fn-bio strong { display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; overflow: hidden; font-size: calc(var(--u) * 5.2); font-style: italic; font-weight: 800; line-height: 1; text-transform: uppercase; overflow-wrap: anywhere; }
+.fn-bio strong { display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; overflow: hidden; font-size: calc(var(--u) * 5.2); font-style: italic; font-weight: 800; line-height: 1; text-transform: uppercase; overflow-wrap: anywhere; padding: 0.14em 0.14em 0.12em 0; margin: -0.14em -0.14em 0 0; } /* italik son harf, İ noktası ve Ş çengeli kırpılmasın */
 .fn-bio > small { font-size: calc(var(--u) * 2.2); }
 
 .fn-fighter { --tone: #ff5470; position: absolute; inset: 0; display: grid; align-content: center; gap: calc(var(--u) * 1.6); padding: 0 calc(var(--u) * 6) calc(var(--u) * 7); animation: fnIn 0.55s cubic-bezier(0.1, 0.9, 0.3, 1) both; }

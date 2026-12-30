@@ -119,6 +119,7 @@
 
   // ---- Giriş ekranındaki kutu ---------------------------------------------
   function renderEntryBox() {
+    renderOwnPhoto();
     const signedIn = Boolean(Profile.token);
     const p = Profile.data?.profile;
     $('profile-guest-box').classList.toggle('hidden', signedIn);
@@ -137,6 +138,18 @@
             .join(' • ')
         : 'Sunucu uyanıyor, profilin silinmedi.';
     }
+  }
+
+  /** Ana ekrandaki ve alt menüdeki küçük yuvarlak fotoğraf. Bekleyen fotoğrafı yalnızca sahibi, kendi telefonunda görür. */
+  function renderOwnPhoto() {
+    const { profile, photoStatus } = Profile.data || {};
+    const pending = photoStatus?.pending;
+    const photo = pending || profile?.photo;
+    const userIcon = window.UI.icon('user');
+    $('menu-photo').innerHTML = profile ? window.UI.avatarHtml(profile.name, photo) : userIcon;
+    $('menu-photo').classList.toggle('has-photo', Boolean(photo));
+    $('menu-photo').classList.toggle('waiting', Boolean(pending));
+    $('nav-photo').innerHTML = photo ? `<span class="nav-photo">${window.UI.avatarHtml(profile.name, photo)}</span>` : userIcon;
   }
 
   // ---- Pencere -------------------------------------------------------------
@@ -208,7 +221,7 @@
       new Date(iso).toLocaleString('tr-TR', { day: '2-digit', month: '2-digit', year: 'numeric', hour: '2-digit', minute: '2-digit' });
 
     $('profile-detail-name').textContent = profile.name;
-    $('profile-detail-sub').textContent = [profile.rankTitle, `@${profile.username}`, `Kayıt: ${fmt(profile.createdAt)}`]
+    $('profile-detail-sub').textContent = [profile.department, profile.branch, profile.rankTitle, `@${profile.username}`, `Kayıt: ${fmt(profile.createdAt)}`]
       .filter(Boolean)
       .join(' • ');
 
@@ -302,6 +315,8 @@
     const settings = $('profile-settings');
     if (!settings.open) {
       $('edit-name').value = profile.name;
+      $('edit-department').value = profile.department;
+      $('edit-branch').value = profile.branch;
       $('edit-rank').value = profile.rankTitle;
     }
   }
@@ -418,6 +433,7 @@
     $('open-login-btn').addEventListener('click', () => openModal('login'));
     $('open-register-btn').addEventListener('click', () => openModal('register'));
     $('open-profile-btn').addEventListener('click', () => openModal());
+    $('menu-photo').addEventListener('click', () => openModal());
     $('nav-profile-btn').addEventListener('click', () => openModal());
     $('profile-tab-login').addEventListener('click', () => openModal('login'));
     $('profile-tab-register').addEventListener('click', () => openModal('register'));
@@ -442,6 +458,8 @@
       if ($('reg-password').value !== $('reg-password2').value) throw new Error('Şifreler birbiriyle aynı değil.');
       const body = {
         name: $('reg-name').value,
+        department: $('reg-department').value,
+        branch: $('reg-branch').value,
         rankTitle: $('reg-rank').value,
         username: $('reg-username').value,
         password: $('reg-password').value,
@@ -461,6 +479,8 @@
       apply(
         await api('PUT', '/api/profile/me', {
           name: $('edit-name').value,
+          department: $('edit-department').value,
+          branch: $('edit-branch').value,
           rankTitle: $('edit-rank').value,
           currentPassword: $('edit-current-password').value,
           newPassword,
@@ -507,8 +527,15 @@
         const { photo, photoStatus } = await api(method, `/api/profile/${path}`, body);
         Profile.data.profile.photo = photo;
         Profile.data.photoStatus = photoStatus;
+        renderOwnPhoto();
         renderDetails();
       },
+    });
+
+    $('profile-edit-btn').addEventListener('click', () => {
+      $('profile-settings').open = true;
+      $('profile-settings').scrollIntoView({ block: 'start' });
+      $('edit-name').focus({ preventScroll: true });
     });
 
     $('profile-logout-btn').addEventListener('click', () => {
@@ -525,9 +552,10 @@
   window.ArcheryProfile = {
     init,
     refresh,
-    /** Onay sıralamayı da tazeler; penceresi açık bekleyen sporcu sonucu hemen görür. */
+    /** Onay sıralamayı da tazeler; ana ekranda veya profil penceresinde bekleyen sporcu sonucu hemen görür. */
     refreshWaitingPhoto() {
-      if (Profile.data?.photoStatus?.pending && !$('profile-modal').classList.contains('hidden')) refresh();
+      const watching = !$('profile-modal').classList.contains('hidden') || $('menu-photo').offsetParent;
+      if (Profile.data?.photoStatus?.pending && watching) refresh();
     },
     getToken: () => Profile.token,
     getProfile: () => Profile.data?.profile || null,

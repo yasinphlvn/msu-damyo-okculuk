@@ -13,20 +13,27 @@
   <link rel="stylesheet" href="/css/style.css" />
   <link rel="stylesheet" href="/css/shot-clock.css" />
   <link rel="stylesheet" href="/css/club.css" />
+  <link rel="stylesheet" href="/css/profile-photo.css" />
+  <link rel="stylesheet" href="/css/penalty.css" />
 </head>
 <body class="sc-page">
-  <main id="clock-stage"></main>
+  <main class="sc-split"><div id="clock-stage"></div><div id="clock-board"></div></main>
   <div id="clock-offline" class="sc-offline hidden" role="status">Bağlantı koptu. Süren atış devam ediyor, yeni komutlar bağlantı gelince görünür.</div>
-  <div class="sc-tools">
-    <button type="button" id="clock-sound" class="icon-btn" aria-label="Sesi aç veya kapat"></button>
-    <button type="button" id="clock-full" class="icon-btn" aria-label="Tam ekran"><svg class="ico" aria-hidden="true"><use href="/img/icons.svg#screen"/></svg></button>
+  <div id="clock-notice" class="sc-offline hidden" role="alert"></div>
+  <div class="sc-dock">
+    <div id="clock-buttons" class="clock-buttons hidden"></div>
+    <div class="sc-tools">
+      <a id="clock-login" class="btn-secondary" href="/admin">Kumanda için antrenör girişi</a>
+      <button type="button" id="clock-sound" class="icon-btn" aria-label="Sesi aç veya kapat"></button>
+      <button type="button" id="clock-full" class="icon-btn" aria-label="Tam ekran"><svg class="ico" aria-hidden="true"><use href="/img/icons.svg#screen"/></svg></button>
+    </div>
   </div>
   <!-- Tarayıcı ilk dokunuştan önce ses çalmaya izin vermez -->
   <div id="clock-gate" class="sc-gate" role="dialog" aria-modal="true" aria-labelledby="clock-gate-title">
     <img src="/img/okzar-logo.svg" alt="OKZAR" width="548" height="108" />
     <div data-lang-switch></div>
     <h1 id="clock-gate-title">Resmî Atış Süresi</h1>
-    <p>Bu ekranı projeksiyona yansıtın. Süreyi antrenör panelindeki Atış Süresi sekmesinden başlatırsınız.</p>
+    <p>Bu ekranı projeksiyona yansıtın. Antrenör girişi yapılmış cihazda süreyi buradan başlatıp durdurabilirsiniz.</p>
     <button type="button" id="clock-open" class="btn-primary">Sesi ve Tam Ekranı Aç</button>
     <button type="button" id="clock-open-silent" class="btn-secondary">Sessiz Aç</button>
   </div>
@@ -37,6 +44,9 @@
   <script src="/js/sound-engine.js"></script>
   <script src="/js/ui.js"></script>
   <script src="/js/shot-clock.js"></script>
+  <script src="/js/clock-remote.js"></script>
+  <script src="/js/penalty.js"></script>
+  <script src="/js/range-board.js"></script>
   <script src="/js/sure.js"></script>
 </body>
 </html>

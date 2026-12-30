@@ -544,7 +544,7 @@
       }
       node.connect(envelope(points, send));
       osc.start(t0 + points[0][0]);
-      osc.stop(t0 + points.at(-1)[0] + 0.02);
+      osc.stop(t0 + points.slice(-1)[0][0] + 0.02);
     };
     const air = noiseBuffer(ctx, 1.5);
     const hiss = (type, q, freqs, points, send) => {
@@ -557,7 +557,7 @@
       source.connect(filter);
       filter.connect(envelope(points, send));
       source.start(t0 + points[0][0]);
-      source.stop(t0 + points.at(-1)[0] + 0.02);
+      source.stop(t0 + points.slice(-1)[0][0] + 0.02);
     };
     const pluck = (time, freq, seconds, level, damping, send) => {
       const source = ctx.createBufferSource();
@@ -612,7 +612,7 @@
         tone('sawtooth', [[time, freq]], [[time, 0.0001], [time + 0.03, last ? 0.085 : 0.12], [time + length, 0.0001]], { cutoff: [[time, 400], [time + 0.08, 2600], [time + length, 350]], send: 0.4 });
       });
       tone('sine', [[time, notes[0]], [time + 0.3, notes[0] / 2]], [[time, 0.0001], [time + 0.006, last ? 0.7 : 0.4], [time + (last ? 1.2 : 0.35), 0.0001]]);
-      tone('sine', [[time, notes.at(-1) * 2]], [[time, 0.0001], [time + 0.004, 0.14], [time + length, 0.0001]], { send: 0.7 });
+      tone('sine', [[time, notes.slice(-1)[0] * 2]], [[time, 0.0001], [time + 0.004, 0.14], [time + length, 0.0001]], { send: 0.7 });
     });
     return master;
   }

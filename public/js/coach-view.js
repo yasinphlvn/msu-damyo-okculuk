@@ -83,7 +83,7 @@
     const P = window.PressureRules;
     const { pressure } = V.data.athlete;
     if (!pressure.length) return '<p class="lab-lead">Bu sporcu henüz Baskı Antrenmanı yapmadı.</p>';
-    const id = pressure.at(-1).d; // en son çalıştığı kategori
+    const id = pressure.slice(-1)[0].d; // en son çalıştığı kategori
     const result = P.analyze(pressure, id);
     const { title, body, note } = P.verdict(result.compared);
     return `

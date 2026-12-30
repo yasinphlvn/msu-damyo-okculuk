@@ -297,23 +297,27 @@ async function network() {
     }
     assert.strictEqual((await fetch(`${BASE}/sure`)).status, 200);
     const { token } = await (await fetch(`${BASE}/api/admin/login`, { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: '{"pin":"2026"}' })).json();
-    const phone = async (name, mode) => {
+    const phone = async (name, mode, disciplineId = 'recurve_indoor') => {
       const p = { socket: connect(), key: name.repeat(40).slice(0, 48) };
       p.socket.on('clock:mine', (c) => (p.clock = c));
       p.send = (event, data) => p.socket.timeout(5000).emitWithAck(event, { athleteId: p.id, deviceKey: p.key, ...data });
-      p.id = (await p.socket.timeout(5000).emitWithAck('athlete:join', { name, mode, disciplineId: 'recurve_indoor', deviceKey: p.key })).athlete.id;
+      p.id = (await p.socket.timeout(5000).emitWithAck('athlete:join', { name, mode, disciplineId, deviceKey: p.key })).athlete.id;
       return p;
     };
     const ali = await phone('Ali Kaya', 'competition');
     const ece = await phone('Ece Demir', 'training');
     const screen = connect();
     let shown = null;
+    let board = null;
+    screen.on('clock:board', (tables) => (board = tables));
     screen.on('clock:public', (c) => (shown = c));
     screen.emit('clock:watch');
     await until(() => shown && ali.clock && ece.clock, 'ilk durum');
 
     const command = (data) => screen.timeout(5000).emitWithAck('clock:admin', data);
-    assert.match((await command({ action: 'start', kind: 'match' })).error, /Yetkisiz/);
+    const refused = await command({ action: 'start', kind: 'match' });
+    assert.match(refused.error, /Yetkisiz/);
+    assert.strictEqual(refused.unauthorized, true, 'Perde sayfası yeniden giriş ister');
     assert.ok((await command({ token, action: 'start', kind: 'qualification', venue: 'indoor' })).ok);
     await until(() => shown.range && ali.clock.main, 'perde ve telefon');
     assert.strictEqual(shown.range.id, ali.clock.main.id);
@@ -332,6 +336,43 @@ async function network() {
     await until(() => shown.range.collecting.allIn && !shown.range.collecting.missing.length, 'puan girildi');
     assert.ok((await command({ token, action: 'next' })).ok);
     await until(() => shown.range.end === 2, 'sıradaki seri');
+
+    // Tablo: müsabakada resmî toplam; antrenmanda yalnızca bu antrenman, eski seriler kartta durur
+    const table = (id) => board?.find((t) => t.id === id)?.rows.map((r) => `${r.rank} ${r.name} ${r.arrowsShot} ${r.totalScore}`);
+    assert.deepStrictEqual(board.map((t) => t.id), ['competition/recurve_indoor'], 'Müsabaka süresinde yalnızca müsabaka');
+    assert.deepStrictEqual(table('competition/recurve_indoor'), ['1 Ali Kaya 3 27']);
+    await command({ token, action: 'clear' });
+    const can = await phone('Can Öz', 'training', 'compound_indoor');
+    await until(() => board.length === 3, 'süre yokken atıştaki herkes');
+    await ece.send('score:submitEnd', { arrows: ['10', '9', '8'] });
+    await until(() => table('training/recurve_indoor')[0] === '1 Ece Demir 3 27', 'antrenman puanı');
+    await ece.send('clock:training', { action: 'start' });
+    await until(() => shown.training.some((c) => c.athleteId === ece.id), 'kişisel süre perdede');
+    await ece.send('athlete:join', { name: 'Ece Demir', mode: 'training', disciplineId: 'recurve_indoor' });
+    await new Promise((r) => setTimeout(r, 100));
+    assert.strictEqual(table('training/recurve_indoor')[0], '1 Ece Demir 3 27', 'Yeniden bağlanmak sıfırlamaz');
+    const again = await ece.send('athlete:join', { name: 'Ece Demir', mode: 'training', disciplineId: 'recurve_indoor', starting: true });
+    assert.strictEqual(again.athlete.totalScore, 27, 'Karttaki seriler silinmez');
+    await until(() => table('training/recurve_indoor')[0] === '1 Ece Demir 0 0', 'yeni antrenman sıfırdan');
+    await ece.send('score:submitEnd', { arrows: ['9', '9', '9'] });
+    await until(() => table('training/recurve_indoor')[0] === '1 Ece Demir 3 27', 'yalnızca yeni seri');
+    await command({ token, action: 'start', kind: 'practice', venue: 'indoor', end: 1, auto: true });
+    await until(() => board.length === 2 && ece.clock.main?.kind === 'practice' && can.clock.main?.kind === 'practice', 'ortak antrenman');
+    assert.deepStrictEqual([table('training/recurve_indoor'), table('training/compound_indoor')], [['1 Ece Demir 0 0'], ['1 Can Öz 0 0']]);
+    assert.match((await ece.send('clock:training', { action: 'start' })).error, /ortak süre|zaten çalışıyor/);
+    await command({ token, action: 'finish' });
+    await until(() => shown.range.collecting?.missing.length === 2, 'iki puan beklenir');
+    await ece.send('score:submitEnd', { arrows: ['8', '8', '8'] });
+    await can.send('score:submitEnd', { arrows: ['X', '10', '9'] });
+    await until(() => shown.range.collecting.allIn && table('training/compound_indoor')[0] === '1 Can Öz 3 29', 'puanlar girildi');
+    await command({ token, action: 'next' });
+    await until(() => shown.range.end === 2, 'ikinci seri');
+    assert.strictEqual(table('training/recurve_indoor')[0], '1 Ece Demir 3 24', 'Sonraki seri sıfırlamaz');
+    await ece.send('athlete:join', { name: 'Ece Demir', mode: 'training', disciplineId: 'recurve_indoor', starting: true });
+    assert.strictEqual(table('training/recurve_indoor')[0], '1 Ece Demir 3 24', 'Ortak antrenmana yeniden girmek sıfırlamaz');
+    await command({ token, action: 'clear' });
+    await ece.send('clock:training', { action: 'cancel' });
+    console.log('✅ 3. Canlı sıralama: kategoriler ayrı, antrenman sıfırdan, kayıtlar yerinde');
 
     // Gerçek düelloda set bitince süre kalkar
     await ali.send('duel:invite', { opponentId: ece.id });

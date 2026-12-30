@@ -15,6 +15,7 @@
     "test:duel": "node scripts/duel-test.js",
     "test:watch": "node scripts/watch-test.js",
     "test:final": "node scripts/final-test.js",
+    "test:daily": "node scripts/daily-test.js",
     "test:clock": "node scripts/clock-test.js",
     "test:tuning": "node scripts/tuning-test.js",
     "test:training": "node scripts/training-test.js",
@@ -25,7 +26,8 @@
     "test:ghost": "node scripts/ghost-test.js",
     "test:season": "node scripts/season-test.js",
     "test:clubs": "node scripts/clubs-test.js",
-    "test:pressure": "node scripts/pressure-test.js"
+    "test:pressure": "node scripts/pressure-test.js",
+    "test:phones": "node scripts/old-phone-test.js"
   },
   "engines": {
     "node": ">=18.0.0"
