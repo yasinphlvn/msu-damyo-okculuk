@@ -106,14 +106,13 @@
 .lab-steps { display: grid; gap: 7px; margin: 0 0 20px; padding-left: 22px; line-height: 1.45; }
 
 /* ---- Oklarım, antrenmanım ve antrenör ekranı ---- */
-#bow-lab .lab-tabs, #training-lab .lab-tabs { grid-template-columns: 1fr 1fr; }
-#training-lab .lab-tabs { grid-template-columns: repeat(6, 1fr); }
-#training-lab .lab-tabs .filter-tab { grid-column: span 2; }
-#training-lab .lab-tabs .filter-tab:nth-child(n + 4) { grid-column: span 3; }
+#bow-lab .lab-tabs, #training-lab .lab-tabs { grid-template-columns: repeat(6, 1fr); }
+#bow-lab .lab-tabs .filter-tab, #training-lab .lab-tabs .filter-tab { grid-column: span 2; }
+#bow-lab .lab-tabs .filter-tab:nth-child(n + 4), #training-lab .lab-tabs .filter-tab:nth-child(n + 4) { grid-column: span 3; }
 @media (min-width: 520px) {
-  #bow-lab .lab-tabs { grid-template-columns: repeat(4, auto); }
+  #bow-lab .lab-tabs { grid-template-columns: repeat(5, auto); }
   #training-lab .lab-tabs { grid-template-columns: repeat(5, auto); }
-  #training-lab .lab-tabs .filter-tab:nth-child(n) { grid-column: auto; }
+  #bow-lab .lab-tabs .filter-tab:nth-child(n), #training-lab .lab-tabs .filter-tab:nth-child(n) { grid-column: auto; }
 }
 #pane-scorecard > .open-training-lab { display: flex; width: min(290px, 78vw); margin: -8px auto 18px; }
 .lab-coach { margin: 0 0 18px; padding: 14px 16px; background: var(--surface-card); box-shadow: inset 0 4px 0 var(--emerald-400); }
@@ -181,3 +180,25 @@
 .loss-rows small { color: var(--text-secondary); }
 .range-chart circle { stroke: #060b18; stroke-width: 1.5; }
 .loss-rows + .profile-hint { margin-bottom: 14px; }
+
+/* ---- Malzeme bakımı ---- */
+.care-item { box-shadow: inset 4px 0 0 var(--border-slate); }
+.care-item.is-ok { box-shadow: inset 4px 0 0 var(--emerald-400); }
+.care-item.is-soon { box-shadow: inset 4px 0 0 var(--gold-400); }
+.care-item.is-due { box-shadow: inset 4px 0 0 #ff5468; }
+.care-head { display: flex; align-items: baseline; justify-content: space-between; gap: 10px; }
+.care-head b { flex: none; font-family: var(--font-display); font-size: 1.1rem; }
+.care-item.is-ok .care-head b { color: var(--emerald-400); }
+.care-item.is-soon .care-head b { color: var(--gold-400); }
+.care-item.is-due .care-head b { color: #ff8b99; }
+.care-item p { margin: 4px 0 6px; }
+.care-form { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; margin-top: 12px; }
+.care-form label { grid-column: 1 / -1; font-size: 0.86rem; font-weight: 600; }
+.care-form .input-field { margin-top: 5px; }
+.care-form button { min-height: 44px; }
+.care-strip { display: block; width: 100%; margin: 0 0 14px; padding: 11px 14px; text-align: left; color: var(--text-primary); background: var(--navy-800); border-left: 4px solid var(--gold-400); }
+.care-strip.hidden { display: none; }
+.care-strip.is-due { border-left-color: #ff5468; }
+.care-strip strong, .care-strip small { display: block; }
+.care-strip small { margin-top: 2px; color: var(--text-secondary); }
+.lab-action .phase-tips + .lab-why { margin-top: 12px; }

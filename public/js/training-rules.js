@@ -21,6 +21,8 @@
   const SPIKE = 1.3;
   const MIN_USUAL = 50; // Haftada bundan az okla oran anlamsız büyür
   const PLAN_DAYS = 7;
+  const MAX_DIARY_DAYS = 90;
+  const MAX_ARROW_DAYS = 760;
 
   /** Türkiye saatiyle gün: 2026-12-28 */
   const dayOf = (ms) => new Date(ms + TR_OFFSET_MS).toISOString().slice(0, 10);
@@ -43,6 +45,22 @@
       if (arrows) add(day, arrows);
     }
     return days;
+  }
+
+  /**
+   * Yeni 90 günün kaydı olduğu gibi kalır. Daha eskilerde yalnızca ok sayısı saklanır:
+   * kiriş iki yıllık okla izlenir, omuz durumu ise o kadar uzun tutulmaz.
+   */
+  function trimDiary(diary) {
+    const days = Object.keys(diary).sort().slice(-MAX_ARROW_DAYS);
+    const recent = days.length - MAX_DIARY_DAYS;
+    const kept = {};
+    days.forEach((day, i) => {
+      const { extra, pressure } = diary[day];
+      if (i >= recent) kept[day] = diary[day];
+      else if (extra || pressure) kept[day] = { ...(extra ? { extra } : {}), ...(pressure ? { pressure } : {}) };
+    });
+    return kept;
   }
 
   function loadStatus(days, now) {
@@ -168,5 +186,5 @@
     return { title: 'Hazırlık dönemi', tips: ['Teknik ve ok sayısını kademeli geliştir.', 'Ayar testlerini şimdi yap; yarışmaya yakın bırakma.'] };
   }
 
-  return { DRILLS, SHOULDER, dayOf, daysUntil, dailyArrows, loadStatus, shoulderAdvice, draftPlan, planExpired, rehearsals, eventPhase };
+  return { DRILLS, SHOULDER, dayOf, daysUntil, dailyArrows, trimDiary, loadStatus, shoulderAdvice, draftPlan, planExpired, rehearsals, eventPhase };
 });
