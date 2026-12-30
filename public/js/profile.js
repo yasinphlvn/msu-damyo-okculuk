@@ -119,6 +119,7 @@
 
   // ---- Giriş ekranındaki kutu ---------------------------------------------
   function renderEntryBox() {
+    renderOwnPhoto();
     const signedIn = Boolean(Profile.token);
     const p = Profile.data?.profile;
     $('profile-guest-box').classList.toggle('hidden', signedIn);
@@ -137,6 +138,18 @@
             .join(' • ')
         : 'Sunucu uyanıyor, profilin silinmedi.';
     }
+  }
+
+  /** Ana ekrandaki ve alt menüdeki küçük yuvarlak fotoğraf. Bekleyen fotoğrafı yalnızca sahibi, kendi telefonunda görür. */
+  function renderOwnPhoto() {
+    const { profile, photoStatus } = Profile.data || {};
+    const pending = photoStatus?.pending;
+    const photo = pending || profile?.photo;
+    const userIcon = window.UI.icon('user');
+    $('menu-photo').innerHTML = profile ? window.UI.avatarHtml(profile.name, photo) : userIcon;
+    $('menu-photo').classList.toggle('has-photo', Boolean(photo));
+    $('menu-photo').classList.toggle('waiting', Boolean(pending));
+    $('nav-photo').innerHTML = photo ? `<span class="nav-photo">${window.UI.avatarHtml(profile.name, photo)}</span>` : userIcon;
   }
 
   // ---- Pencere -------------------------------------------------------------
@@ -420,6 +433,7 @@
     $('open-login-btn').addEventListener('click', () => openModal('login'));
     $('open-register-btn').addEventListener('click', () => openModal('register'));
     $('open-profile-btn').addEventListener('click', () => openModal());
+    $('menu-photo').addEventListener('click', () => openModal());
     $('nav-profile-btn').addEventListener('click', () => openModal());
     $('profile-tab-login').addEventListener('click', () => openModal('login'));
     $('profile-tab-register').addEventListener('click', () => openModal('register'));
@@ -513,6 +527,7 @@
         const { photo, photoStatus } = await api(method, `/api/profile/${path}`, body);
         Profile.data.profile.photo = photo;
         Profile.data.photoStatus = photoStatus;
+        renderOwnPhoto();
         renderDetails();
       },
     });
@@ -537,9 +552,10 @@
   window.ArcheryProfile = {
     init,
     refresh,
-    /** Onay sıralamayı da tazeler; penceresi açık bekleyen sporcu sonucu hemen görür. */
+    /** Onay sıralamayı da tazeler; ana ekranda veya profil penceresinde bekleyen sporcu sonucu hemen görür. */
     refreshWaitingPhoto() {
-      if (Profile.data?.photoStatus?.pending && !$('profile-modal').classList.contains('hidden')) refresh();
+      const watching = !$('profile-modal').classList.contains('hidden') || $('menu-photo').offsetParent;
+      if (Profile.data?.photoStatus?.pending && watching) refresh();
     },
     getToken: () => Profile.token,
     getProfile: () => Profile.data?.profile || null,
