@@ -16,7 +16,7 @@ const dbFile = path.join(dataDir, 'archery-db.json');
 function athlete(id, name, hoursAgo, arrows = [['X', '10', '9'], ['X', '8', 'M']]) {
   const at = new Date(Date.now() - hoursAgo * HOUR).toISOString();
   return {
-    id, name, rankTitle: '', mode: 'training', disciplineId: 'recurve_indoor', trainingTargetEnds: 0,
+    id, name, rankTitle: '', mode: 'competition', disciplineId: 'recurve_indoor', trainingTargetEnds: 0,
     ends: arrows.map((a) => ({ arrows: a, recordedAt: at, editedAt: null })),
     createdAt: at, updatedAt: at,
   };
@@ -59,12 +59,13 @@ async function startServer(fault) {
 }
 
 async function run() {
-  const old = athlete('old-1', 'Eski Sporcu', 30);
+  const old = { ...athlete('old-1', 'Eski Sporcu', 30), profileId: 'p1' };
   const inSession = athlete('old-2', 'Oturum Sporcusu', 60);
   fs.writeFileSync(
     dbFile,
     JSON.stringify({
       settings: { driveAutoSync: false },
+      profiles: { p1: { id: 'p1', username: 'eski', name: 'Eski Sporcu', rankTitle: '', passwordHash: 'x', passwordSalt: 'x', tokenKey: 'x', createdAt: old.createdAt, updatedAt: old.updatedAt, sessions: {} } },
       athletes: {
         'old-1': old,
         'new-1': athlete('new-1', 'Yeni Sporcu', 23),
@@ -123,6 +124,13 @@ async function run() {
     assert.deepStrictEqual(after, before, 'Analytics must be identical after archiving');
     assert.ok((await api('/api/admin/export/history-csv?days=all')).body.includes('Oturum Sporcusu'));
     console.log('✅ 4. History, analytics and CSV read archived records back.');
+
+    // A renamed athlete's archived shots follow the new name in reports
+    assert.strictEqual((await api('/api/admin/profiles/p1', { method: 'PUT', body: JSON.stringify({ name: 'Yeni Soyad', rankTitle: '2. Sınıf' }) })).status, 200);
+    const renamed = (await api('/api/admin/history?days=all')).body.records.find((r) => r.id === 'old-1');
+    assert.deepStrictEqual([renamed.name, renamed.rankTitle, renamed.totalScore], ['Yeni Soyad', '2. Sınıf', before.timeline[0].totalScore]);
+    assert.strictEqual((await api('/api/admin/analytics/athlete/yeni%20soyad')).body.report.name, 'Yeni Soyad');
+    console.log('✅ 4b. Archived records follow a renamed athlete.');
 
     assert.strictEqual((await api('/api/admin/history/old-2', { method: 'DELETE' })).status, 200);
     assert.strictEqual((await drive()).tabs['Kalıcı Arşiv'].length, 2);

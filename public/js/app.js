@@ -1534,6 +1534,7 @@
         mode: App.selectedMode,
         disciplineId: App.selectedDiscipline,
         trainingTargetEnds: App.trainingTargetEnds,
+        starting: App.tabAfterJoin !== 'duel',
       });
     });
 
@@ -1858,6 +1859,15 @@
       renderAthleteWorkspace();
     });
 
+    // Antrenör bilgileri düzeltti; atışlar değişmediği için kart olduğu gibi kalır
+    App.socket.on('profile:edited', ({ athleteId, name, rankTitle }) => {
+      if (App.athlete?.id !== athleteId) return;
+      App.athlete = { ...App.athlete, name, rankTitle };
+      renderAthleteWorkspace();
+      window.ArcheryProfile.refresh();
+      showToast('Antrenörün bilgilerini güncelledi.');
+    });
+
     App.socket.on('profile:photo', ({ message }) => {
       showToast(message);
       window.ArcheryProfile.refresh();
@@ -1875,6 +1885,7 @@
 
     App.socket.on('athlete:removed', ({ athleteId, reason }) => {
       if (App.athlete && App.athlete.id === athleteId) {
+        const { athleteId: _old, ...saved } = readJson(STORAGE_KEY, {});
         safeStore.remove(STORAGE_KEY);
         App.athlete = null;
         window.ArcheryDuel.reset();
@@ -1884,6 +1895,11 @@
         els.entryView.classList.remove('hidden');
         showStep('menu');
         window.ArcheryProfile.refresh();
+        if (reason === 'new_day') {
+          joinAsAthlete(saved, true); // aynı kategoride 0'dan yeni kart
+          showToast('Yeni gün, kartın 0\'dan başladı. Önceki atışların geçmişinde duruyor.');
+          return;
+        }
         showToast(
           reason === 'auto_archive'
             ? 'Son atışınızın üzerinden 24 saat geçtiği için oturumunuz arşivlendi.'
