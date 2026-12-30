@@ -24,6 +24,7 @@
   <link rel="stylesheet" href="/css/profile-photo.css" />
   <link rel="stylesheet" href="/css/announcements.css" />
   <link rel="stylesheet" href="/css/honors.css" />
+  <link rel="stylesheet" href="/css/season-story.css" />
   <link rel="stylesheet" href="/css/club.css" />
   <link rel="apple-touch-icon" href="/img/icon-192.png" />
 </head>
@@ -491,6 +492,7 @@
         <div id="profile-detail-sub" class="profile-hint" style="margin-bottom:12px;"></div>
         <div id="profile-photo" class="photo-box"></div>
         <input id="photo-file" type="file" accept="image/*" class="hidden" aria-label="Fotoğraf seç" />
+        <button type="button" class="btn-primary open-season-story" data-ss="open">Sezon Hikâyem</button>
         <div id="profile-player-card" class="player-card-wrap"></div>
         <p id="profile-empty" class="empty-state hidden">Henüz kayıtlı atışın yok. İlk serini kaydettiğinde istatistiklerin burada görünür.</p>
 
@@ -705,6 +707,18 @@
     </div>
   </div>
 
+  <div id="season-story" class="season-story hidden" role="dialog" aria-modal="true" aria-label="Sezon Hikâyesi">
+    <div class="ss-top">
+      <div id="ss-bars" class="ss-bars" role="img"></div>
+      <button type="button" id="ss-close" class="icon-btn" data-ss="close" aria-label="Kapat">✕</button>
+    </div>
+    <div id="ss-stage" class="ss-stage" aria-live="polite"></div>
+    <div class="ss-actions">
+      <button type="button" id="ss-prev" class="btn-secondary" data-ss="prev">Geri</button>
+      <button type="button" id="ss-next" class="btn-primary" data-ss="next">Devam</button>
+    </div>
+  </div>
+
   <div id="clock-full" class="sc-full hidden" role="dialog" aria-modal="true" aria-label="Resmî atış süresi">
     <div id="clock-full-stage"></div>
     <div id="clock-full-actions" class="sc-full-actions"></div>
@@ -729,6 +743,7 @@
   <script src="/js/duel.js"></script>
   <script src="/js/poster.js"></script>
   <script src="/js/round-summary.js"></script>
+  <script src="/js/season-story.js"></script>
   <script src="/js/tuning.js"></script>
   <script src="/js/training-rules.js"></script>
   <script src="/js/insights.js"></script>
