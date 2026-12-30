@@ -311,7 +311,7 @@
   /** Perdede ne gösterilsin: süren ortak sayaç, yoksa süren düello, yoksa ortak sayacın son hâli. */
   function pickPublic({ range, duels, training = [] }) {
     if (range && (range.collecting || read(range).phase !== 'score')) return range;
-    if (duels.length) return duels.at(-1);
+    if (duels.length) return duels.slice(-1)[0];
     // Birden çok kişisel sürede kimin ışığı olduğu karışır; o zaman süreler tablodaki satırlarda görünür
     const own = training.filter((c) => !isForgotten(c));
     return own.length === 1 ? own[0] : range;

@@ -93,7 +93,8 @@
 
   /** Ardışık cümlelerin sözlükteki en uzun eşini bulur. */
   function bySentences(s, depth) {
-    const parts = s.split(/(?<=[.!?…])\s+/);
+    // Geriye bakan düzenli ifade iOS 16.4 öncesinde bütün dosyayı bozar, o yüzden kullanılmaz
+    const parts = s.replace(/([.!?…])\s+/g, '$1\0').split('\0');
     if (parts.length < 2) return null;
     const out = [];
     let hit = false;
@@ -220,7 +221,7 @@
   for (const proto of [Date.prototype, Number.prototype]) {
     for (const name of ['toLocaleString', 'toLocaleDateString', 'toLocaleTimeString']) {
       const native = proto[name];
-      if (!Object.hasOwn(proto, name)) continue;
+      if (!Object.prototype.hasOwnProperty.call(proto, name)) continue;
       proto[name] = function (locale, options) {
         return native.call(this, locale === 'tr-TR' ? 'en-GB' : locale, options);
       };
