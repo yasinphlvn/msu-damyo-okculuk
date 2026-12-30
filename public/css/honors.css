@@ -39,6 +39,9 @@
 .belt-past small { color: var(--text-secondary); }
 .belt-card .btn-secondary { margin-top: 10px; }
 
+.belt-kicker span + span::before { content: '· '; }
+.honors-switch { display: grid; grid-template-columns: 1fr 1fr; }
+
 /* ---- Haftalık sonuç ---- */
 #honors-body > h3, .honors-board h3:not(.belt-card h3) { margin: 0; font-family: var(--font-display); font-weight: 800; font-size: 1.6rem; line-height: 1.1; }
 .week-dates { margin: 2px 0 10px; font-size: 0.9rem; color: var(--text-secondary); }
@@ -58,7 +61,7 @@
 .honors-rules ul { display: grid; gap: 6px; margin: 0; padding-left: 20px; line-height: 1.45; color: var(--text-secondary); }
 
 /* ---- Antrenör paneli ve projeksiyon ---- */
-.honors-board { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, 380px), 1fr)); gap: 24px; align-items: start; }
+.honors-board { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, max(380px, 40%)), 1fr)); gap: 24px; align-items: start; }
 .honors-board > section { min-width: 0; }
 .honors-board h2 { margin: 0 0 10px; font-family: var(--font-display); font-weight: 800; font-size: 1.7rem; }
 .honors-board .btn-primary { margin-bottom: 24px; }
@@ -75,6 +78,15 @@
 .projector-honors :is(.week-main > small, .week-detail, .week-dates, .belt-stats dt) { font-size: 0.85em; }
 .projector-honors .week-main strong { font-family: var(--font-display); font-size: 1.6em; line-height: 1.1; }
 .projector-honors .week-value { font-size: 2.8em; }
+/* Üç veya dört kategori yan yana: kemer kartı dikey, yazılar sütuna göre küçük */
+.projector-honors :is(.count-3, .count-4) { gap: 1.6vw; font-size: 0.8em; }
+.projector-honors .count-3 { grid-template-columns: repeat(3, minmax(0, 1fr)); }
+.projector-honors .count-4 { grid-template-columns: repeat(4, minmax(0, 1fr)); }
+.projector-honors :is(.count-3, .count-4) .belt-card { grid-template-columns: minmax(0, 1fr); justify-items: center; text-align: center; }
+.projector-honors :is(.count-3, .count-4) .belt-art { grid-row: auto; }
+.projector-honors :is(.count-3, .count-4) :is(.belt-avatar, .week-avatar) { width: 2.5em; height: 2.5em; font-size: 1em; }
+.projector-honors :is(.count-3, .count-4) .week-value { font-size: 2.2em; }
+.honors-board .belt-kicker span + span { display: none; }
 
 /* ---- Düello ---- */
 #pane-duel .belt-card { margin: 0; }
