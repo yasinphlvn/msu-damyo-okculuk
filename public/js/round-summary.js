@@ -9,7 +9,7 @@
   const $ = (id) => document.getElementById(id);
   let shown = null;
 
-  /** @param {{ athlete, discipline, rankInfo }} data */
+  /** @param {{ athlete, discipline, rankInfo, justFinished: boolean }} data */
   function open(data) {
     shown = data;
     const { athlete, discipline, rankInfo } = data;
@@ -35,6 +35,7 @@
           <strong id="rs-total" data-value="0">0</strong><span>${held ? (penalty.status === 'active' ? 'kalan ceza' : 'onay bekliyor') : `/ ${athlete.ends.length * perEnd}`}</span>
           ${rankInfo?.rank ? `<div class="rs-rank"><b>${rankInfo.rank}.</b><small>${rankInfo.totalInDiscipline} sporcu içinde</small></div>` : ''}
         </div>
+        <div id="rs-moment"></div>
         <h3>Seri seri puanın</h3>
         <ol class="rs-chart ${athlete.ends.length > 12 ? 'dense' : ''}">${bars}</ol>
         <dl class="rs-stats">
@@ -53,6 +54,7 @@
     box.scrollTop = 0;
     countTo($('rs-total'), window.Penalty.shownScore(athlete, penalty));
     box.querySelector('[data-rs]').focus({ preventScroll: true });
+    if (athlete.isComplete && athlete.profileId) window.StoryShare.offer({ session: athlete.id }, $('rs-moment'), { openNow: data.justFinished });
   }
 
   const close = () => $('round-summary').classList.add('hidden');

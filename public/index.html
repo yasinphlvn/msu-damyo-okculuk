@@ -26,6 +26,7 @@
   <link rel="stylesheet" href="/css/announcements.css" />
   <link rel="stylesheet" href="/css/honors.css" />
   <link rel="stylesheet" href="/css/season-story.css" />
+  <link rel="stylesheet" href="/css/story-share.css" />
   <link rel="stylesheet" href="/css/club.css" />
   <link rel="stylesheet" href="/css/pressure.css" />
   <link rel="apple-touch-icon" href="/img/icon-192.png" />
@@ -744,6 +745,14 @@
     </div>
   </div>
 
+  <div id="card-moment" class="card-moment hidden" role="dialog" aria-modal="true" aria-labelledby="card-moment-title">
+    <div class="ss-top">
+      <h2 id="card-moment-title"></h2>
+      <button type="button" id="card-moment-close" class="icon-btn" aria-label="Kapat">✕</button>
+    </div>
+    <div id="card-moment-body" class="ss-cards"></div>
+  </div>
+
   <div id="clock-full" class="sc-full hidden" role="dialog" aria-modal="true" aria-label="Resmî atış süresi">
     <div id="clock-full-stage"></div>
     <div id="clock-full-actions" class="sc-full-actions"></div>
@@ -769,6 +778,9 @@
   <script src="/js/duel.js"></script>
   <script src="/js/poster.js"></script>
   <script src="/js/round-summary.js"></script>
+  <script src="/js/story-cards.js"></script>
+  <script src="/js/card-video.js"></script>
+  <script src="/js/story-share.js"></script>
   <script src="/js/season-story.js"></script>
   <script src="/js/tuning.js"></script>
   <script src="/js/training-rules.js"></script>

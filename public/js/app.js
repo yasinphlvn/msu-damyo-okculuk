@@ -672,9 +672,9 @@
     });
   }
 
-  function openSummary() {
+  function openSummary({ justFinished = false } = {}) {
     if (!App.athlete) return;
-    window.RoundSummary.open({ athlete: App.athlete, discipline: getCurrentDiscipline(), rankInfo: App.rankInfo });
+    window.RoundSummary.open({ athlete: App.athlete, discipline: getCurrentDiscipline(), rankInfo: App.rankInfo, justFinished });
   }
 
   function onEndSaved(res) {
@@ -703,7 +703,7 @@
     if (res.isPerfectEnd && !replay) FX.showBanner('fx-perfect', 'Mükemmel Seri', sub);
     if (justFinished) {
       (replay || new Promise((done) => setTimeout(done, 1500))).then(() => {
-        if (App.athlete?.isComplete) wipe(openSummary);
+        if (App.athlete?.isComplete) wipe(() => openSummary({ justFinished: true }));
       });
     }
   }
@@ -1652,6 +1652,13 @@
     });
     window.RoundSummary.init({ showToast });
     window.SeasonStory.init({ showToast, getDisciplines: () => App.config?.disciplines || {} });
+    window.StoryShare.init({
+      showToast,
+      getDisciplines: () => App.config?.disciplines || {},
+      getName: () => window.ArcheryProfile.getProfile()?.name || App.athlete?.name || '',
+      getClubName: () => App.config?.club?.name || window.Club.code,
+      isSignedIn: () => Boolean(window.ArcheryProfile.getToken()),
+    });
     window.BowLab.init({
       showToast,
       getAthlete: () => App.athlete,
@@ -1686,7 +1693,7 @@
       getDisciplineId: () => App.athlete?.disciplineId || App.selectedDiscipline,
       burst: (type) => FX.burst(type),
     });
-    document.querySelectorAll('.show-summary').forEach((btn) => btn.addEventListener('click', () => wipe(openSummary)));
+    document.querySelectorAll('.show-summary').forEach((btn) => btn.addEventListener('click', () => wipe(() => openSummary())));
     window.ArcheryMatch.init({
       getAthlete: () => App.athlete,
       getSocket: () => App.socket,

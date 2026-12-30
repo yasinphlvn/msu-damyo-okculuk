@@ -389,6 +389,7 @@
         <p>${duel.ghost ? Ghost.resultText(duel) : duel.forfeit ? (won ? `${escapeHtml(duel.opponent.name)} düellodan çekildi.` : 'Düellodan çekildin.') : won ? `${escapeHtml(duel.opponent.name)} karşısında kazandın.` : `${escapeHtml(duel.opponent.name)} kazandı. Rövanş senin hakkın!`}</p>
         <div class="duel-final"><b>${duel.score.me}</b><span>-</span><b>${duel.score.opponent}</b></div>
         ${duel.belt ? `<div class="duel-belt">${icon('belt')} ${beltResult(duel)}</div>` : ''}
+        <div id="duel-moment"></div>
         <div id="duel-rematch-state"></div>
         ${duel.ghost
           ? `<button type="button" class="btn-primary btn-crimson" data-duel="ghost-start" data-kind="${duel.ghost.kind}">Yeniden Yarış</button>`
@@ -400,6 +401,7 @@
       D.opts.burst('PERFECT');
       setTimeout(() => D.openId === duel.id && D.opts.burst('PERFECT'), 700);
       navigator.vibrate?.([100, 60, 100, 60, 320]);
+      if (duel.belt) window.StoryShare.offer({ belt: D.opts.getBow() }, $('duel-moment'));
     } else {
       window.ArcherySound.playDuelLoss();
     }
