@@ -6,6 +6,7 @@
   'use strict';
 
   const Clock = window.ShotClock;
+  const Remote = window.ClockRemote;
   const V = window.BracketView;
   const $ = (id) => document.getElementById(id);
 
@@ -59,53 +60,33 @@
     $('clock-first').innerHTML = `<option value="">Kurala göre (puanı düşük olan)</option>${found ? ['a', 'b'].map((s) => `<option value="${s}">${V.escapeHtml(found.match[s].name)}</option>`).join('') : ''}`;
     if (found && C.lastMatch === $('clock-match').value) $('clock-first').value = before;
     C.lastMatch = $('clock-match').value;
+    Remote.saveStart(startPayload()); // perde sayfası da aynı seçimle başlatır
   }
 
-  async function start() {
-    const end = Number($('clock-end').value) || 1;
+  function startPayload() {
     const [bracketId, matchId] = $('clock-match').value.split('/');
-    const ok = await send({
-      action: 'start',
+    return {
       kind: form.kind,
       venue: form.venue,
       twoGroups: form.groups === '2',
       shootOff: form.shootOff === '1',
       auto: form.auto === '1',
-      end,
+      end: Number($('clock-end').value) || 1,
       bracketId,
       matchId,
       first: $('clock-first').value || undefined,
-    });
+    };
+  }
+
+  async function start() {
+    const ok = await send({ action: 'start', ...startPayload() });
     if (!ok) return;
     $('clock-first').value = '';
   }
 
-  // ---- Kumanda düğmeleri: sekmede ve projeksiyonda aynı ---------------------
-  const button = (action, label, kind = 'btn-secondary') => `<button type="button" class="${kind}" data-clock-admin="${action}">${label}</button>`;
-
-  function buttonsHtml(clock, { phase, index }) {
-    const stopAll = button('halt', 'Acil Durdur (5 sinyal)', 'btn-secondary danger');
-    if (phase === 'halt') {
-      const left = clock.alternate
-        ? ''
-        : `<select class="input-field" data-clock-left aria-label="Kalan ok sayısı">${Array.from({ length: clock.arrows }, (_, i) => clock.arrows - i).map((n) => `<option value="${n}">${n} ok kaldı</option>`).join('')}</select>`;
-      return `${left}${button('resume', 'Devam Et', 'btn-primary')}${button('finish', 'Puanlamaya Geç')}`;
-    }
-    if (phase === 'prepare') return `${stopAll}${button('finish', 'Atışı Bitir')}`;
-    if (phase === 'shoot' || phase === 'warning') {
-      const last = clock.segments[index + 1].phase === 'score';
-      const label = clock.alternate && !last ? 'Ok Atıldı, Sırayı Geçir' : last ? 'Hat Boşaldı, Puanlama' : 'Hat Boşaldı, Sıradaki Grup';
-      return `${button('advance', label, 'btn-primary')}${stopAll}${last ? '' : button('finish', 'Atışı Bitir')}`;
-    }
-    if (clock?.collecting) {
-      const { hold, onBreak, canBreak } = clock.collecting;
-      return `${button('next', onBreak ? 'Arayı Atla, Başlat' : 'Hemen Başlat', 'btn-primary')}${canBreak ? button('break', '10 dk Ara Ver') : ''}${button('more', hold ? '1 dk Sonra Başlat' : '+1 dk')}${hold === 'judge' ? '' : button('wait', 'Beklet')}${button('clear', 'Bitir')}`;
-    }
-    return `${button('start', 'Atışı Başlat', 'btn-primary')}${clock ? button('clear', 'Ekranı Temizle') : ''}`;
-  }
-
+  // ---- Kumanda düğmeleri: sekmede, projeksiyonda ve perde sayfasında aynı ---
   function renderButtons(clock, state) {
-    const html = buttonsHtml(clock, state);
+    const html = Remote.buttonsHtml(clock, state);
     if (html === C.buttons) return;
     C.buttons = html;
     document.querySelectorAll('.clock-buttons').forEach((el) => (el.innerHTML = html));
@@ -163,6 +144,9 @@
         renderForm();
       });
     });
+    ['clock-end', 'clock-first'].forEach((id) => $(id).addEventListener('change', () => Remote.saveStart(startPayload())));
+    Remote.wakeOnTouch($('projector-overlay'));
+    $('proj-strip').addEventListener('click', () => document.querySelector('[data-proj-mode="clock"]').click());
     $('clock-match').addEventListener('change', renderFirst);
     document.addEventListener('click', (e) => {
       const btn = e.target.closest('[data-clock-admin]');

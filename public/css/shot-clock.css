@@ -200,10 +200,15 @@
 
 /* ---- /sure sayfası ---- */
 .sc-page { overflow: hidden; }
-.sc-page .sc-split { position: fixed; inset: 0; }
-.sc-tools { position: fixed; right: 12px; bottom: 12px; display: flex; gap: 8px; opacity: 0.25; transition: opacity 0.2s; }
-.sc-tools:is(:hover, :focus-within) { opacity: 1; }
-.sc-offline { position: fixed; left: 50%; bottom: 14px; padding: 10px 18px; transform: translateX(-50%); font-weight: 600; color: #0b0f18; background: var(--gold-400); }
+.sc-page { position: fixed; inset: 0; display: flex; flex-direction: column; background: #070c18; }
+.sc-page .sc-split { flex: 1; }
+.sc-dock { display: flex; align-items: center; gap: 8px; padding: 8px max(10px, env(safe-area-inset-right, 0px)) calc(8px + env(safe-area-inset-bottom, 0px)) max(10px, env(safe-area-inset-left, 0px)); background: #070c18; }
+.sc-dock .clock-buttons { flex: 1; }
+.sc-dock .clock-buttons.hidden, .sc-tools > .hidden { display: none; }
+.sc-tools { display: flex; align-items: center; gap: 8px; margin-left: auto; }
+.sc-tools .btn-secondary { width: auto; padding: 10px 16px; text-decoration: none; }
+@media (max-width: 560px) { .sc-dock { flex-direction: column; align-items: stretch; } }
+.sc-offline { position: fixed; z-index: 3; left: 50%; bottom: 84px; padding: 10px 18px; transform: translateX(-50%); font-weight: 600; color: #0b0f18; background: var(--gold-400); }
 .sc-gate { position: fixed; inset: 0; z-index: 10; display: grid; align-content: center; justify-items: center; gap: 16px; padding: 24px; text-align: center; background: rgba(5, 9, 20, 0.95); }
 .sc-gate img { width: min(80%, 460px); height: auto; }
 .sc-gate h1 { margin: 0; font-family: var(--font-display); font-style: italic; font-weight: 800; font-size: clamp(2.2rem, 6vw, 4rem); line-height: 1; text-transform: uppercase; }
@@ -274,7 +279,7 @@
 .clock-side { display: grid; gap: 12px; }
 .projector-overlay .proj-clock { flex: 1; display: flex; flex-direction: column; gap: 1.4vh; min-height: 0; }
 .projector-overlay .proj-clock.hidden { display: none; }
-.proj-clock > .sc-split { flex: 1; min-height: 340px; }
+.proj-clock > .sc-split { flex: 1; }
 #projector-overlay .proj-strip { font-size: 1.4vw; }
 @media (max-width: 900px) { .clock-admin { grid-template-columns: 1fr; } }
 
@@ -290,9 +295,17 @@
 .projector-overlay.clocking { gap: 1vh; padding: 1vh 1vw; }
 .projector-overlay.clocking :is(.projector-head h2, .projector-brand-ticker) { display: none; }
 .projector-overlay.clocking .projector-head { justify-content: flex-end; }
-/* Tam ekranda düğmeler fareyi alt veya üst kenara götürünce görünür */
+/* Tam ekranda düğmeler dokununca veya fare oynayınca görünür (clock-remote.js) */
 .projector-overlay.clocking:fullscreen { padding: 0; }
 .projector-overlay.clocking:fullscreen :is(.projector-head, .clock-buttons) { position: absolute; left: 0; right: 0; z-index: 2; padding: 10px; opacity: 0; background: rgba(5, 9, 20, 0.85); transition: opacity 0.2s; }
 .projector-overlay.clocking:fullscreen .projector-head { top: 0; }
 .projector-overlay.clocking:fullscreen .clock-buttons { bottom: 0; }
-.projector-overlay.clocking:fullscreen :is(.projector-head, .clock-buttons):is(:hover, :focus-within) { opacity: 1; }
+.projector-overlay.clocking:fullscreen:not(.remote-awake) :is(.projector-head, .clock-buttons) { pointer-events: none; }
+.projector-overlay.clocking:fullscreen.remote-awake :is(.projector-head, .clock-buttons) { opacity: 1; }
+:fullscreen .sc-dock { position: absolute; left: 0; right: 0; bottom: 0; z-index: 2; background: rgba(5, 9, 20, 0.85); transition: opacity 0.2s; }
+:fullscreen .sc-page:not(.remote-awake) .sc-dock { opacity: 0; pointer-events: none; }
+/* Klavyeyle gezerken veya kalan ok seçilirken kapanmaz */
+:fullscreen .sc-page .sc-dock:has(select:focus, :focus-visible), .projector-overlay.clocking:fullscreen :is(.projector-head, .clock-buttons):has(select:focus, :focus-visible) { opacity: 1; pointer-events: auto; }
+#proj-strip { cursor: pointer; }
+/* Yan tutulan telefonda düğmeler ekrana sığar */
+@media (max-height: 480px) { .clock-buttons > * { min-height: 44px; padding-block: 6px; } .projector-overlay.clocking .projector-head :is(button, .mode-switch-bar) { min-height: 0; padding-block: 5px; } }

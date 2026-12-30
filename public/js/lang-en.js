@@ -2273,4 +2273,8 @@ window.OKZAR_EN = {
   'Antrenörün başlattığı ortak süre sürüyor.': "The coach's shared clock is running.",
   'Son seri': 'Last end',
   "Yeni gün, kartın 0'dan başladı. Önceki atışların geçmişinde duruyor.": 'New day, your card starts from 0. Your earlier shots are kept in your history.',
+  'Kumanda için antrenör girişi': 'Coach sign-in for controls',
+  'Bağlantı yok. Komut için bağlantıyı bekleyin.': 'No connection. Wait for it before sending a command.',
+  'Antrenör girişinin süresi dolmuş. Yeniden giriş yapın.': 'The coach sign-in has expired. Sign in again.',
+  'Bu ekranı projeksiyona yansıtın. Antrenör girişi yapılmış cihazda süreyi buradan başlatıp durdurabilirsiniz.': 'Show this screen on the projector. On a device signed in as coach, you can start and stop the clock here.',
 };
