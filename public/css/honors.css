@@ -1,0 +1,87 @@
+/* ==========================================================================
+   Altın Kemer ve Haftanın Okçusu: sporcu ekranı, antrenör paneli, projeksiyon
+   ========================================================================== */
+.belt-badge { display: inline-block; margin-left: 6px; padding: 0 5px; font-size: 1.05em; line-height: 1.3; vertical-align: middle; color: #0b0f18; background: var(--gold-400); transform: skewX(-10deg); }
+
+/* ---- Menüdeki satır ---- */
+.menu-honors { display: flex; align-items: center; gap: 10px; width: 100%; min-height: 48px; padding: 6px 14px; text-align: left; color: #0b0f18; background: var(--gold-400); clip-path: polygon(0 0, calc(100% - 12px) 0, 100% 12px, 100% 100%, 12px 100%, 0 calc(100% - 12px)); animation: riseIn 0.5s 0.25s both; }
+.menu-honors.hidden { display: none; }
+.menu-honors > .ico:first-child { font-size: 1.7rem; }
+.menu-honors > span { flex: 1; min-width: 0; font-family: var(--font-display); font-size: 1.22rem; line-height: 1.1; }
+.menu-honors > b { padding: 2px 10px; font-family: var(--font-display); color: #fff; background: var(--crimson-500); transform: skewX(-10deg); }
+
+/* ---- Sıralama sekmesi ---- */
+.honors-strip { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; margin-bottom: 14px; }
+.honor-tile { display: flex; align-items: center; gap: 10px; min-width: 0; min-height: 54px; padding: 8px 12px; text-align: left; background: var(--navy-800); border-radius: var(--radius-sm); }
+.honor-tile .ico { flex: none; font-size: 1.6rem; color: var(--gold-400); }
+.honor-tile span { min-width: 0; line-height: 1.2; }
+.honor-tile small { display: block; font-size: 0.8rem; color: var(--text-secondary); }
+.honor-tile strong { display: block; overflow: hidden; font-size: 0.95rem; text-overflow: ellipsis; white-space: nowrap; }
+
+/* ---- Kemer ---- */
+.belt-card { display: grid; justify-items: center; gap: 4px; margin: 0 0 20px; padding: 18px 16px; text-align: center; background: radial-gradient(ellipse at 50% 0, rgba(255, 201, 40, 0.24), transparent 65%), var(--navy-800); border-radius: var(--radius-lg); }
+.belt-card h3 { margin: 0; font-family: var(--font-display); font-style: italic; font-weight: 800; font-size: 1.9rem; line-height: 1.05; overflow-wrap: anywhere; }
+.belt-card p { margin: 0; color: var(--text-secondary); }
+.belt-card .belt-kicker { font-weight: 700; color: var(--gold-400); }
+.belt-art { width: min(300px, 100%); height: auto; filter: drop-shadow(0 8px 18px rgba(0, 0, 0, 0.55)); }
+.belt-strap { fill: #8d0a20; }
+.bow-C .belt-strap { fill: #164a9e; }
+.belt-stitch { fill: none; stroke: rgba(255, 255, 255, 0.45); stroke-width: 1.5; stroke-dasharray: 5 4; }
+.belt-gold { fill: #ffc928; stroke: #a87d00; stroke-width: 2; stroke-linejoin: round; }
+.belt-dark { fill: #0b0f18; }
+.belt-holder { display: flex; align-items: center; justify-content: center; gap: 12px; }
+.belt-avatar, .week-avatar { display: grid; place-items: center; flex: none; width: 52px; height: 52px; overflow: hidden; font-family: var(--font-display); font-weight: 800; font-size: 1.4rem; color: #0b0f18; background: var(--gold-400); border-radius: 50%; }
+.belt-stats { display: flex; gap: 28px; margin: 8px 0 0; }
+.belt-stats dd { margin: 0; font-family: var(--font-display); font-weight: 800; font-size: 1.6rem; line-height: 1; color: var(--gold-300); }
+.belt-stats dt { font-size: 0.84rem; color: var(--text-secondary); }
+.belt-past { width: 100%; margin-top: 12px; padding-top: 10px; font-size: 0.88rem; border-top: 1px solid var(--border-slate); }
+.belt-past ul { display: flex; flex-wrap: wrap; justify-content: center; gap: 2px 16px; margin: 4px 0 0; padding: 0; list-style: none; }
+.belt-past small { color: var(--text-secondary); }
+.belt-card .btn-secondary { margin-top: 10px; }
+
+/* ---- Haftalık sonuç ---- */
+#honors-body > h3, .honors-board h3:not(.belt-card h3) { margin: 0; font-family: var(--font-display); font-weight: 800; font-size: 1.6rem; line-height: 1.1; }
+.week-dates { margin: 2px 0 10px; font-size: 0.9rem; color: var(--text-secondary); }
+.week-winners { display: grid; gap: 6px; margin: 0 0 12px; padding: 0; list-style: none; }
+.week-winner { display: flex; align-items: center; gap: 12px; padding: 12px 14px; background: var(--navy-700); }
+.week-main { flex: 1; min-width: 0; line-height: 1.25; }
+.week-main > small { display: block; font-weight: 600; color: var(--gold-300); }
+.week-main strong { display: block; font-size: 1.08rem; overflow-wrap: anywhere; }
+.week-detail { display: flex; flex-wrap: wrap; gap: 0 10px; font-size: 0.82rem; color: var(--text-secondary); }
+.week-value { flex: none; font-family: var(--font-display); font-style: italic; font-weight: 800; font-size: 2.3rem; line-height: 1; color: var(--gold-400); }
+#honors-body > .btn-primary { margin-bottom: 26px; }
+#honors-body > .empty-state { margin-bottom: 26px; }
+.week-live { margin-bottom: 16px; }
+.week-live h4 { margin: 0 0 6px; font-size: 1rem; }
+.honors-rules { margin-top: 8px; font-size: 0.9rem; }
+.honors-rules summary { padding: 10px 0; font-weight: 600; cursor: pointer; }
+.honors-rules ul { display: grid; gap: 6px; margin: 0; padding-left: 20px; line-height: 1.45; color: var(--text-secondary); }
+
+/* ---- Antrenör paneli ve projeksiyon ---- */
+.honors-board { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, 380px), 1fr)); gap: 24px; align-items: start; }
+.honors-board > section { min-width: 0; }
+.honors-board h2 { margin: 0 0 10px; font-family: var(--font-display); font-weight: 800; font-size: 1.7rem; }
+.honors-board .btn-primary { margin-bottom: 24px; }
+.projector-honors { flex: 1; font-size: clamp(1rem, 1.35vw, 1.7rem); }
+.projector-honors.hidden { display: none; }
+.projector-honors .honors-board { gap: 3vw; }
+.projector-honors h2 { font-size: 2.2em; }
+.projector-honors .belt-card { grid-template-columns: auto minmax(0, 1fr); justify-items: start; column-gap: 1.6em; text-align: left; margin-bottom: 1em; }
+.projector-honors .belt-art { grid-row: 1 / span 3; width: 14em; }
+.projector-honors .belt-past { display: none; }
+.projector-honors .belt-card h3 { font-size: 2em; }
+.projector-honors .belt-stats { margin: 0; }
+.projector-honors .belt-stats dd { font-size: 1.5em; }
+.projector-honors :is(.week-main > small, .week-detail, .week-dates, .belt-stats dt) { font-size: 0.85em; }
+.projector-honors .week-main strong { font-family: var(--font-display); font-size: 1.6em; line-height: 1.1; }
+.projector-honors .week-value { font-size: 2.8em; }
+
+/* ---- Düello ---- */
+#pane-duel .belt-card { margin: 0; }
+.duel-belt { display: inline-flex; align-items: center; justify-content: center; gap: 8px; padding: 6px 16px; font-family: var(--font-display); font-size: 1.25rem; font-weight: 800; color: #0b0f18; background: var(--gold-400); transform: skewX(-10deg); }
+.duel-belt .ico { font-size: 1.4em; }
+.duel-intro-belt { position: absolute; top: calc(12px + env(safe-area-inset-top, 0px)); left: 0; right: 0; text-align: center; animation: duelSlam 0.35s 1.2s both; }
+.duel-intro.out .duel-intro-belt { display: none; }
+.duel-result-card .duel-belt { justify-self: center; }
+.duel-result-card .belt-art { justify-self: center; animation: duelTrophy 0.8s cubic-bezier(0.2, 1.6, 0.4, 1) both; }
+@media (prefers-reduced-motion: reduce) { .menu-honors, .duel-result-card .belt-art { animation: none; } }

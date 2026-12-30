@@ -21,6 +21,7 @@
   <link rel="stylesheet" href="/css/penalty.css" />
   <link rel="stylesheet" href="/css/profile-photo.css" />
   <link rel="stylesheet" href="/css/announcements.css" />
+  <link rel="stylesheet" href="/css/honors.css" />
   <link rel="stylesheet" href="/css/club.css" />
 </head>
 <body>
@@ -119,6 +120,7 @@
     <div class="admin-tabs">
       <button type="button" class="filter-tab active" data-adm-tab="live"><svg class="ico" aria-hidden="true"><use href="/img/icons.svg#chart"/></svg> Canlı Sıralama &amp; İzleme</button>
       <button type="button" class="filter-tab" data-adm-tab="brackets"><svg class="ico" aria-hidden="true"><use href="/img/icons.svg#swords"/></svg> Eleme Maçları</button>
+      <button type="button" class="filter-tab" data-adm-tab="honors"><svg class="ico" aria-hidden="true"><use href="/img/icons.svg#belt"/></svg> Kemer ve Hafta</button>
       <button type="button" class="filter-tab" data-adm-tab="penalties"><svg class="ico" aria-hidden="true"><use href="/img/icons.svg#penalty"/></svg> Cezalar <span id="pen-tab-count" class="pen-tab-count hidden"></span></button>
       <button type="button" class="filter-tab" data-adm-tab="clock"><svg class="ico" aria-hidden="true"><use href="/img/icons.svg#timer"/></svg> Atış Süresi</button>
       <button type="button" class="filter-tab" data-adm-tab="announcements"><svg class="ico" aria-hidden="true"><use href="/img/icons.svg#bell"/></svg> Duyurular</button>
@@ -206,6 +208,8 @@
         </div>
       </div>
     </section>
+
+    <section id="adm-pane-honors" class="panel-card hidden"></section>
 
     <section id="adm-pane-penalties" class="panel-card hidden">
       <h2 style="margin:0 0 4px; font-family:var(--font-display); font-size:1.15rem; color:var(--gold-300);">Ceza Puanı</h2>
@@ -883,6 +887,7 @@
           <button type="button" class="mode-switch-btn proj-mode-btn active" data-proj-mode="competition">Müsabaka</button>
           <button type="button" class="mode-switch-btn proj-mode-btn" data-proj-mode="training">Antrenman</button>
           <button type="button" class="mode-switch-btn proj-mode-btn" data-proj-mode="brackets">Eleme</button>
+          <button type="button" class="mode-switch-btn proj-mode-btn" data-proj-mode="honors">Hafta</button>
           <button type="button" class="mode-switch-btn proj-mode-btn" data-proj-mode="clock">Süre</button>
         </div>
         <button type="button" id="proj-fullscreen-btn" class="btn-secondary">Tam Ekran</button>
@@ -893,6 +898,7 @@
     <div id="proj-strip" class="proj-strip hidden"></div>
     <div id="proj-clock" class="proj-clock hidden"><div id="proj-clock-stage" class="proj-clock-stage"></div><div class="clock-buttons"></div></div>
     <div id="projector-grid" class="projector-grid"></div>
+    <div id="projector-honors" class="projector-honors hidden"></div>
     <div id="projector-brackets" class="projector-brackets hidden"></div>
 
     <div class="projector-brand-ticker">
@@ -971,6 +977,8 @@
   <script src="/js/bracket-view.js"></script>
   <script src="/js/admin-brackets.js"></script>
   <script src="/js/admin-penalties.js"></script>
+  <script src="/js/poster.js"></script>
+  <script src="/js/honors.js"></script>
   <script src="/js/shot-clock.js"></script>
   <script src="/js/admin-clock.js"></script>
   <script src="/js/tuning.js"></script>

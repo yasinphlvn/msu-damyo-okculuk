@@ -57,43 +57,9 @@
 
   const close = () => $('round-summary').classList.add('hidden');
 
-  function loadImage(src) {
-    return new Promise((resolve, reject) => {
-      const img = new Image();
-      img.onload = () => resolve(img);
-      img.onerror = reject;
-      img.src = src;
-    });
-  }
-
   /** 1080x1350 sonuç görseli */
   async function drawPoster({ athlete, discipline, rankInfo }) {
-    const font = (style, size) => `${style} ${size}px "Barlow Condensed"`;
-    const [art, logo] = await Promise.all([
-      loadImage('/img/keyart-portrait.webp'),
-      loadImage('/img/okzar-logo.svg'),
-      ...['italic 800', '700', '600'].map((s) => document.fonts.load(font(s, 40), 'ĞÜŞİÖÇğüşıöç')),
-    ]);
-    const canvas = document.createElement('canvas');
-    canvas.width = 1080;
-    canvas.height = 1350;
-    const g = canvas.getContext('2d');
-    g.drawImage(art, 0, 0, 1080, 1350);
-    const shade = g.createLinearGradient(0, 200, 0, 900);
-    shade.addColorStop(0, 'rgba(5,9,20,0)');
-    shade.addColorStop(1, 'rgba(5,9,20,0.97)');
-    g.fillStyle = shade;
-    g.fillRect(0, 0, 1080, 1350);
-
-    const text = (value, x, y, style, size, color, { align = 'left', max } = {}) => {
-      let px = size;
-      g.font = font(style, px);
-      while (max && px > 30 && g.measureText(value).width > max) g.font = font(style, (px -= 4));
-      g.textAlign = align;
-      g.fillStyle = color;
-      g.fillText(value, x, y);
-      return g.measureText(value).width;
-    };
+    const { g, text, finish } = await window.Poster.create();
     text(athlete.name.toLocaleUpperCase('tr-TR'), 64, 660, 'italic 800', 118, '#fff', { max: 952 });
     text(`${athlete.mode === 'competition' ? 'Müsabaka' : 'Antrenman'}, ${discipline.name}`, 66, 716, '600', 42, '#c4d0e4', { max: 940 });
     const width = text(String(window.Penalty.shownScore(athlete, rankInfo?.penalty)), 60, 940, 'italic 800', 260, '#ffc928');
@@ -114,30 +80,7 @@
       text(String(value), 64 + i * 238, 1236, '700', 74, '#fff');
       text(label, 64 + i * 238, 1274, '600', 34, '#c4d0e4');
     });
-    g.drawImage(logo, 60, 1290, 223, 44);
-    text('Aim. Release. Rule.', 1016, 1324, '600', 34, '#c4d0e4', { align: 'right' });
-    return new Promise((resolve, reject) => canvas.toBlob((blob) => (blob ? resolve(blob) : reject(new Error('Görsel oluşturulamadı'))), 'image/jpeg', 0.92));
-  }
-
-  async function share(button, showToast) {
-    button.disabled = true;
-    try {
-      const file = new File([await drawPoster(shown)], 'okzar-sonucum.jpg', { type: 'image/jpeg' });
-      if (navigator.canShare?.({ files: [file] })) {
-        await navigator.share({ files: [file] });
-        return;
-      }
-      const link = document.createElement('a');
-      link.href = URL.createObjectURL(file);
-      link.download = file.name;
-      link.click();
-      setTimeout(() => URL.revokeObjectURL(link.href), 10000);
-      showToast('Sonuç görseli indirildi.', 'success');
-    } catch (err) {
-      if (err.name !== 'AbortError') showToast('Görsel hazırlanamadı. Tekrar dene.', 'error');
-    } finally {
-      button.disabled = false;
-    }
+    return finish();
   }
 
   function init({ showToast }) {
@@ -145,7 +88,7 @@
       const button = e.target.closest('[data-rs]');
       if (button?.dataset.rs === 'close') close();
       if (button?.dataset.rs === 'advice') window.BowLab.open('review');
-      if (button?.dataset.rs === 'share') share(button, showToast);
+      if (button?.dataset.rs === 'share') window.Poster.share(button, () => drawPoster(shown), 'okzar-sonucum.jpg', showToast);
     });
   }
 

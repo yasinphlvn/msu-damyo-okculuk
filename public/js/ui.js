@@ -102,5 +102,5 @@
       <p class="pc-note">Kart puanı ok ortalamasının 10 katıdır. 80 gümüş, 90 altın, 95 elit.</p>`;
   }
 
-  window.UI = { escapeHtml, icon, avatarHtml, rowPhotoHtml, countTo, wipe, renderRows, playerCardHtml };
+  window.UI = { escapeHtml, icon, initials, avatarHtml, rowPhotoHtml, countTo, wipe, renderRows, playerCardHtml };
 })();
