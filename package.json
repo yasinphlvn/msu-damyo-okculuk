@@ -22,6 +22,7 @@
     "test:photos": "node scripts/photo-test.js",
     "test:announcements": "node scripts/announcement-test.js",
     "test:honors": "node scripts/honors-test.js",
+    "test:season": "node scripts/season-test.js",
     "test:clubs": "node scripts/clubs-test.js"
   },
   "engines": {
