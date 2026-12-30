@@ -10,8 +10,8 @@ const path = require('path');
 const { spawn } = require('child_process');
 const { io } = require('socket.io-client');
 
-const PORT = 3974;
-const DRIVE_PORT = 3975;
+const PORT = 3944;
+const DRIVE_PORT = 3945;
 const BASE = `http://127.0.0.1:${PORT}`;
 const TMP = fs.mkdtempSync(path.join(os.tmpdir(), 'okzar-coaches-'));
 const SHARED = 'ortak-sifre';
