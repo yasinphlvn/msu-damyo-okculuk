@@ -273,6 +273,7 @@
     App.selectedMode = mode;
     $('setup-mode').querySelectorAll('button').forEach((b) => b.classList.toggle('active', b.dataset.mode === mode));
     els.trainingEndsBox.classList.toggle('hidden', mode !== 'training');
+    $('setup-pressure').classList.toggle('hidden', mode !== 'training');
     if (App.tabAfterJoin !== 'duel') $('setup-title').textContent = mode === 'training' ? 'Antrenman' : 'Müsabaka';
     renderDisciplineCards();
   }
@@ -1675,6 +1676,15 @@
         wipe(go);
       },
     });
+    window.Pressure.init({
+      showToast,
+      store: safeStore,
+      randomId,
+      arrowColorClass,
+      getDisciplines: () => App.config?.disciplines || {},
+      getDisciplineId: () => App.athlete?.disciplineId || App.selectedDiscipline,
+      burst: (type) => FX.burst(type),
+    });
     document.querySelectorAll('.show-summary').forEach((btn) => btn.addEventListener('click', () => wipe(openSummary)));
     window.ArcheryMatch.init({
       getAthlete: () => App.athlete,
@@ -1780,7 +1790,7 @@
 
     window.AppUpdate.watch(App.socket, {
       // Girilen oklar ve seriler telefonda saklıdır; yalnızca açık arena ve yazılan form bozulmasın
-      autoReload: () => $('duel-arena').classList.contains('hidden') && !document.activeElement?.matches('input, textarea, select'),
+      autoReload: () => $('duel-arena').classList.contains('hidden') && !window.Pressure.isPlaying() && !document.activeElement?.matches('input, textarea, select'),
     });
     App.socket.on('connect', () => {
       // Auto-resume saved athlete session seamlessly on reload/reconnect

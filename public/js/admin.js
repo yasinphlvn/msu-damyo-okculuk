@@ -507,7 +507,7 @@
     if (!Admin.meta) return;
     const s = Admin.meta.settings;
     const { isSystem, hasOwner } = Admin.meta;
-    window.AdminPhotos.setCount(Admin.meta.pendingPhotos, Admin.meta.pendingProfiles);
+    window.AdminPhotos.setCount(Admin.meta.pendingPhotos, Admin.meta.pendingProfiles, Admin.meta.pendingResets);
     document.body.classList.toggle('no-system', !isSystem);
     if (!isSystem && Admin.activeTab === 'drive') switchAdminTab('live');
     $('owner-setup-note').classList.toggle('hidden', hasOwner || !isSystem);
@@ -999,6 +999,7 @@
 
       const profiles = data.profiles.filter((p) => !p.pending);
       window.AdminPhotos.renderAthletes(data.profiles.filter((p) => p.pending));
+      window.AdminPhotos.renderResets(data.profiles.filter((p) => p.resetAsked));
       window.ArcheryCoach.update(profiles);
       if (profiles.length === 0) {
         els.profilesTbody.innerHTML = '<tr><td colspan="10" class="empty-state">Henüz kayıtlı profil yok.</td></tr>';
@@ -1058,6 +1059,7 @@
   function bindEvents() {
     els.profilesRefreshBtn.addEventListener('click', loadProfiles);
     els.profilesTbody.addEventListener('click', handleProfileAction);
+    $('reset-queue').addEventListener('click', handleProfileAction);
     els.profilesTbody.addEventListener('click', (e) => {
       const goals = e.target.closest('[data-profile-goals]');
       const view = e.target.closest('[data-profile-view]');

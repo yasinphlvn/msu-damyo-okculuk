@@ -18,6 +18,7 @@
   <link rel="stylesheet" href="/css/style.css" />
   <link rel="stylesheet" href="/css/game.css" />
   <link rel="stylesheet" href="/css/duel.css" />
+  <link rel="stylesheet" href="/css/ghost.css" />
   <link rel="stylesheet" href="/css/shot-clock.css" />
   <link rel="stylesheet" href="/css/bow-lab.css" />
   <link rel="stylesheet" href="/css/penalty.css" />
@@ -26,6 +27,7 @@
   <link rel="stylesheet" href="/css/honors.css" />
   <link rel="stylesheet" href="/css/season-story.css" />
   <link rel="stylesheet" href="/css/club.css" />
+  <link rel="stylesheet" href="/css/pressure.css" />
   <link rel="apple-touch-icon" href="/img/icon-192.png" />
 </head>
 <body>
@@ -152,6 +154,10 @@
             <button type="button" class="mode-switch-btn active" data-mode="competition">Müsabaka</button>
             <button type="button" class="mode-switch-btn" data-mode="training">Antrenman</button>
           </div>
+          <button type="button" id="setup-pressure" class="pr-entry open-pressure hidden">
+            <svg class="ico" aria-hidden="true"><use href="/img/icons.svg#timer"/></svg>
+            <span><strong>Baskı Antrenmanı</strong><small>Son ok, kazanmak için 9 lazım. Altı final anı yaşa.</small></span>
+          </button>
           <div id="training-ends-box" class="training-options-box hidden">
             <div class="form-section-label" style="margin-bottom:2px; color:#5eead4;">Antrenman Seri Hedefi</div>
             <div class="chip-row" id="training-target-chips">
@@ -316,6 +322,7 @@
         <button type="button" id="open-summary-btn" class="btn-primary show-summary"><svg class="ico" aria-hidden="true"><use href="/img/icons.svg#chart"/></svg> Sonuç Ekranı ve Paylaş</button>
         <button type="button" class="btn-secondary open-bow-lab" data-lab="review"><svg class="ico" aria-hidden="true"><use href="/img/icons.svg#target"/></svg> Atışlarımı Değerlendir</button>
         <button type="button" class="btn-secondary open-training-lab" data-tl="plan"><svg class="ico" aria-hidden="true"><use href="/img/icons.svg#timer"/></svg> Antrenman Planım</button>
+        <button type="button" class="btn-secondary open-pressure"><svg class="ico" aria-hidden="true"><use href="/img/icons.svg#trophy"/></svg> Baskı Antrenmanı</button>
         <div class="scoring-layout">
           <div class="panel-card">
             <div style="display:flex; align-items:center; justify-content:space-between; flex-wrap:wrap; gap:8px; margin-bottom:12px;">
@@ -451,10 +458,10 @@
           <div>
             <label for="login-password" class="form-section-label">Şifre</label>
             <input id="login-password" class="input-field" type="password" maxlength="72" autocomplete="current-password" required />
+            <button type="button" class="forgot-btn" id="login-forgot">Şifremi unuttum</button>
           </div>
           <div id="login-error" class="profile-error hidden" role="alert"></div>
           <button type="submit" class="btn-primary">Giriş Yap</button>
-          <p class="profile-hint">Şifreni unuttuysan antrenöründen sıfırlamasını iste.</p>
         </form>
 
         <form id="profile-register-form" class="profile-form hidden">
@@ -505,6 +512,8 @@
           <button type="button" class="btn-secondary open-training-lab" data-tl="growth">Gelişim Analizi</button>
           <button type="button" class="btn-secondary open-training-lab" data-tl="load">Yük ve Yorgunluk</button>
           <button type="button" class="btn-secondary open-training-lab" data-tl="event">Müsabaka Hazırlığı</button>
+          <button type="button" class="btn-secondary open-pressure">Baskı Antrenmanı</button>
+          <button type="button" class="btn-secondary open-training-lab" data-tl="forecast">Yarışma Tahmini</button>
         </div>
 
         <div id="profile-coach" class="hidden"></div>
@@ -596,6 +605,7 @@
           <div>
             <label for="edit-current-password" class="form-section-label">Mevcut Şifre (yalnızca şifre değiştirirken)</label>
             <input id="edit-current-password" class="input-field" type="password" maxlength="72" autocomplete="current-password" />
+            <button type="button" class="forgot-btn" id="edit-forgot">Şifremi unuttum</button>
           </div>
           <div>
             <label for="edit-new-password" class="form-section-label">Yeni Şifre</label>
@@ -677,8 +687,19 @@
         <button type="button" class="filter-tab" data-tl="growth">Gelişimim</button>
         <button type="button" class="filter-tab" data-tl="load">Yüküm</button>
         <button type="button" class="filter-tab" data-tl="event">Müsabakam</button>
+        <button type="button" class="filter-tab" data-tl="forecast">Tahminim</button>
       </div>
       <div id="training-lab-pane"></div>
+    </div>
+  </div>
+
+  <div id="pressure" class="pressure hidden" role="dialog" aria-modal="true" aria-labelledby="pressure-title">
+    <div class="lab-body">
+      <div class="lab-head">
+        <h2 id="pressure-title">Baskı Antrenmanı</h2>
+        <button type="button" id="pressure-close" class="icon-btn" aria-label="Kapat">✕</button>
+      </div>
+      <div id="pressure-pane"></div>
     </div>
   </div>
 
@@ -744,6 +765,7 @@
   <script src="/js/athlete-clock.js"></script>
   <script src="/js/match.js"></script>
   <script src="/js/honors.js"></script>
+  <script src="/js/ghost.js"></script>
   <script src="/js/duel.js"></script>
   <script src="/js/poster.js"></script>
   <script src="/js/round-summary.js"></script>
@@ -751,10 +773,13 @@
   <script src="/js/tuning.js"></script>
   <script src="/js/training-rules.js"></script>
   <script src="/js/insights.js"></script>
+  <script src="/js/pressure-rules.js"></script>
+  <script src="/js/score-forecast.js"></script>
   <script src="/js/plot-pad.js"></script>
   <script src="/js/shot-view.js"></script>
   <script src="/js/bow-lab.js"></script>
   <script src="/js/training-lab.js"></script>
+  <script src="/js/pressure.js"></script>
   <script src="/js/announcements.js"></script>
   <script src="/js/app.js"></script>
 </body>

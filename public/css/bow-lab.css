@@ -107,7 +107,14 @@
 
 /* ---- Oklarım, antrenmanım ve antrenör ekranı ---- */
 #bow-lab .lab-tabs, #training-lab .lab-tabs { grid-template-columns: 1fr 1fr; }
-@media (min-width: 520px) { #bow-lab .lab-tabs, #training-lab .lab-tabs { grid-template-columns: repeat(4, auto); } }
+#training-lab .lab-tabs { grid-template-columns: repeat(6, 1fr); }
+#training-lab .lab-tabs .filter-tab { grid-column: span 2; }
+#training-lab .lab-tabs .filter-tab:nth-child(n + 4) { grid-column: span 3; }
+@media (min-width: 520px) {
+  #bow-lab .lab-tabs { grid-template-columns: repeat(4, auto); }
+  #training-lab .lab-tabs { grid-template-columns: repeat(5, auto); }
+  #training-lab .lab-tabs .filter-tab:nth-child(n) { grid-column: auto; }
+}
 #pane-scorecard > .open-training-lab { display: flex; width: min(290px, 78vw); margin: -8px auto 18px; }
 .lab-coach { margin: 0 0 18px; padding: 14px 16px; background: var(--surface-card); box-shadow: inset 0 4px 0 var(--emerald-400); }
 .lab-coach.is-waiting { box-shadow: inset 0 4px 0 var(--text-secondary); }
@@ -162,3 +169,15 @@
 .trend-legend { display: flex; gap: 16px; margin: 6px 0 0; font-size: 0.82rem; color: var(--text-secondary); }
 .trend-legend span::before { content: ''; display: inline-block; width: 9px; height: 9px; margin-right: 6px; border-radius: 50%; }
 .gain-steps + .profile-hint { margin-bottom: 14px; }
+.score-range.is-big b { font-style: italic; font-size: 3.4rem; color: var(--gold-400); }
+.range-band { fill: rgba(250, 204, 21, 0.22); stroke: var(--gold-400); }
+.range-chart + .trend-legend { margin-bottom: 14px; }
+.loss-rows { display: grid; gap: 8px; margin: 0 0 10px; padding: 0; list-style: none; }
+.loss-rows li { display: grid; grid-template-columns: 68px 1fr 72px 60px; align-items: center; gap: 8px; }
+.loss-rows i { height: 14px; background: var(--navy-800); }
+.loss-rows em { display: block; height: 100%; background: #4b678f; border-radius: 0 2px 2px 0; }
+.loss-rows .is-top em { background: var(--gold-400); }
+.loss-rows b, .loss-rows small { text-align: right; white-space: nowrap; }
+.loss-rows small { color: var(--text-secondary); }
+.range-chart circle { stroke: #060b18; stroke-width: 1.5; }
+.loss-rows + .profile-hint { margin-bottom: 14px; }

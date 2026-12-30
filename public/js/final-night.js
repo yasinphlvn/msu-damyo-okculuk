@@ -266,7 +266,7 @@
     q(`.fn-side.${side}`).classList.add('waiting');
     say(`${nameHtml(m, side)}: <span>${NEEDS[needs.goal](needs.value)}</span>`, { hot: true });
     for (let beat = 0; beat < 4; beat += 1) {
-      Sound.playHeartbeat();
+      Sound.playHeartbeat(0.5);
       await wait(950);
     }
   }

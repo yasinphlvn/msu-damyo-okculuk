@@ -44,6 +44,7 @@
     <form id="gate-login" class="panel-card club-form">
       <label class="form-section-label">Kulüp kodu<input name="code" lang="en" class="input-field club-code-input" type="text" maxlength="12" autocapitalize="characters" autocomplete="username" spellcheck="false" required /></label>
       <label class="form-section-label">Kulüp şifresi<input name="password" class="input-field" type="password" autocomplete="current-password" required /></label>
+      <button type="button" class="forgot-btn" data-forgot>Şifremi unuttum</button>
       <p class="gate-note hidden" role="status"></p>
       <button type="submit" class="btn-primary">Giriş Yap</button>
     </form>
@@ -300,6 +301,7 @@
       </div>
       <div id="profiles-drive-warning" class="wa-rule-note hidden" role="status" style="margin-bottom:12px;"></div>
       <div id="athlete-queue" class="photo-queue hidden"></div>
+      <div id="reset-queue" class="photo-queue hidden"></div>
       <div id="photo-queue" class="photo-queue hidden"></div>
       <div id="compare-box" class="compare-box hidden">
         <strong>Haftalık ok ortalaması (son 12 hafta)</strong>
@@ -1002,6 +1004,8 @@
   <script src="/js/tuning.js"></script>
   <script src="/js/training-rules.js"></script>
   <script src="/js/insights.js"></script>
+  <script src="/js/pressure-rules.js"></script>
+  <script src="/js/score-forecast.js"></script>
   <script src="/js/plot-pad.js"></script>
   <script src="/js/shot-view.js"></script>
   <script src="/js/coach-view.js"></script>

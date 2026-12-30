@@ -132,6 +132,7 @@
     return { share: far / arrows, lossShare: farLost / lost, halvedGain: ((farLost / Math.max(1, far) - usual) * far) / 2 / arrows };
   }
 
+  /** Kanıtlanmış antrenman ve müsabaka farkı (artı: müsabakada düşük); yoksa null */
   function pressureOf(sessions) {
     const of = (mode) => sessions.filter((s) => s.mode === mode).map((s) => s.totalScore / s.arrowsShot);
     const training = of('training');
@@ -144,6 +145,10 @@
     return Math.abs(gap) >= 0.1 && Math.abs(gap) > critical(dof) * Math.max(1e-9, Math.sqrt(a + b)) ? gap : null;
   }
 
+  const usable = (sessions, discipline, now) =>
+    sessions.filter((s) => s.disciplineId === discipline.id && s.arrowsShot >= MIN_SESSION_ARROWS && now - timeOf(s) <= WINDOW_DAYS * DAY_MS);
+  const modeGap = (sessions, discipline, now) => pressureOf(usable(sessions, discipline, now));
+
   /**
    * Bir kategorinin gelişim analizi.
    * @param {{ sessions: object[], discipline: object, bow?: object|null, now: number }} input
@@ -152,9 +157,7 @@
    *   steps puan kazancına göre sıralıdır; gain resmî tam tur puanıdır, bilinmiyorsa null
    */
   function analyze({ sessions, discipline, bow = null, now }) {
-    const used = sessions
-      .filter((s) => s.disciplineId === discipline.id && s.arrowsShot >= MIN_SESSION_ARROWS && now - timeOf(s) <= WINDOW_DAYS * DAY_MS)
-      .sort((a, b) => timeOf(a) - timeOf(b));
+    const used = usable(sessions, discipline, now).sort((a, b) => timeOf(a) - timeOf(b));
     const recent = used.slice(-10);
     const steps = [];
     const strengths = [];
@@ -213,5 +216,5 @@
     };
   }
 
-  return { WINDOW_DAYS, MIN_SESSION_ARROWS, analyze };
+  return { WINDOW_DAYS, MIN_SESSION_ARROWS, MIN_SESSIONS, Tuning: T, points, clearMean, endSeries, modeGap, analyze };
 });
