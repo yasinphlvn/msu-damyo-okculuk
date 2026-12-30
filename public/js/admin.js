@@ -306,10 +306,10 @@
     }
   }
 
-  async function vacateBelt(bow, bowName) {
-    if (!window.confirm(`${bowName} kemeri sahibinden alınsın mı? Sonraki düelloyu kazanan kayıtlı sporcu kemeri alır.`)) return;
+  async function vacateBelt(disciplineId, name) {
+    if (!window.confirm(`${name} kemeri sahibinden alınsın mı? Sonraki düelloyu kazanan kayıtlı sporcu kemeri alır.`)) return;
     try {
-      const data = await (await adminFetch(`/api/admin/belts/${bow}/vacate`, { method: 'POST' })).json();
+      const data = await (await adminFetch(`/api/admin/belts/${disciplineId}/vacate`, { method: 'POST' })).json();
       if (!data.ok) throw new Error(data.error);
       showToast('Kemer boşa çıkarıldı.', 'success');
     } catch (err) {

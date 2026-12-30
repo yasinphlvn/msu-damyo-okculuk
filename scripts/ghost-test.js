@@ -171,7 +171,7 @@ async function play() {
   assert.strictEqual(mak.ghost.belt.status, 'vacant', 'makaralı klasik kemerini görmez');
   await ali.fails('ghost:start', { kind: 'belt' }, /kullanılamıyor/);
   await ece.join('recurve_outdoor');
-  assert.strictEqual(ece.ghost.belt.status, 'empty', 'salondaki seri açık havada kullanılmaz');
+  assert.strictEqual(ece.ghost.belt.status, 'vacant', 'salon kemerinin sahibi açık havada görünmez');
   await ece.join();
 
   await ece.ok('ghost:start', { kind: 'belt' });
@@ -181,7 +181,7 @@ async function play() {
   await ece.set(2, HIGH);
   await ece.set(3, HIGH);
   await until(() => ece.duel().result === 'win', 'galibiyet');
-  assert.strictEqual((await (await fetch(`${BASE}/api/honors`)).json()).belts.R.holder.name, 'Ali Kaya', 'kemer el değiştirmez');
+  assert.strictEqual((await (await fetch(`${BASE}/api/honors`)).json()).belts.recurve_indoor.holder.name, 'Ali Kaya', 'kemer el değiştirmez');
 
   // Süren düello yeniden başlatmada kalır, izin kalkınca biter
   await ece.ok('ghost:start', { kind: 'belt' });
