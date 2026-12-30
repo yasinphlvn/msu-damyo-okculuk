@@ -150,6 +150,7 @@
       section('pressure', 'Baskı altındaki başarı', pressureHtml()),
       section('forecast', 'Yarışma tahmini', forecastHtml),
       section('bow', 'Yay ayarı geçmişi', window.ShotView.historyHtml({ bow, type, sessions: plotted(), disciplines: V.opts.getDisciplines() }) || '<p class="lab-lead">Kayıtlı ayar değişikliği yok.</p>'),
+      section('care', 'Malzeme bakımı', window.GearCare.coachHtml(V.data.athlete)),
       section('arrows', 'Numaralı oklar', rows.length ? window.ShotView.arrowsHtml(rows, arrowDiscipline) : '<p class="lab-lead">Yeterli numaralı atış yok.</p>'),
     ].join('');
   }

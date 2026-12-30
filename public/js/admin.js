@@ -303,6 +303,10 @@
     if (tabName === 'penalties') window.ArcheryAdminPenalties.load();
     $('adm-pane-announcements').classList.toggle('hidden', tabName !== 'announcements');
     if (tabName === 'announcements') window.AdminAnnouncements.load();
+    $('adm-pane-attendance').classList.toggle('hidden', tabName !== 'attendance');
+    if (tabName === 'attendance') window.AdminAttendance.load();
+    $('adm-pane-weekly').classList.toggle('hidden', tabName !== 'weekly');
+    if (tabName === 'weekly') window.AdminWeekly.show();
     if (tabName === 'profiles') loadProfiles();
     $('adm-pane-coaches').classList.toggle('hidden', tabName !== 'coaches');
     if (tabName === 'coaches') window.AdminCoaches.load();
@@ -314,10 +318,10 @@
     }
   }
 
-  async function vacateBelt(bow, bowName) {
-    if (!window.confirm(`${bowName} kemeri sahibinden alınsın mı? Sonraki düelloyu kazanan kayıtlı sporcu kemeri alır.`)) return;
+  async function vacateBelt(disciplineId, name) {
+    if (!window.confirm(`${name} kemeri sahibinden alınsın mı? Sonraki düelloyu kazanan kayıtlı sporcu kemeri alır.`)) return;
     try {
-      const data = await (await adminFetch(`/api/admin/belts/${bow}/vacate`, { method: 'POST' })).json();
+      const data = await (await adminFetch(`/api/admin/belts/${disciplineId}/vacate`, { method: 'POST' })).json();
       if (!data.ok) throw new Error(data.error);
       showToast('Kemer boşa çıkarıldı.', 'success');
     } catch (err) {
@@ -778,7 +782,7 @@
   async function refreshQrCode(target = Admin.qrTarget || 'auto') {
     try {
       Admin.qrTarget = target;
-      const resp = await fetch(window.Club.api(`/api/qr?target=${encodeURIComponent(target)}`));
+      const resp = await adminFetch(`/api/qr?target=${encodeURIComponent(target)}`);
       const qr = await resp.json();
       if (!qr.ok) return;
       Admin.qrInfo = qr;
@@ -958,6 +962,8 @@
       window.ArcheryAdminPenalties.setLeaderboards(Admin.leaderboards);
       window.ArcheryAdminPenalties.load();
       window.AdminAnnouncements.listen(Admin.socket);
+      window.AdminAttendance.listen(Admin.socket);
+      window.AdminWeekly.listen(Admin.socket);
       window.ArcheryAdminBrackets.setDisciplines(Admin.config.disciplineOrder, Admin.config.disciplines);
       Admin.socket.on('admin:meta', (meta) => {
         const prevOnline = Admin.meta?.settings?.runtimePublicUrl || '';
@@ -1097,6 +1103,8 @@
     window.AdminPhotos.init({ adminFetch, showToast, reload: loadProfiles });
     window.CoachView.init({ adminFetch, showToast, getDisciplines: () => Admin.config.disciplines, reload: loadProfiles });
     window.AdminAnnouncements.init({ adminFetch, showToast });
+    window.AdminAttendance.init({ adminFetch, showToast });
+    window.AdminWeekly.init({ adminFetch, getDiscipline, openTab: () => switchAdminTab('weekly') });
     window.FinalNight.init({ getToken: () => Admin.token });
     window.ArcheryAdminClock.init({
       showToast,
@@ -1371,6 +1379,8 @@
         const data = await resp.json();
         if (!resp.ok || !data.ok) throw new Error(data.error || 'Kaydedilemedi.');
         if (data.token) useToken(data.token);
+        // Ortak şifre değişince sunucu ortak oturumları canlı yayından çıkarır
+        if (data.pinChanged && !data.token && Admin.socket?.connected) Admin.socket.emit('admin:subscribe', { token: Admin.token });
         Admin.meta = data.meta;
         els.settingNewPin.value = '';
         renderMeta();

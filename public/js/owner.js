@@ -179,8 +179,7 @@
   async function renderInvite(club) {
     const box = document.querySelector(`[data-code="${club.code}"] .owner-invite`);
     try {
-      const qr = await (await fetch(`${base(club)}/api/qr`)).json();
-      if (!qr.ok) throw new Error(qr.error);
+      const qr = await api('GET', `${base(club)}/api/qr`);
       box.innerHTML = `<img src="${qr.qrDataUrl}" alt="${escapeHtml(club.name || club.code)} karekodu"><p>${escapeHtml(qr.url)}<br><br>Sporcu karekodu okutur ya da OKZAR'ı açıp <strong>${club.code}</strong> kodunu yazar.</p>`;
     } catch {
       box.textContent = 'Karekod alınamadı. Lütfen tekrar deneyin.';

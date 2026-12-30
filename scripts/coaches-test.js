@@ -198,7 +198,15 @@ async function main() {
   assert.strictEqual((await call('PUT', '/api/owner/clubs/DAMYO', { token: owner, body: { pin: 'yeni-ortak' } })).ok, true);
   assert.ok((await signIn('yeni-ortak')).token, 'yönetici ortak şifreyi yenileyince ortak giriş yeniden açılır');
   assert.ok(await isOpen(lead), 'ortak şifre değişince kişisel oturum sürer');
+  const [mine, shared] = [await connect(), await connect()];
+  assert.ok((await ask(mine, 'admin:subscribe', { token: lead })).ok);
+  assert.ok((await ask(shared, 'admin:subscribe', { token: (await signIn('yeni-ortak')).token })).ok);
+  const metas = { mine: 0, shared: 0 };
+  mine.on('admin:meta', () => (metas.mine += 1));
+  shared.on('admin:meta', () => (metas.shared += 1));
   assert.strictEqual((await manage(lead, 'PUT', 'settings', { newPin: 'yeni-ortak-2' })).token, undefined, 'kişisel oturum ortak oturuma dönmez');
+  await until('kişisel panel canlı', async () => metas.mine > 0);
+  assert.strictEqual(metas.shared, 0, 'eski ortak şifreyle açılmış panel canlı yayını almaz');
   await call('POST', '/api/owner/clubs/DAMYO/signout', { token: owner });
   assert.strictEqual(await isOpen(lead), false);
   const again = (await signIn('ada-123', 'ada')).token;

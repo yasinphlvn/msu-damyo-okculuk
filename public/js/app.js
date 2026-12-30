@@ -438,6 +438,7 @@
     if (selectedDisc) {
       els.selectedRuleNote.textContent = selectedDisc.ruleSummary;
     }
+    window.BowLab.showReminder();
 
     els.disciplineCards.querySelectorAll('.disc-card').forEach((btn) => {
       btn.addEventListener('click', () => {
@@ -593,6 +594,11 @@
           renderPendingBar();
           return;
         }
+        // The server has just woken up and is still loading the cards: the end stays queued and goes out by itself
+        if (res.notReady) {
+          renderPendingBar();
+          return;
+        }
         if (!res.ok) {
           next.error = res.error || 'Sunucu kabul etmedi.';
           savePending();
@@ -672,9 +678,9 @@
     });
   }
 
-  function openSummary() {
+  function openSummary({ justFinished = false } = {}) {
     if (!App.athlete) return;
-    window.RoundSummary.open({ athlete: App.athlete, discipline: getCurrentDiscipline(), rankInfo: App.rankInfo });
+    window.RoundSummary.open({ athlete: App.athlete, discipline: getCurrentDiscipline(), rankInfo: App.rankInfo, justFinished });
   }
 
   function onEndSaved(res) {
@@ -703,7 +709,7 @@
     if (res.isPerfectEnd && !replay) FX.showBanner('fx-perfect', 'Mükemmel Seri', sub);
     if (justFinished) {
       (replay || new Promise((done) => setTimeout(done, 1500))).then(() => {
-        if (App.athlete?.isComplete) wipe(openSummary);
+        if (App.athlete?.isComplete) wipe(() => openSummary({ justFinished: true }));
       });
     }
   }
@@ -989,7 +995,7 @@
       });
     });
 
-    window.Honors.renderStrip(disciplines[App.lbDiscipline].bowCode);
+    window.Honors.renderStrip(App.lbDiscipline);
 
     const list = App.leaderboards.boards?.[App.lbMode]?.[App.lbDiscipline] || [];
     const ranked = list.filter((r) => r.rank);
@@ -1356,6 +1362,7 @@
   function onProfileChanged() {
     rejoinWithProfile();
     window.Announcements.sync();
+    window.Attendance.sync();
   }
 
   /** @param {number[]|null} hit Hedefte işaretlendiyse okun yeri */
@@ -1637,14 +1644,16 @@
         els.athleteRankInput.value = '';
         leaveWorkspace();
         window.Announcements.sync();
+        window.Attendance.sync();
       },
     });
 
     window.Announcements.init({ ownershipProof });
+    window.Attendance.init();
     window.Honors.init({
       showToast,
       getDisciplines: () => App.config?.disciplines || {},
-      getBow: () => App.config?.disciplines?.[App.athlete?.disciplineId || App.selectedDiscipline]?.bowCode,
+      getDiscipline: () => App.athlete?.disciplineId || App.selectedDiscipline,
       onChange: () => {
         renderLeaderboard();
         window.ArcheryDuel.render();
@@ -1652,9 +1661,17 @@
     });
     window.RoundSummary.init({ showToast });
     window.SeasonStory.init({ showToast, getDisciplines: () => App.config?.disciplines || {} });
+    window.StoryShare.init({
+      showToast,
+      getDisciplines: () => App.config?.disciplines || {},
+      getName: () => window.ArcheryProfile.getProfile()?.name || App.athlete?.name || '',
+      getClubName: () => App.config?.club?.name || window.Club.code,
+      isSignedIn: () => Boolean(window.ArcheryProfile.getToken()),
+    });
     window.BowLab.init({
       showToast,
       getAthlete: () => App.athlete,
+      getSelectedDiscipline: () => App.selectedDiscipline,
       getDisciplines: () => App.config?.disciplines || {},
       startPlotting: () => {
         window.RoundSummary.close();
@@ -1686,7 +1703,7 @@
       getDisciplineId: () => App.athlete?.disciplineId || App.selectedDiscipline,
       burst: (type) => FX.burst(type),
     });
-    document.querySelectorAll('.show-summary').forEach((btn) => btn.addEventListener('click', () => wipe(openSummary)));
+    document.querySelectorAll('.show-summary').forEach((btn) => btn.addEventListener('click', () => wipe(() => openSummary())));
     window.ArcheryMatch.init({
       getAthlete: () => App.athlete,
       getSocket: () => App.socket,
@@ -1705,7 +1722,6 @@
       getAthlete: () => App.athlete,
       getSocket: () => App.socket,
       getLeaderboards: () => App.leaderboards,
-      getBow: () => App.config.disciplines[App.athlete.disciplineId].bowCode,
       arrowColorClass,
       arrowPosition,
       showToast,
@@ -1731,7 +1747,16 @@
       window.history.replaceState(null, '', `?${params}`);
     }
 
-    if (urlTab === 'admin') {
+    const rollCall = params.get('yoklama');
+    if (rollCall) {
+      params.delete('yoklama'); // sayfa yenilenince süresi dolmuş kod yeniden gönderilmesin
+      window.history.replaceState(null, '', `?${params}`);
+    }
+
+    if (rollCall) {
+      showStep('menu');
+      window.Attendance.fromLink(rollCall);
+    } else if (urlTab === 'admin') {
       window.location.href = window.Club.link('/antrenor');
     } else if (urlCode || urlMode || urlDisc || duelLink) {
       // QR veya davet bağlantısıyla gelen doğrudan ad yazma ekranına geçer
@@ -1742,7 +1767,7 @@
     }
 
     // Cinematic intro: once per visit, replayable from the brand window
-    if (safeStore.get(INTRO_SEEN_KEY, true)) {
+    if (rollCall || safeStore.get(INTRO_SEEN_KEY, true)) {
       els.intro.style.display = 'none';
     } else {
       safeStore.set(INTRO_SEEN_KEY, '1', true);
@@ -1881,6 +1906,7 @@
     window.ArcheryDuel.listen(App.socket);
     window.AthleteClock.listen(App.socket);
     window.Announcements.listen(App.socket);
+    window.Attendance.listen(App.socket);
     setInterval(flushPending, 5000);
 
     App.socket.on('athlete:removed', ({ athleteId, reason }) => {

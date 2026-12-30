@@ -1,6 +1,6 @@
 /* ==========================================================================
-   Yay ve Atış ekranı: atış değerlendirmesi, yay kartı, ayar testleri ve oklar.
-   Kurallar tuning.js içindedir; burası yalnızca gösterir ve kaydeder.
+   Yay ve Atış ekranı: atış değerlendirmesi, yay kartı, ayar testleri, oklar ve bakım.
+   Kurallar tuning.js ve gear-rules.js içindedir; burası yalnızca gösterir ve kaydeder.
    ========================================================================== */
 
 (function () {
@@ -220,8 +220,46 @@
       ${signedIn() && rows.length ? `<button type="button" class="btn-secondary" data-newset="${type}">Yeni ok takımına geçtim</button><p class="profile-hint">Eski atışların silinmez, yalnızca bu karşılaştırma sıfırdan başlar.</p>` : ''}`;
   }
 
+  // ---- Bakım --------------------------------------------------------------------------
+  function careInput(type) {
+    const { care, diary } = window.ArcheryProfile.getTraining();
+    return { type, care: care?.[type], sessions: window.ArcheryProfile.getSessions(), diary };
+  }
+
+  function careHtml() {
+    if (!signedIn()) {
+      return `
+        <p class="lab-lead">Kiriş, ok ve yay bakım tarihlerin profilinde saklanır; attığın oklar kendiliğinden sayılır.</p>
+        <button type="button" class="btn-primary" data-act="login">Giriş Yap veya Kayıt Ol</button>`;
+    }
+    return `${typeChips()}${window.GearCare.paneHtml(careInput(Lab.type))}`;
+  }
+
+  async function saveCare(item, date, message) {
+    try {
+      await window.ArcheryProfile.saveTraining('PUT', `care/${Lab.type}`, { item, date });
+      Lab.opts.showToast(message, 'success');
+      render();
+      showReminder();
+    } catch (err) {
+      Lab.opts.showToast(err.message, 'error');
+    }
+  }
+
+  /** Atış hazırlığı ekranındaki bakım satırı; seçili kategorinin yayına göre */
+  function showReminder() {
+    if (!Lab.opts) return;
+    const box = $('setup-care');
+    // Profil gelmeden "kontrol edilmedi" denmesin
+    const note = window.ArcheryProfile.getProfile() ? window.GearCare.reminder(careInput(T.bowTypeOf(Lab.opts.getSelectedDiscipline()))) : null;
+    box.classList.toggle('hidden', !note);
+    if (!note) return;
+    box.classList.toggle('is-due', note.due);
+    box.innerHTML = `<strong>${note.title}</strong><small>${note.body}</small>`;
+  }
+
   // ---- Ekran -----------------------------------------------------------------------
-  const PANES = { review: reviewHtml, card: cardHtml, tests: testsHtml, arrows: arrowsHtml };
+  const PANES = { review: reviewHtml, card: cardHtml, tests: testsHtml, arrows: arrowsHtml, care: careHtml };
 
   function render() {
     document.querySelectorAll('#bow-lab .lab-tabs [data-lab]').forEach((b) => {
@@ -241,7 +279,8 @@
 
   async function open(tab) {
     const athlete = Lab.opts.getAthlete();
-    if (athlete) Lab.type = T.bowTypeOf(athlete.disciplineId);
+    const discipline = athlete?.disciplineId || (tab === 'care' && Lab.opts.getSelectedDiscipline());
+    if (discipline) Lab.type = T.bowTypeOf(discipline);
     Lab.source = '';
     Lab.test = '';
     Lab.answers = {};
@@ -301,6 +340,7 @@
     if (btn.id === 'bow-lab-close') close();
     else if (d.lab) show(d.lab);
     else if (d.act) ACTIONS[d.act]();
+    else if (d.care) saveCare(d.care, window.TrainingRules.dayOf(Date.now()), 'Bakım kaydedildi.');
     else if (d.revert) revert(d.revert);
     else if (d.arrowdisc) {
       Lab.arrowDiscipline = d.arrowdisc;
@@ -350,6 +390,11 @@
     });
     $('bow-lab').addEventListener('submit', (e) => {
       e.preventDefault();
+      const { careItem } = e.target.dataset;
+      if (careItem) {
+        const date = e.target.elements.date.value;
+        return saveCare(careItem, date, date ? 'Bakım kaydedildi.' : 'Bakım tarihi silindi.');
+      }
       saveCard(readForm(), 'Yay kartın kaydedildi.');
     });
     document.addEventListener('keydown', (e) => {
@@ -358,5 +403,5 @@
     document.querySelectorAll('.open-bow-lab').forEach((b) => b.addEventListener('click', () => open(b.dataset.lab)));
   }
 
-  window.BowLab = { init, open };
+  window.BowLab = { init, open, showReminder };
 })();

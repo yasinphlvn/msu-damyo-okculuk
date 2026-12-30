@@ -119,6 +119,7 @@
 
   // ---- Giriş ekranındaki kutu ---------------------------------------------
   function renderEntryBox() {
+    window.BowLab?.showReminder();
     renderOwnPhoto();
     const signedIn = Boolean(Profile.token);
     const p = Profile.data?.profile;
@@ -560,7 +561,13 @@
     getToken: () => Profile.token,
     getProfile: () => Profile.data?.profile || null,
     getSessions: () => Profile.data?.stats?.sessions || [],
+    /** Kod verilirse yoklamaya girer, verilmezse bugünkü durumu getirir. */
+    async attendance(code, onWait = () => {}) {
+      const { attendance } = await apiWhenReady(code ? 'POST' : 'GET', '/api/profile/attendance', code ? { code } : undefined, onWait);
+      return attendance;
+    },
     getBows: () => Profile.data?.bows || {},
+    getMoment: (query) => api('GET', `/api/profile/moment?${new URLSearchParams(query)}`),
     getSeason: (id) => api('GET', `/api/profile/season?id=${encodeURIComponent(id)}`),
     async saveBow(type, body) {
       const { bows } = await api('PUT', `/api/profile/bows/${type}`, body);

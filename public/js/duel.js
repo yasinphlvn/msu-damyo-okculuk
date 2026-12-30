@@ -148,7 +148,7 @@
         <p>Kendi kategorinden bir rakip seç, meydan oku. Oklarınız iki telefonda aynı anda açılır. Düello puanları skor kartını ve sıralamayı etkilemez.</p>
         ${duel ? `<button type="button" class="btn-primary btn-crimson" data-duel="open">${escapeHtml(duel.opponent.name)} ile düelloya dön</button>` : outgoingHtml()}
       </div>
-      ${window.Honors.beltHtml(D.opts.getBow())}
+      ${window.Honors.beltHtml(D.opts.getAthlete().disciplineId)}
       <div class="panel-card">
         <h3 class="form-section-label">Çevrimiçi Rakipler</h3>
         ${list ? `<ul class="duel-list">${list}</ul>` : '<div class="empty-state">Kategorinde şu an çevrimiçi rakip yok. Aşağıdan bağlantı göndererek rakibini çağırabilirsin.</div>'}
@@ -384,11 +384,12 @@
     box.innerHTML = `
       <div class="duel-rays" aria-hidden="true"></div>
       <div class="duel-result-card" role="status">
-        ${won && duel.belt ? window.Honors.beltArt(D.opts.getBow()) : `<div class="duel-trophy" aria-hidden="true">${won ? '🏆' : '🛡️'}</div>`}
+        ${won && duel.belt ? window.Honors.beltArt(duel.disciplineId) : `<div class="duel-trophy" aria-hidden="true">${won ? '🏆' : '🛡️'}</div>`}
         <h2>${won ? 'ZAFER!' : 'BU KEZ OLMADI'}</h2>
         <p>${duel.ghost ? Ghost.resultText(duel) : duel.forfeit ? (won ? `${escapeHtml(duel.opponent.name)} düellodan çekildi.` : 'Düellodan çekildin.') : won ? `${escapeHtml(duel.opponent.name)} karşısında kazandın.` : `${escapeHtml(duel.opponent.name)} kazandı. Rövanş senin hakkın!`}</p>
         <div class="duel-final"><b>${duel.score.me}</b><span>-</span><b>${duel.score.opponent}</b></div>
         ${duel.belt ? `<div class="duel-belt">${icon('belt')} ${beltResult(duel)}</div>` : ''}
+        <div id="duel-moment"></div>
         <div id="duel-rematch-state"></div>
         ${duel.ghost
           ? `<button type="button" class="btn-primary btn-crimson" data-duel="ghost-start" data-kind="${duel.ghost.kind}">Yeniden Yarış</button>`
@@ -400,6 +401,7 @@
       D.opts.burst('PERFECT');
       setTimeout(() => D.openId === duel.id && D.opts.burst('PERFECT'), 700);
       navigator.vibrate?.([100, 60, 100, 60, 320]);
+      if (duel.belt) window.StoryShare.offer({ belt: duel.disciplineId }, $('duel-moment'));
     } else {
       window.ArcherySound.playDuelLoss();
     }

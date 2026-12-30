@@ -18,17 +18,21 @@
     "test:daily": "node scripts/daily-test.js",
     "test:clock": "node scripts/clock-test.js",
     "test:tuning": "node scripts/tuning-test.js",
+    "test:gear": "node scripts/gear-test.js",
+    "test:weekly": "node scripts/weekly-test.js",
     "test:training": "node scripts/training-test.js",
     "test:penalty": "node scripts/penalty-test.js",
     "test:photos": "node scripts/photo-test.js",
     "test:announcements": "node scripts/announcement-test.js",
+    "test:attendance": "node scripts/attendance-test.js",
     "test:honors": "node scripts/honors-test.js",
     "test:ghost": "node scripts/ghost-test.js",
     "test:season": "node scripts/season-test.js",
     "test:clubs": "node scripts/clubs-test.js",
     "test:coaches": "node scripts/coaches-test.js",
     "test:pressure": "node scripts/pressure-test.js",
-    "test:phones": "node scripts/old-phone-test.js"
+    "test:phones": "node scripts/old-phone-test.js",
+    "test:restart": "node scripts/restart-test.js"
   },
   "engines": {
     "node": ">=18.0.0"

@@ -24,8 +24,10 @@
   <link rel="stylesheet" href="/css/penalty.css" />
   <link rel="stylesheet" href="/css/profile-photo.css" />
   <link rel="stylesheet" href="/css/announcements.css" />
+  <link rel="stylesheet" href="/css/attendance.css" />
   <link rel="stylesheet" href="/css/honors.css" />
   <link rel="stylesheet" href="/css/season-story.css" />
+  <link rel="stylesheet" href="/css/story-share.css" />
   <link rel="stylesheet" href="/css/club.css" />
   <link rel="stylesheet" href="/css/pressure.css" />
   <link rel="apple-touch-icon" href="/img/icon-192.png" />
@@ -103,6 +105,8 @@
           </button>
         </div>
 
+        <button type="button" id="menu-attendance" class="menu-attendance hidden"></button>
+
         <button type="button" id="menu-honors" class="menu-honors hidden" data-honors="open"></button>
 
         <div id="profile-guest-box" class="menu-profile">
@@ -149,6 +153,7 @@
             </div>
           </div>
 
+          <button type="button" id="setup-care" class="care-strip open-bow-lab hidden" data-lab="care"></button>
           <div class="form-section-label">Oturum türü</div>
           <div class="mode-switch-bar" id="setup-mode">
             <button type="button" class="mode-switch-btn active" data-mode="competition">Müsabaka</button>
@@ -517,6 +522,7 @@
           <button type="button" class="btn-secondary open-bow-lab" data-lab="card">Yay Kartım</button>
           <button type="button" class="btn-secondary open-bow-lab" data-lab="tests">Ayar Testleri</button>
           <button type="button" class="btn-secondary open-bow-lab" data-lab="arrows">Oklarım</button>
+          <button type="button" class="btn-secondary open-bow-lab" data-lab="care">Malzeme Bakımı</button>
           <button type="button" class="btn-secondary open-training-lab" data-tl="plan">Haftalık Planım</button>
           <button type="button" class="btn-secondary open-training-lab" data-tl="growth">Gelişim Analizi</button>
           <button type="button" class="btn-secondary open-training-lab" data-tl="load">Yük ve Yorgunluk</button>
@@ -688,6 +694,7 @@
         <button type="button" class="filter-tab" data-lab="card">Yay Kartım</button>
         <button type="button" class="filter-tab" data-lab="tests">Ayar Testleri</button>
         <button type="button" class="filter-tab" data-lab="arrows">Oklarım</button>
+        <button type="button" class="filter-tab" data-lab="care">Bakım</button>
       </div>
       <div id="bow-lab-pane"></div>
     </div>
@@ -739,6 +746,16 @@
     </div>
   </div>
 
+  <div id="attendance" class="bow-lab hidden" role="dialog" aria-modal="true" aria-labelledby="attendance-title">
+    <div class="lab-body">
+      <div class="lab-head">
+        <h2 id="attendance-title">Yoklama</h2>
+        <button type="button" id="attendance-close" class="icon-btn" data-att="close" aria-label="Kapat">✕</button>
+      </div>
+      <div id="attendance-body"></div>
+    </div>
+  </div>
+
   <div id="honors-view" class="bow-lab hidden" role="dialog" aria-modal="true" aria-labelledby="honors-title">
     <div class="lab-body">
       <div class="lab-head">
@@ -759,6 +776,14 @@
       <button type="button" id="ss-prev" class="btn-secondary" data-ss="prev">Geri</button>
       <button type="button" id="ss-next" class="btn-primary" data-ss="next">Devam</button>
     </div>
+  </div>
+
+  <div id="card-moment" class="card-moment hidden" role="dialog" aria-modal="true" aria-labelledby="card-moment-title">
+    <div class="ss-top">
+      <h2 id="card-moment-title"></h2>
+      <button type="button" id="card-moment-close" class="icon-btn" aria-label="Kapat">✕</button>
+    </div>
+    <div id="card-moment-body" class="ss-cards"></div>
   </div>
 
   <div id="clock-full" class="sc-full hidden" role="dialog" aria-modal="true" aria-label="Resmî atış süresi">
@@ -786,9 +811,14 @@
   <script src="/js/duel.js"></script>
   <script src="/js/poster.js"></script>
   <script src="/js/round-summary.js"></script>
+  <script src="/js/story-cards.js"></script>
+  <script src="/js/card-video.js"></script>
+  <script src="/js/story-share.js"></script>
   <script src="/js/season-story.js"></script>
   <script src="/js/tuning.js"></script>
   <script src="/js/training-rules.js"></script>
+  <script src="/js/gear-rules.js"></script>
+  <script src="/js/gear-care.js"></script>
   <script src="/js/insights.js"></script>
   <script src="/js/pressure-rules.js"></script>
   <script src="/js/score-forecast.js"></script>
@@ -798,6 +828,7 @@
   <script src="/js/training-lab.js"></script>
   <script src="/js/pressure.js"></script>
   <script src="/js/announcements.js"></script>
+  <script src="/js/attendance.js"></script>
   <script src="/js/app.js"></script>
 </body>
 </html>
