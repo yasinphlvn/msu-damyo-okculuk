@@ -1649,6 +1649,7 @@
       },
     });
     window.RoundSummary.init({ showToast });
+    window.SeasonStory.init({ showToast, getDisciplines: () => App.config?.disciplines || {} });
     window.BowLab.init({
       showToast,
       getAthlete: () => App.athlete,

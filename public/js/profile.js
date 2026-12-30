@@ -524,6 +524,7 @@
     getProfile: () => Profile.data?.profile || null,
     getSessions: () => Profile.data?.stats?.sessions || [],
     getBows: () => Profile.data?.bows || {},
+    getSeason: (id) => api('GET', `/api/profile/season?id=${encodeURIComponent(id)}`),
     async saveBow(type, body) {
       const { bows } = await api('PUT', `/api/profile/bows/${type}`, body);
       Profile.data.bows = bows;
