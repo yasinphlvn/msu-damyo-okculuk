@@ -10,7 +10,7 @@ const { spawn } = require('child_process');
 const G = require('../public/js/gear-rules');
 const R = require('../public/js/training-rules');
 
-const PORT = 3971;
+const PORT = 3969;
 const BASE = `http://localhost:${PORT}`;
 const TMP = fs.mkdtempSync(path.join(os.tmpdir(), 'okculuk-gear-'));
 const DAY = 24 * 60 * 60 * 1000;
