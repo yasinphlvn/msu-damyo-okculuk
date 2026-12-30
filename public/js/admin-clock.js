@@ -9,7 +9,7 @@
   const V = window.BracketView;
   const $ = (id) => document.getElementById(id);
 
-  const C = { opts: null, socket: null, data: { range: null, duels: [], perArrowSec: 30, collectSec: 90, breakOn: false }, brackets: [], buttons: '', views: [] };
+  const C = { opts: null, socket: null, data: { range: null, duels: [], training: [], perArrowSec: 30, collectSec: 90, breakOn: false }, brackets: [], buttons: '', views: [] };
   const form = { kind: 'qualification', venue: 'indoor', groups: '1', shootOff: '0', perArrow: '30', auto: '1', breakOn: '0' };
 
   const liveMatches = () =>
@@ -121,6 +121,7 @@
     C.control.set(C.data.range);
     const shown = Clock.pickPublic(C.data);
     C.views.forEach((view) => view.set(shown));
+    C.board.update(C.data, shown);
   }
 
   function renderProjectorStrip() {
@@ -135,6 +136,7 @@
 
   function init(opts) {
     C.opts = opts;
+    C.board = window.RangeBoard.create($('proj-clock-board'));
     C.control = Clock.follow({ render: renderButtons, onSignal: signal });
     const stages = [Clock.stage($('clock-preview')), Clock.stage($('proj-clock-stage')), Clock.strip($('proj-strip'))];
     C.views = stages.map((render) => Clock.follow({ render }));
@@ -184,6 +186,7 @@
       C.socket = socket;
       Clock.sync(socket);
       socket.on('connect', () => socket.emit('clock:watch'));
+      socket.on('clock:board', (tables) => C.board.setTables(tables));
       socket.on('clock:public', (data) => {
         // Seri kendiliğinden ilerlerse formdaki sıra numarası da ilerler
         if (data.range && data.range.id !== C.data.range?.id && data.range.kind === form.kind) $('clock-end').value = Math.min(99, data.range.end + 1);

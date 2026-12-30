@@ -2267,4 +2267,9 @@ window.OKZAR_EN = {
   'atış günü': 'shooting days',
   'En iyi tur / {}': 'Best round / {}',
   'En iyi seri / {}': 'Best end / {}',
+  'Antrenmana giren herkes aynı süreyle atar. 1. seriden başlatınca süre ekranındaki tablo sıfırdan sayar; sporcuların kayıtları silinmez.': 'Everyone in practice shoots on the same clock. Starting from end 1 resets the table on the clock screen; athletes keep their records.',
+  'Ortak Antrenman, {}': 'Group Practice, {}',
+  'Antrenman, {}': 'Practice, {}',
+  'Antrenörün başlattığı ortak süre sürüyor.': "The coach's shared clock is running.",
+  'Son seri': 'Last end',
 };
