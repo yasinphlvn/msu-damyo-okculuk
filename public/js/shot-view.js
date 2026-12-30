@@ -136,6 +136,76 @@
       ${result.missing.length ? `<h3 class="form-section-label lab-gap">Analizi derinleştirmek için</h3><ul class="phase-tips">${result.missing.map((m) => `<li>${escapeHtml(m)}</li>`).join('')}</ul>` : ''}`;
   }
 
+  // ---- Yarışma tahmini ----------------------------------------------------------
+  const RING_NAME = { 9: "9'lar", 8: "8'ler", 7: "7'ler", low: '6 ve altı', miss: 'Iskalar' };
+  const PHASE = {
+    start: (gap, n) => ['Turun başında', `İlk serilerin ok başına ${gap} puan daha düşük (${n} uzun oturum).`],
+    middle: (gap, n) => ['Turun ortasında', `Orta serilerin ok başına ${gap} puan daha düşük (${n} uzun oturum).`],
+    end: (gap, n) => ['Turun sonunda', `Son serilerin ok başına ${gap} puan daha düşük (${n} uzun oturum).`],
+  };
+  const SIDE = { left: 'Hedefin sol yarısında', right: 'Hedefin sağ yarısında', top: 'Hedefin üst yarısında', bottom: 'Hedefin alt yarısında' };
+
+  /** Aralık şeridi: hesaba giren her oturumun tam tura oranlanmış puanı üstünde durur */
+  function rangeSvg(f, discipline) {
+    const W = 320;
+    const dots = f.used.map((s) => ({ score: Math.round((s.totalScore / s.arrowsShot) * discipline.maxArrows), competition: s.mode === 'competition' }));
+    const all = [f.low, f.high, ...dots.map((d) => d.score)];
+    const pad = Math.max(4, (Math.max(...all) - Math.min(...all)) * 0.08);
+    const from = Math.min(...all) - pad;
+    const x = (v) => (10 + ((v - from) / (Math.max(...all) + pad - from)) * (W - 20)).toFixed(1);
+    return `
+      <svg class="trend-chart range-chart" viewBox="0 0 ${W} 44" role="img" aria-label="Beklenen aralık ${f.low} - ${f.high}, son ${dots.length} oturumun puanları ${Math.min(...dots.map((d) => d.score))} ile ${Math.max(...dots.map((d) => d.score))} arasında">
+        <path class="trend-grid" d="M10 22H${W - 10}"/>
+        <rect class="range-band" x="${x(f.low)}" y="8" width="${Math.max(2, x(f.high) - x(f.low)).toFixed(1)}" height="28" rx="2"/>
+        ${dots.map((d) => `<circle class="${d.competition ? 'is-competition' : ''}" cx="${x(d.score)}" cy="22" r="4"><title>${d.score}</title></circle>`).join('')}
+      </svg>
+      <p class="trend-legend"><span>Antrenman</span>${dots.some((d) => d.competition) ? '<span class="is-competition">Müsabaka</span>' : ''}</p>`;
+  }
+
+  function lossHtml({ rings, phase, side }, discipline) {
+    if (!rings) return '<p class="lab-lead">Bu oturumlarda kaybedilen puan yok.</p>';
+    const { top } = rings;
+    const notes = [];
+    if (PHASE[phase.kind]) notes.push(PHASE[phase.kind](T.trNumber(phase.extra, 2), phase.sessions));
+    else if (phase.kind === 'even') notes.push(['Turun her bölümünde benzer', 'Baş, orta ve son seriler arasında belirgin bir fark yok.']);
+    if (SIDE[side.kind]) notes.push([SIDE[side.kind], `Yeri işaretli oklarda kaybın %${Math.round(side.share * 100)} kadarı bu yarıda (${side.sessions} oturum).`]);
+    else if (side.kind === 'even') notes.push(['Hedefin her yanında benzer', 'Kayıp belirli bir yöne toplanmıyor.']);
+    const missing = [];
+    if (phase.kind === 'waiting') missing.push(`Turun hangi bölümünde kaybettiğin için en az 10 serilik ${phase.needed} oturum daha gerekir.`);
+    if (side.kind === 'waiting') missing.push(`Hedefin hangi yanında kaybettiğin için en az ${side.minArrows} okun yerini işaretlediğin ${side.needed} oturum daha gerekir.`);
+    return `
+      <p class="lab-lead">Tam turda ortalama ${Math.round(rings.lost)} puan kaybediyorsun. En büyük pay: <strong>${RING_NAME[top.key]}</strong>.</p>
+      <ul class="loss-rows">${rings.rows.map((r) => `
+        <li class="${r === top ? 'is-top' : ''}">
+          <span>${RING_NAME[r.key]}</span>
+          <i><em style="width:${Math.max(1, Math.round((r.lost / top.lost) * 100))}%"></em></i>
+          <b>${T.trNumber(r.lost, r.lost < 9.5 ? 1 : 0)} puan</b>
+          <small>${T.trNumber(r.arrows, r.arrows < 9.5 ? 1 : 0)} ok</small>
+        </li>`).join('')}</ul>
+      <p class="profile-hint">${discipline.maxArrows} okluk tam tura oranlanmıştır.</p>
+      ${notes.length ? `<ul class="lab-findings lab-gap">${notes.map(([title, body]) => `<li><strong>${title}</strong>${body}</li>`).join('')}</ul>` : ''}
+      ${missing.length ? `<ul class="phase-tips lab-gap">${missing.map((m) => `<li>${m}</li>`).join('')}</ul>` : ''}`;
+  }
+
+  /** f: ScoreForecast.predict çıktısı, trend: Insights.analyze(...).trend.kind */
+  function forecastHtml(f, discipline, trend) {
+    if (f.low === undefined) {
+      return `<p class="lab-lead">Hesap için son ${window.ScoreForecast.WINDOW_DAYS} günde bu kategoride en az ${f.minArrows} okluk ${f.needed} oturum gerekir. Şu an ${f.sessions} tane var.</p>`;
+    }
+    return `
+      <h3 class="form-section-label">Beklenen yarışma puanın</h3>
+      <p class="score-range is-big"><b>${f.low} - ${f.high}</b> <span>/ ${discipline.maxScore}</span></p>
+      ${rangeSvg(f, discipline)}
+      <p class="lab-lead">Son ${f.sessions} oturumuna göre, benzer koşullarda her 5 müsabakanın yaklaşık 4'ünde bu aralıkta kalman beklenir. En olası puan ${f.middle} civarı.</p>
+      ${f.gap > 0 ? `<p class="lab-lead">Müsabakada antrenmandan ok başına ${T.trNumber(f.gap, 2)} puan düşük atıyorsun; aralık buna göre düzeltildi.</p>` : ''}
+      ${f.gap < 0 ? `<p class="lab-lead">Müsabakada antrenmandan ok başına ${T.trNumber(-f.gap, 2)} puan yüksek atıyorsun; aralık buna göre düzeltildi.</p>` : ''}
+      ${trend === 'up' ? '<p class="lab-lead">Ortalaman yükseliyor. Hesap eski oturumlarını da saydığı için gerçek puanın aralığın üst yanına yakın olabilir.</p>' : ''}
+      ${trend === 'down' ? '<p class="lab-lead">Ortalaman düşüyor. Hesap eski oturumlarını da saydığı için gerçek puanın aralığın alt yanına yakın olabilir.</p>' : ''}
+      <p class="profile-hint">${f.track ? `Aynı hesap geçmişinde denendi: son ${f.track.checked} tam turunun ${f.track.inside} tanesi önceden verilecek aralığın içindeydi.` : 'Tam tur attıkça tahminin sende ne kadar tuttuğu da burada görünecek.'}</p>
+      <h3 class="form-section-label lab-gap">Puan en çok nerede kayboluyor?</h3>
+      ${lossHtml(f.losses, discipline)}`;
+  }
+
   // ---- Numaralı oklar ---------------------------------------------------------
   /** Aynı ok takımıyla atılan serilerden ok karnesi */
   function arrowRows(sessions, disciplineId, bow) {
@@ -175,5 +245,5 @@
       </ul>`;
   }
 
-  window.ShotView = { dateText, groupHtml, findingsHtml, historyHtml, arrowRows, arrowsHtml, insightsHtml };
+  window.ShotView = { dateText, groupHtml, findingsHtml, historyHtml, arrowRows, arrowsHtml, insightsHtml, forecastHtml };
 })();

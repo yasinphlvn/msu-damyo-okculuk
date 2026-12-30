@@ -74,7 +74,7 @@
     if (!event) return '<p class="lab-lead">Kayıtlı müsabaka yok.</p>';
     const discipline = V.opts.getDisciplines()[event.disciplineId];
     const left = R.daysUntil(event.date, Date.now());
-    const range = R.forecast(sessions, discipline, Date.now());
+    const range = window.ScoreForecast.predict({ sessions, discipline, now: Date.now() });
     return `<p class="lab-lead"><strong>${escapeHtml(event.name)}</strong>, ${left >= 0 ? `${left} gün kaldı` : 'geçti'}, ${escapeHtml(discipline.shortName)}.
       ${event.target ? `Hedefi ${event.target}.` : ''} ${range.low !== undefined ? `Son atışlarına göre beklenen aralık ${range.low} - ${range.high}.` : 'Puan aralığı için yeterli oturum yok.'}</p>`;
   }
@@ -122,9 +122,10 @@
     const section = (key, title, body) => `<details class="cv-section" data-key="${key}" ${openNow[key] ? 'open' : ''}><summary>${title}</summary>${body}</details>`;
     // Sporcunun en son attığı kategori
     const growth = V.opts.getDisciplines()[V.data.athlete.sessions[0]?.disciplineId];
-    const growthHtml = growth
-      ? `<p class="profile-hint">${escapeHtml(growth.name)}</p>${window.ShotView.insightsHtml(window.Insights.analyze({ sessions: V.data.athlete.sessions, discipline: growth, bow: V.data.athlete.bows[T.bowTypeOf(growth.id)], now: Date.now() }), growth)}`
-      : '<p class="lab-lead">Henüz oturum yok.</p>';
+    const analysis = growth && window.Insights.analyze({ sessions: V.data.athlete.sessions, discipline: growth, bow: V.data.athlete.bows[T.bowTypeOf(growth.id)], now: Date.now() });
+    const ofGrowth = (html) => (growth ? `<p class="profile-hint">${escapeHtml(growth.name)}</p>${html()}` : '<p class="lab-lead">Henüz oturum yok.</p>');
+    const growthHtml = ofGrowth(() => window.ShotView.insightsHtml(analysis, growth));
+    const forecastHtml = ofGrowth(() => window.ShotView.forecastHtml(window.ScoreForecast.predict({ sessions: V.data.athlete.sessions, discipline: growth, now: Date.now() }), growth, analysis.trend.kind));
     $('cv-title').textContent = V.data.athlete.name;
     $('cv-body').innerHTML = [
       section('review', 'Atış değerlendirmesi', reviewHtml(review)),
@@ -132,6 +133,7 @@
       section('plan', 'Haftalık plan', planHtml(type)),
       section('load', 'Ok yükü', loadHtml()),
       section('event', 'Müsabaka', eventHtml()),
+      section('forecast', 'Yarışma tahmini', forecastHtml),
       section('bow', 'Yay ayarı geçmişi', window.ShotView.historyHtml({ bow, type, sessions: plotted(), disciplines: V.opts.getDisciplines() }) || '<p class="lab-lead">Kayıtlı ayar değişikliği yok.</p>'),
       section('arrows', 'Numaralı oklar', rows.length ? window.ShotView.arrowsHtml(rows, arrowDiscipline) : '<p class="lab-lead">Yeterli numaralı atış yok.</p>'),
     ].join('');

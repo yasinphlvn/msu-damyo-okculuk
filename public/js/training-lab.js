@@ -1,5 +1,5 @@
 /* ==========================================================================
-   Antrenmanım ekranı: haftalık plan, gelişim, yük ve yorgunluk, müsabaka hazırlığı.
+   Antrenmanım ekranı: haftalık plan, gelişim, yük ve yorgunluk, müsabaka hazırlığı, yarışma tahmini.
    Kurallar training-rules.js içindedir; burası yalnızca gösterir ve kaydeder.
    ========================================================================== */
 
@@ -68,12 +68,36 @@
     const ids = [...new Set(sessions().map((s) => s.disciplineId))].filter((id) => disciplines[id]);
     if (ids.length === 0) return '<p class="lab-lead">Gelişim analizi için önce birkaç oturum atman gerekir.</p>';
     const id = ids.includes(Lab.growth) ? Lab.growth : ids[0]; // en son atılan kategori başta
+    return `${categoryChips(ids, id)}${window.ShotView.insightsHtml(analysisOf(disciplines[id]), disciplines[id])}`;
+  }
+
+  function analysisOf(discipline) {
+    const bow = window.ArcheryProfile.getBows()[window.Tuning.bowTypeOf(discipline.id)] || null;
+    return window.Insights.analyze({ sessions: sessions(), discipline, bow, now: Date.now() });
+  }
+
+  function categoryChips(ids, chosen) {
+    if (ids.length < 2) return '';
+    const names = Lab.opts.getDisciplines();
+    return `<div class="chip-row lab-types">${ids.map((d) => `<button type="button" class="chip-btn ${d === chosen ? 'active' : ''}" aria-pressed="${d === chosen}" data-growth="${d}">${escapeHtml(names[d].shortName)}</button>`).join('')}</div>`;
+  }
+
+  // ---- Yarışma tahmini ------------------------------------------------------------
+  const forecastOf = (discipline) => window.ScoreForecast.predict({ sessions: sessions(), discipline, now: Date.now() });
+
+  function forecastHtml() {
+    const disciplines = Lab.opts.getDisciplines();
+    const { event } = training();
+    const next = event && R.daysUntil(event.date, Date.now()) >= 0 ? event : null;
+    const ids = [...new Set([...(next ? [next.disciplineId] : []), ...sessions().map((s) => s.disciplineId)])].filter((id) => disciplines[id]);
+    if (ids.length === 0) return '<p class="lab-lead">Yarışma tahmini için önce birkaç oturum atman gerekir.</p>';
+    const id = ids.includes(Lab.growth) ? Lab.growth : ids[0]; // yaklaşan müsabakanın kategorisi başta
     const discipline = disciplines[id];
-    const bow = window.ArcheryProfile.getBows()[window.Tuning.bowTypeOf(id)] || null;
-    const result = window.Insights.analyze({ sessions: sessions(), discipline, bow, now: Date.now() });
+    const result = forecastOf(discipline);
     return `
-      ${ids.length > 1 ? `<div class="chip-row lab-types">${ids.map((d) => `<button type="button" class="chip-btn ${d === id ? 'active' : ''}" aria-pressed="${d === id}" data-growth="${d}">${escapeHtml(disciplines[d].shortName)}</button>`).join('')}</div>` : ''}
-      ${window.ShotView.insightsHtml(result, discipline)}`;
+      ${categoryChips(ids, id)}
+      ${window.ShotView.forecastHtml(result, discipline, analysisOf(discipline).trend.kind)}
+      ${result.low !== undefined ? '<button type="button" class="btn-secondary lab-gap" data-tl="growth">Bu kaybı azaltacak adımlar</button>' : ''}`;
   }
 
   // ---- Yük ------------------------------------------------------------------------
@@ -151,7 +175,7 @@
     const discipline = Lab.opts.getDisciplines()[event.disciplineId];
     const left = R.daysUntil(event.date, now);
     const phase = R.eventPhase(left);
-    const range = R.forecast(sessions(), discipline, now);
+    const range = forecastOf(discipline);
     const done = R.rehearsals(sessions(), discipline, now);
     return `
       <section class="event-head">
@@ -166,9 +190,10 @@
         <h3 class="form-section-label">Gerçekçi puan aralığın</h3>
         ${range.low !== undefined
           ? `<p class="score-range"><b>${range.low} - ${range.high}</b> <span>/ ${discipline.maxScore}</span></p>
-             <p class="lab-lead">Son ${range.sessions} oturumuna göre, benzer koşullarda her 5 müsabakanın yaklaşık 4'ünde bu aralıkta kalman beklenir. ${escapeHtml(targetText(event.target, range))}</p>`
+             <p class="lab-lead">Son ${range.sessions} oturumuna göre, benzer koşullarda her 5 müsabakanın yaklaşık 4'ünde bu aralıkta kalman beklenir. ${escapeHtml(targetText(event.target, range))}</p>
+             <button type="button" class="btn-secondary" data-act="event-forecast">Puanın nerede kaybolduğunu gör</button>`
           : `<p class="lab-lead">Hesap için son 60 günde bu kategoride en az ${range.minArrows} okluk ${range.needed} oturum gerekir. Şu an ${range.sessions} tane var.</p>`}
-        <h3 class="form-section-label">Prova</h3>
+        <h3 class="form-section-label lab-gap">Prova</h3>
         <p class="lab-lead">Son 30 günde ${done ? `${done} tam prova attın.` : 'tam prova atmadın.'} Prova ${discipline.officialEnds} seri, ${discipline.maxArrows} oktur.</p>
         <button type="button" class="btn-primary" data-act="rehearse">Provayı hazırla</button>` : ''}
       <div class="lab-links lab-gap">
@@ -178,7 +203,7 @@
   }
 
   // ---- Ekran ------------------------------------------------------------------------
-  const PANES = { plan: planHtml, growth: growthHtml, load: loadHtml, event: eventHtml };
+  const PANES = { plan: planHtml, growth: growthHtml, load: loadHtml, event: eventHtml, forecast: forecastHtml };
 
   function render() {
     document.querySelectorAll('#training-lab .lab-tabs [data-tl]').forEach((b) => {
@@ -249,6 +274,10 @@
     },
     'delete-event': () => {
       if (confirm('Müsabaka silinsin mi?')) save('DELETE', 'event', undefined, 'Müsabaka silindi.');
+    },
+    'event-forecast': () => {
+      Lab.growth = training().event.disciplineId;
+      show('forecast');
     },
     rehearse() {
       close();
