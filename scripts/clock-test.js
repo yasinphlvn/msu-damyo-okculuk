@@ -315,7 +315,9 @@ async function network() {
     await until(() => shown && ali.clock && ece.clock, 'ilk durum');
 
     const command = (data) => screen.timeout(5000).emitWithAck('clock:admin', data);
-    assert.match((await command({ action: 'start', kind: 'match' })).error, /Yetkisiz/);
+    const refused = await command({ action: 'start', kind: 'match' });
+    assert.match(refused.error, /Yetkisiz/);
+    assert.strictEqual(refused.unauthorized, true, 'Perde sayfası yeniden giriş ister');
     assert.ok((await command({ token, action: 'start', kind: 'qualification', venue: 'indoor' })).ok);
     await until(() => shown.range && ali.clock.main, 'perde ve telefon');
     assert.strictEqual(shown.range.id, ali.clock.main.id);
