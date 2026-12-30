@@ -1,7 +1,7 @@
 /* ==========================================================================
-   Sezon Hikâyesi: dokunarak ilerleyen kısa sezon özeti ve paylaşım görseli.
+   Sezon Hikâyesi: dokunarak ilerleyen kısa sezon özeti ve paylaşım kartları.
    Hesap sunucudadır (lib/season-story.js); verisi olmayan sayfa hiç çıkmaz.
-   Rakibin adı yalnızca ekranda görünür, paylaşılan görsele yazılmaz.
+   Rakibin adı yalnızca ekranda görünür, paylaşılan karta yazılmaz.
    ========================================================================== */
 
 (function () {
@@ -11,7 +11,7 @@
   const $ = (id) => document.getElementById(id);
   const AWARDS = { bestEnd: 'En iyi seri', improved: 'En çok gelişen', duels: 'En çok düello kazanan' };
 
-  const S = { opts: null, name: '', seasons: [], story: null, slides: [], at: 0, poster: null, posterUrl: '', request: 0, returnFocus: null };
+  const S = { opts: null, name: '', seasons: [], story: null, slides: [], at: 0, cards: null, request: 0, returnFocus: null };
 
   const isOpen = () => !$('season-story').classList.contains('hidden');
   const disciplineName = (id) => S.opts.getDisciplines()[id]?.shortName || '';
@@ -118,84 +118,35 @@
       ${awards.length ? `<h3>Haftanın Okçusu</h3>${statsHtml(awards.map((a) => [AWARDS[a.kind], `${a.count} kez`]))}` : ''}`;
   }
 
-  function shareSlide({ canShare }) {
+  /** Kazanılan unvanlar yanar, kalanlar nasıl kazanıldığını söyler */
+  function titlesSlide({ titles }) {
+    const { TITLES } = window.StoryCards;
+    const [main] = titles;
+    const emblem = (id, isEarned) => `<svg viewBox="0 0 100 100" aria-hidden="true" style="color:${isEarned ? TITLES[id].color : '#64718d'}"><path d="${TITLES[id].path}"/></svg>`;
+    const earned = new Set(titles.map((t) => t.id));
+    const rest = Object.keys(TITLES).filter((id) => id !== main?.id).sort((a, b) => earned.has(b) - earned.has(a));
     return `
-      <img id="ss-poster" class="ss-poster" alt="Sezon özeti görseli" width="1080" height="1350">
-      ${canShare ? `<button type="button" class="btn-primary btn-hero" data-ss="share">${icon('share')} Hikâyemi Paylaş</button>` : '<p class="pen-note">Cezan kapanınca hikâyeni paylaşabilirsin.</p>'}`;
+      <p class="ss-kicker">Okçu kimliğin</p>
+      ${main ? `<div class="ss-title">${emblem(main.id, true)}<h2>${TITLES[main.id].name}</h2></div><p class="ss-lead">${TITLES[main.id].why(main.values)}</p>` : '<h2>Unvanını bekliyor</h2><p class="ss-lead">Unvanlar yalnızca kendi atışlarından çıkar.</p>'}
+      <ul class="ss-title-list">${rest
+        .map((id) => `<li class="${earned.has(id) ? 'earned' : ''}">${emblem(id, earned.has(id))}<span><strong>${TITLES[id].name}</strong><small>${earned.has(id) ? 'Kazandın' : TITLES[id].how}</small></span></li>`)
+        .join('')}</ul>`;
   }
 
-  // ==========================================================================
-  // PAYLAŞIM GÖRSELİ
-  // ==========================================================================
-  /** En çok üç öne çıkan satır */
-  function highlights({ trend, belts, awards, rounds }) {
-    const lines = [];
-    const belt = belts.reduce((n, b) => n + b.won, 0);
-    if (belt) lines.push(`Altın Kemer: ${belt} kez`);
-    if (rounds[0] && rounds[0].previousBest !== null && rounds[0].score > rounds[0].previousBest) lines.push(`Rekorunu ${rounds[0].score - rounds[0].previousBest} puan geçti`);
-    if (trend?.gain > 0) lines.push(`Ok ortalaması ${trend.before.toFixed(2)} → ${trend.after.toFixed(2)}`);
-    const wins = awards.reduce((n, a) => n + a.count, 0);
-    if (wins) lines.push(`Haftanın Okçusu: ${wins} kez`);
-    return lines.slice(0, 3);
-  }
-
-  async function drawPoster(story) {
-    const { season, totals, rounds, bestEnd, duels } = story;
-    const lines = highlights(story);
-    const { g, text, finish } = await window.Poster.create({ shadeFrom: 0, shadeTo: 700 });
-    const top = 640 - lines.length * 66;
-    text(season.name, 66, top - 134, '700', 54, '#ffc928', { max: 948 });
-    text(S.name.toLocaleUpperCase('tr-TR'), 62, top, 'italic 800', 124, '#fff', { max: 952 });
-    lines.forEach((line, i) => {
-      const y = top + 44 + i * 66;
-      g.fillStyle = '#ffc928';
-      g.fillRect(66, y, 10, 46);
-      text(line, 96, y + 38, '700', 46, '#fff', { max: 918 });
-    });
-    const tiles = [
-      [number(totals.arrows), 'ok'],
-      [totals.days, 'atış günü'],
-      [totals.average.toFixed(2), 'Ok ort.'],
-      rounds[0] ? [rounds[0].score, `En iyi tur / ${rounds[0].maxScore}`] : [`%${totals.yellowPercent}`, 'Sarı isabet'],
-      bestEnd ? [bestEnd.total, `En iyi seri / ${bestEnd.arrows * 10}`] : [totals.xs, 'X'],
-      duels ? [`${duels.wins} - ${duels.losses}`, 'Düello'] : [number(totals.tensAndXs), '10+X'],
-    ];
-    tiles.forEach(([value, label], i) => {
-      const x = 64 + (i % 3) * 322;
-      const y = 700 + Math.floor(i / 3) * 278;
-      g.fillStyle = 'rgba(30,47,77,0.92)';
-      g.fillRect(x, y, 308, 262);
-      g.fillStyle = i === 3 ? '#ffc928' : '#2f5fae';
-      g.fillRect(x, y, 308, 8);
-      text(String(value), x + 22, y + 158, 'italic 800', 132, i === 3 ? '#ffc928' : '#fff', { max: 264 });
-      text(label, x + 24, y + 220, '600', 40, '#c4d0e4', { max: 262 });
-    });
-    return finish();
-  }
-
-  function dropPoster() {
-    if (S.posterUrl) URL.revokeObjectURL(S.posterUrl);
-    S.posterUrl = '';
-    S.poster = null;
-  }
-
-  async function showPoster() {
-    const { story } = S;
-    S.poster = S.poster || drawPoster(story);
-    try {
-      const blob = await S.poster;
-      if (S.story !== story || !$('ss-poster')) return;
-      S.posterUrl = S.posterUrl || URL.createObjectURL(blob);
-      $('ss-poster').src = S.posterUrl;
-    } catch {
-      if (S.story === story) S.poster = null; // paylaş düğmesi yeniden dener
-    }
+  function shareSlide({ canShare }) {
+    return canShare ? '<div id="ss-cards" class="ss-cards"></div>' : '<p class="pen-note">Cezan kapanınca hikâyeni paylaşabilirsin.</p>';
   }
 
   // ==========================================================================
   // GEZİNME
   // ==========================================================================
+  function dropCards() {
+    S.cards?.destroy();
+    S.cards = null;
+  }
+
   function show(index) {
+    dropCards();
     S.at = Math.max(0, Math.min(S.slides.length - 1, index));
     const [kind, html] = S.slides[S.at];
     const isLast = S.at === S.slides.length - 1;
@@ -210,7 +161,7 @@
       el.dataset.value = 0;
       countTo(el, Number(el.dataset.count));
     }
-    if (isLast) showPoster();
+    if ($('ss-cards')) S.cards = window.StoryShare.mount($('ss-cards'), { cards: S.story.cards, totals: S.story.totals, kicker: S.story.season.name });
   }
 
   const next = () => (S.at === S.slides.length - 1 ? close() : show(S.at + 1));
@@ -224,7 +175,7 @@
 
   async function load(seasonId = '') {
     const request = (S.request += 1);
-    dropPoster();
+    dropCards();
     S.story = null;
     $('season-story').classList.add('loading');
     message('<p class="ss-lead">Hikâyen hazırlanıyor...</p>');
@@ -237,7 +188,7 @@
         message('<p class="ss-lead">Hikâyen ilk kayıtlı serinle başlayacak. Profilinle birkaç ok at, sonra buraya dön.</p>');
         return;
       }
-      const makers = { cover: coverSlide, arrows: arrowsSlide, records: recordsSlide, trend: trendSlide, duels: duelsSlide, trophies: trophiesSlide, share: shareSlide };
+      const makers = { cover: coverSlide, arrows: arrowsSlide, records: recordsSlide, trend: trendSlide, duels: duelsSlide, trophies: trophiesSlide, titles: titlesSlide, share: shareSlide };
       S.slides = Object.entries(makers).map(([kind, make]) => [kind, make(data.story)]).filter(([, html]) => html);
       $('season-story').classList.remove('loading');
       show(0);
@@ -259,7 +210,7 @@
   function close() {
     S.request += 1;
     S.story = null;
-    dropPoster();
+    dropCards();
     $('season-story').classList.add('hidden');
     S.returnFocus?.focus?.({ preventScroll: true });
   }
@@ -271,7 +222,6 @@
     prev: () => show(S.at - 1),
     retry: () => load(),
     season: (btn) => load(btn.dataset.id),
-    share: (btn) => window.Poster.share(btn, () => S.poster || drawPoster(S.story), 'okzar-sezon-hikayem.jpg', S.opts.showToast),
   };
 
   /** @param {{ showToast: Function, getDisciplines: () => Record<string, object> }} opts */
@@ -282,7 +232,7 @@
       if (btn) {
         window.ArcherySound.playClick();
         ACTIONS[btn.dataset.ss](btn);
-      } else if (S.slides.length && e.target.closest('#ss-stage')) {
+      } else if (S.slides.length && e.target.closest('#ss-stage') && !e.target.closest('#ss-cards')) {
         // Ekranın soluna dokunmak geri, kalanına dokunmak ileri götürür; son sayfa yanlışlıkla kapanmaz
         if (e.clientX < window.innerWidth * 0.3) show(S.at - 1);
         else if (S.at < S.slides.length - 1) next();

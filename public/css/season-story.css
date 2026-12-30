@@ -49,9 +49,17 @@
 .ss-belt > span { color: #c4d0e4; }
 
 .ss-stage.ss-share { overflow: hidden; }
-.ss-share .ss-slide { display: flex; flex-direction: column; align-items: center; gap: 12px; height: 100%; margin: 0; }
-.ss-poster { flex: 1; min-height: 0; width: auto; max-width: 100%; height: auto; aspect-ratio: 4 / 5; object-fit: contain; }
-.ss-share .btn-hero { flex: none; width: 100%; }
+.ss-share .ss-slide { height: 100%; margin: 0; padding: 0; }
+.ss-title { display: flex; align-items: center; gap: 16px; }
+.ss-title h2 { margin: 0; }
+.ss-title svg { flex: none; width: 84px; height: 84px; }
+.ss-slide :is(.ss-title, .ss-title-list) path { fill: none; stroke: currentColor; stroke-width: 6; stroke-linecap: round; stroke-linejoin: round; }
+.ss-title-list { display: grid; grid-template-columns: 1fr 1fr; gap: 12px 14px; margin: 18px 0 0; padding: 14px 0 0; list-style: none; border-top: 1px solid var(--border-slate); }
+.ss-title-list li { display: grid; grid-template-columns: 34px minmax(0, 1fr); gap: 10px; align-items: start; }
+.ss-title-list svg { width: 34px; height: 34px; }
+.ss-title-list strong { display: block; font-family: var(--font-display); font-weight: 700; font-size: 1.15rem; line-height: 1.1; color: #c4d0e4; }
+.ss-title-list .earned strong { color: #fff; }
+.ss-title-list small { display: block; font-size: 0.8rem; line-height: 1.25; color: var(--text-secondary); }
 .ss-message .ss-slide { margin: auto 0; text-align: center; }
 .ss-message .btn-secondary { margin-top: 16px; }
 

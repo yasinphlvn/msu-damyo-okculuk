@@ -53,11 +53,12 @@
     return { g, text, finish };
   }
 
-  /** Telefonda paylaşım penceresini açar; desteklenmiyorsa görseli indirir. */
+  /** Telefonda paylaşım penceresini açar; desteklenmiyorsa dosyayı indirir. */
   async function share(button, draw, filename, showToast) {
     button.disabled = true;
     try {
-      const file = new File([await draw()], filename, { type: 'image/jpeg' });
+      const blob = await draw();
+      const file = new File([blob], filename, { type: blob.type });
       if (navigator.canShare?.({ files: [file] })) {
         await navigator.share({ files: [file] });
         return;
@@ -67,9 +68,9 @@
       link.download = file.name;
       link.click();
       setTimeout(() => URL.revokeObjectURL(link.href), 10000);
-      showToast('Sonuç görseli indirildi.', 'success');
+      showToast(blob.type.startsWith('video') ? 'Video indirildi.' : 'Sonuç görseli indirildi.', 'success');
     } catch (err) {
-      if (err.name !== 'AbortError') showToast('Görsel hazırlanamadı. Tekrar dene.', 'error');
+      if (err.name !== 'AbortError') showToast('Paylaşılamadı. Tekrar dene.', 'error');
     } finally {
       button.disabled = false;
     }

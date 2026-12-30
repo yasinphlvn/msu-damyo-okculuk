@@ -567,6 +567,7 @@
       return attendance;
     },
     getBows: () => Profile.data?.bows || {},
+    getMoment: (query) => api('GET', `/api/profile/moment?${new URLSearchParams(query)}`),
     getSeason: (id) => api('GET', `/api/profile/season?id=${encodeURIComponent(id)}`),
     async saveBow(type, body) {
       const { bows } = await api('PUT', `/api/profile/bows/${type}`, body);
