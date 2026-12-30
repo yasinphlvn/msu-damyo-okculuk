@@ -10,7 +10,7 @@ const { spawn } = require('child_process');
 const { buildWeeklySummary } = require('../lib/weekly-summary');
 const { dayOf } = require('../public/js/training-rules');
 
-const PORT = 3979;
+const PORT = 3967;
 const BASE = `http://localhost:${PORT}`;
 const TMP = fs.mkdtempSync(path.join(os.tmpdir(), 'okculuk-weekly-'));
 const DAY = 24 * 60 * 60 * 1000;
