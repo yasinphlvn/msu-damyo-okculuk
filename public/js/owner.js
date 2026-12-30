@@ -76,7 +76,8 @@
 
   function renderResets() {
     const asked = S.clubs.filter((c) => c.resetAskedAt);
-    $('owner-resets').classList.toggle('hidden', asked.length === 0);
+    const personal = S.clubs.flatMap((c) => c.coachResets.map((name) => ({ ...c, coachName: name })));
+    $('owner-resets').classList.toggle('hidden', asked.length + personal.length === 0);
     $('owner-resets').querySelector('ul').innerHTML = asked
       .map(
         (c) => `
@@ -89,6 +90,13 @@
           </div>
         </li>`
       )
+      .concat(personal.map(
+        (c) => `
+        <li>
+          <div class="owner-head"><div><strong translate="no">${escapeHtml(c.coachName)}</strong><small translate="no">${escapeHtml(c.name || c.code)}</small></div></div>
+          <div class="owner-actions"><a class="btn-primary" href="/yonetici/kulup?k=${c.code}&antrenorler=1" style="text-decoration:none;">Şifresini Yenile</a></div>
+        </li>`
+      ))
       .join('');
   }
 
@@ -138,10 +146,12 @@
           </div>
           ${c.coach ? `<p>Antrenör: <span>${escapeHtml(c.coach.name)}</span>, <span>${escapeHtml(c.coach.contact)}</span></p>` : ''}
           ${c.pending ? `<p>Antrenörün onayını bekleyen: ${c.pending}</p>` : ''}
+          <p>${c.coaches ? `Kendi hesabı olan antrenör: ${c.coaches}.` : 'Henüz kendi hesabı olan antrenör yok.'} ${c.sharedLogin ? 'Ortak kulüp şifresiyle giriş açık.' : 'Ortak kulüp şifresiyle giriş kapalı.'}</p>
           ${backup}
           <div class="owner-actions">
             ${c.closed ? '' : `<a class="btn-primary" href="/yonetici/kulup?k=${c.code}" style="text-decoration:none;">Kulübe Gir</a>`}
             ${c.closed ? '' : '<button type="button" class="btn-secondary" data-act="invite">Karekod ve Bağlantı</button>'}
+            ${c.closed ? '' : `<a class="btn-secondary" href="/yonetici/kulup?k=${c.code}&antrenorler=1" style="text-decoration:none;">Antrenör Hesapları</a>`}
             <button type="button" class="btn-secondary" data-act="pin">Kulüp Şifresini Yenile</button>
             <button type="button" class="btn-secondary" data-act="signout">Antrenör Oturumlarını Kapat</button>
             <button type="button" class="btn-secondary" data-act="activity">İşlem Geçmişi</button>
@@ -160,10 +170,7 @@
     const box = $('owner-list').querySelector(`[data-code="${code}"] .owner-activity`);
     try {
       const { activity } = await api('GET', `/api/owner/clubs/${code}/activity`);
-      const timeOf = (iso) => new Date(iso).toLocaleString('tr-TR', { day: 'numeric', month: 'short', hour: '2-digit', minute: '2-digit' });
-      box.innerHTML = activity.length
-        ? `<ul>${activity.map((e) => `<li><small>${timeOf(e.at)}</small> <b>${e.by === 'owner' ? 'Yönetici' : 'Antrenör'}</b> <span>${escapeHtml(e.action)}</span>${e.subject ? ` <span>(${escapeHtml(e.subject)})</span>` : ''}</li>`).join('')}</ul>`
-        : '<p>Henüz işlem yok.</p>';
+      box.innerHTML = window.CoachActivity.html(activity);
     } catch (err) {
       box.textContent = err.message;
     }
@@ -234,7 +241,7 @@
     },
     pin(club) {
       const pin = newPin();
-      if (!window.confirm(`${club.name || club.code} için yeni kulüp şifresi: ${pin}\nEski şifre çalışmayacak. Yeni şifreyi not alıp antrenöre ilet.`)) return null;
+      if (!window.confirm(`${club.name || club.code} için yeni kulüp şifresi: ${pin}\nEski şifre çalışmayacak. Yeni şifreyi not alıp antrenöre ilet.${club.sharedLogin ? '' : '\nOrtak şifreyle giriş yeniden açılacak.'}`)) return null;
       return change(club.code, { pin }, `${club.name || club.code} yeni şifresi: ${pin}`);
     },
     async dismiss(club) {

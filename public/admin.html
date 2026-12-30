@@ -42,8 +42,9 @@
     </div>
 
     <form id="gate-login" class="panel-card club-form">
-      <label class="form-section-label">Kulüp kodu<input name="code" lang="en" class="input-field club-code-input" type="text" maxlength="12" autocapitalize="characters" autocomplete="username" spellcheck="false" required /></label>
-      <label class="form-section-label">Kulüp şifresi<input name="password" class="input-field" type="password" autocomplete="current-password" required /></label>
+      <label class="form-section-label">Kulüp kodu<input name="code" lang="en" class="input-field club-code-input" type="text" maxlength="12" autocapitalize="characters" autocomplete="off" spellcheck="false" required /></label>
+      <label class="form-section-label">Kullanıcı adın (ortak kulüp şifresiyle giriyorsan boş bırak)<input name="username" lang="en" class="input-field" type="text" maxlength="24" autocapitalize="none" autocomplete="username" spellcheck="false" /></label>
+      <label class="form-section-label">Şifre<input name="password" class="input-field" type="password" autocomplete="current-password" required /></label>
       <button type="button" class="forgot-btn" data-forgot>Şifremi unuttum</button>
       <p class="gate-note hidden" role="status"></p>
       <button type="submit" class="btn-primary">Giriş Yap</button>
@@ -76,7 +77,7 @@
       <div class="crest-block">
         <img class="crest-svg" src="/img/okzar-icon.svg" alt="" />
         <div class="crest-text">
-          <div id="panel-role" class="panel-role">Antrenör Paneli</div>
+          <div class="panel-role"><span id="panel-role">Antrenör Paneli</span> <span id="panel-coach" translate="no"></span></div>
           <div id="admin-club-name" class="crest-org"></div>
           <div id="admin-session-heading" class="crest-title">OKZAR</div>
         </div>
@@ -95,6 +96,7 @@
 
     <!-- 4 Top Command KPIs -->
     <div id="owner-setup-note" class="wa-rule-note hidden" style="margin-bottom:12px;">Yönetici girişin henüz ayrılmadı. <a href="/yonetici">Yönetici şifreni belirle</a>; bu şifreden sonra kulüp şifresiyle girenler yalnızca antrenör yetkisi alır.</div>
+    <div id="coach-notice" class="wa-rule-note coach-notice hidden"><span></span> <button type="button" class="btn-secondary"></button></div>
     <section class="admin-grid-4">
       <div class="kpi-tile primary">
         <div class="kpi-label">Toplam / Çevrimiçi Sporcu</div>
@@ -131,6 +133,7 @@
       <button type="button" data-system class="filter-tab" data-adm-tab="drive"><svg class="ico" aria-hidden="true"><use href="/img/icons.svg#cloud"/></svg> Google Drive Yedekleri</button>
       <button type="button" class="filter-tab" data-adm-tab="sessions"><svg class="ico" aria-hidden="true"><use href="/img/icons.svg#folder"/></svg> Oturum, Kilit &amp; Arşivler</button>
       <button type="button" class="filter-tab" data-adm-tab="profiles"><svg class="ico" aria-hidden="true"><use href="/img/icons.svg#card"/></svg> Sporcu Profilleri <span id="photo-count" class="filter-count hidden" title="Onay bekleyen"></span></button>
+      <button type="button" class="filter-tab" data-adm-tab="coaches"><svg class="ico" aria-hidden="true"><use href="/img/icons.svg#lock"/></svg> Antrenörler <span id="coach-count" class="filter-count hidden" title="Şifresini unutan"></span></button>
     </div>
 
     <!-- ====================================================================
@@ -291,6 +294,44 @@
         <button type="button" id="bk-delete-btn" class="btn-secondary" style="color:#fda4af;">🗑️ Tabloyu Sil</button>
       </div>
       <div id="bk-admin-view"></div>
+    </section>
+
+    <section id="adm-pane-coaches" class="hidden">
+      <div class="admin-split">
+        <div class="panel-card coach-admin">
+          <form id="coach-self" class="club-form hidden">
+            <h2>Kendi hesabını aç</h2>
+            <p>Kendi kullanıcı adın ve şifrenle girersen yaptığın işlemler adınla kaydedilir.</p>
+            <label class="form-section-label">Adın ve soyadın<input name="name" class="input-field" type="text" minlength="3" maxlength="60" autocomplete="name" required /></label>
+            <label class="form-section-label">Kullanıcı adı<input name="username" lang="en" class="input-field" type="text" minlength="3" maxlength="24" autocapitalize="none" autocomplete="username" spellcheck="false" required /></label>
+            <label class="form-section-label">Şifren (en az 6 karakter)<input name="password" class="input-field" type="password" minlength="6" maxlength="64" autocomplete="new-password" required /></label>
+            <button type="submit" class="btn-primary">Hesabımı Aç</button>
+          </form>
+          <h2>Antrenörler</h2>
+          <ul id="coach-list" class="owner-list"></ul>
+          <form id="coach-add" class="club-form hidden" autocomplete="off">
+            <h2>Antrenör ekle</h2>
+            <label class="form-section-label">Adı ve soyadı<input name="name" class="input-field" type="text" minlength="3" maxlength="60" required /></label>
+            <label class="form-section-label">Kullanıcı adı<input name="username" lang="en" class="input-field" type="text" minlength="3" maxlength="24" autocapitalize="none" spellcheck="false" required /></label>
+            <button type="submit" class="btn-primary">Hesap Aç</button>
+          </form>
+          <form id="coach-password" class="club-form hidden">
+            <h2>Şifremi değiştir</h2>
+            <label class="form-section-label">Şimdiki şifren<input name="currentPassword" class="input-field" type="password" autocomplete="current-password" required /></label>
+            <label class="form-section-label">Yeni şifren (en az 6 karakter)<input name="newPassword" class="input-field" type="password" minlength="6" maxlength="64" autocomplete="new-password" required /></label>
+            <button type="submit" class="btn-primary">Şifreyi Kaydet</button>
+          </form>
+          <div id="coach-shared" class="hidden">
+            <h2>Ortak kulüp şifresiyle giriş</h2>
+            <p id="coach-shared-state"></p>
+            <button type="button" id="coach-shared-btn" class="btn-secondary"></button>
+          </div>
+        </div>
+        <div id="coach-activity-box" class="panel-card coach-admin hidden">
+          <h2>Kim ne yaptı</h2>
+          <div id="coach-activity" class="owner-activity"></div>
+        </div>
+      </div>
     </section>
 
     <section id="adm-pane-profiles" class="panel-card hidden">
@@ -520,8 +561,8 @@
               <input id="setting-public-url" class="input-field mono" type="url" placeholder="Boş bırakın (Otomatik Cloudflare / Wi-Fi IP algılanır) veya https://..." />
             </div>
 
-            <div>
-              <label for="setting-new-pin" class="form-section-label">Yeni kulüp şifresi (antrenör girişi)</label>
+            <div id="setting-new-pin-box">
+              <label for="setting-new-pin" class="form-section-label">Yeni ortak kulüp şifresi (antrenör girişi)</label>
               <input id="setting-new-pin" class="input-field" type="password" placeholder="Boş bırakırsan şifre değişmez (4-16 karakter)" autocomplete="new-password" />
             </div>
 
@@ -1037,6 +1078,7 @@
   <script src="/js/admin-identity.js"></script>
   <script src="/js/admin-announcements.js"></script>
   <script src="/js/admin-club.js"></script>
+  <script src="/js/admin-coaches.js"></script>
   <script src="/js/coach-gate.js"></script>
   <script src="/js/admin.js"></script>
 </body>
