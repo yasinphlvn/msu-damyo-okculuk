@@ -231,7 +231,8 @@ async function runTests() {
   assert.strictEqual(setCodeResp.ok, true);
   assert.strictEqual(setCodeResp.meta.settings.requireJoinCode, true);
 
-  const qrWithCode = await (await fetch(`${BASE_URL}/api/qr`)).json();
+  assert.doesNotMatch((await (await fetch(`${BASE_URL}/api/qr`)).json()).url, /OKZAR26/, 'Without a panel session the QR must not reveal the join code');
+  const qrWithCode = await (await fetch(`${BASE_URL}/api/qr`, { headers: { 'x-admin-token': adminToken } })).json();
   assert.strictEqual(qrWithCode.activeMode, 'online', 'QR must prioritize registered public HTTPS URL');
   assert.strictEqual(
     qrWithCode.url,

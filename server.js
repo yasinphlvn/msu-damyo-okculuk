@@ -10,7 +10,7 @@ const { createClubs, CODE_PATTERN } = require('./lib/clubs');
 const PORT = Number(process.env.PORT) || 3000;
 const DATA_DIR = process.env.DATA_DIR || path.join(__dirname, 'data');
 const PUBLIC_DIR = path.join(__dirname, 'public');
-const SHUTDOWN_FLUSH_MS = 8000;
+const SHUTDOWN_FLUSH_MS = 25000; // Render kills the process 30 s after SIGTERM
 
 // Owner of everything recorded before clubs were separated. Changing it breaks shared links.
 const FIRST_CLUB_CODE = String(process.env.FIRST_CLUB_CODE || 'DAMYO').trim().toUpperCase();

@@ -10,7 +10,6 @@
   const { escapeHtml, icon, countTo } = window.UI;
   const $ = (id) => document.getElementById(id);
   const AWARDS = { bestEnd: 'En iyi seri', improved: 'En çok gelişen', duels: 'En çok düello kazanan' };
-  const BOWS = { R: 'Klasik Yay', C: 'Makaralı Yay' };
 
   const S = { opts: null, name: '', seasons: [], story: null, slides: [], at: 0, cards: null, request: 0, returnFocus: null };
 
@@ -114,7 +113,7 @@
     return `
       <p class="ss-kicker">Ödüllerin</p>
       ${belts
-        .map((b) => `<div class="ss-belt">${window.Honors.beltArt(b.bow)}<strong>Altın Kemer</strong><span>${BOWS[b.bow]}, ${b.won} kez kazandın</span>${b.holds ? '<p class="ss-ribbon">Kemer hâlâ sende</p>' : ''}</div>`)
+        .map((b) => `<div class="ss-belt">${window.Honors.beltArt(b.disciplineId)}<strong>Altın Kemer</strong><span>${disciplineName(b.disciplineId)}, ${b.won} kez kazandın</span>${b.holds ? '<p class="ss-ribbon">Kemer hâlâ sende</p>' : ''}</div>`)
         .join('')}
       ${awards.length ? `<h3>Haftanın Okçusu</h3>${statsHtml(awards.map((a) => [AWARDS[a.kind], `${a.count} kez`]))}` : ''}`;
   }

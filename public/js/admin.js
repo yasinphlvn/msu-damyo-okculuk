@@ -306,10 +306,10 @@
     }
   }
 
-  async function vacateBelt(bow, bowName) {
-    if (!window.confirm(`${bowName} kemeri sahibinden alınsın mı? Sonraki düelloyu kazanan kayıtlı sporcu kemeri alır.`)) return;
+  async function vacateBelt(disciplineId, name) {
+    if (!window.confirm(`${name} kemeri sahibinden alınsın mı? Sonraki düelloyu kazanan kayıtlı sporcu kemeri alır.`)) return;
     try {
-      const data = await (await adminFetch(`/api/admin/belts/${bow}/vacate`, { method: 'POST' })).json();
+      const data = await (await adminFetch(`/api/admin/belts/${disciplineId}/vacate`, { method: 'POST' })).json();
       if (!data.ok) throw new Error(data.error);
       showToast('Kemer boşa çıkarıldı.', 'success');
     } catch (err) {
@@ -769,7 +769,7 @@
   async function refreshQrCode(target = Admin.qrTarget || 'auto') {
     try {
       Admin.qrTarget = target;
-      const resp = await fetch(window.Club.api(`/api/qr?target=${encodeURIComponent(target)}`));
+      const resp = await adminFetch(`/api/qr?target=${encodeURIComponent(target)}`);
       const qr = await resp.json();
       if (!qr.ok) return;
       Admin.qrInfo = qr;
@@ -1352,10 +1352,9 @@
         if (data.token) {
           Admin.token = data.token;
           saveToken(data.token);
-          if (Admin.socket && Admin.socket.connected) {
-            Admin.socket.emit('admin:subscribe', { token: Admin.token });
-          }
         }
+        // Şifre değişince sunucu bütün panelleri canlı yayından çıkarır
+        if (data.pinChanged && Admin.socket?.connected) Admin.socket.emit('admin:subscribe', { token: Admin.token });
         Admin.meta = data.meta;
         els.settingNewPin.value = '';
         renderMeta();

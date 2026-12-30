@@ -18,7 +18,6 @@
   const NAVY = '#050914';
   const GOLD = '#ffc928';
   const MAX_DOTS = 2400;
-  const BOWS = { R: 'Klasik Yay', C: 'Makaralı Yay' };
   const AWARDS = { bestEnd: 'En iyi seri', improved: 'En çok gelişen', duels: 'En çok düello kazanan' };
 
   const TIERS = {
@@ -81,7 +80,7 @@
         label: 'Altın Kemer',
         big: 'Altın Kemer',
         head: !card.holds ? `Bu sezon ${card.won} kez kazandı` : card.defences ? `Kemerini ${card.defences} kez korudu` : 'Kemerin sahibi',
-        fact: BOWS[card.bow],
+        fact: disciplineName(card.disciplineId),
         color: GOLD,
       }),
       title: () => ({ label: 'Unvan', big: TITLES[card.id].name, head: 'Okçu kimliği', fact: TITLES[card.id].why(card.values), color: TITLES[card.id].color }),
@@ -247,7 +246,7 @@
     g.shadowBlur = 40;
     g.shadowOffsetY = 24;
     const leather = g.createLinearGradient(0, 26, 0, 90);
-    const [light, dark] = card.bow === 'C' ? ['#2f74d8', '#0b2b66'] : ['#c4142f', '#4f0310'];
+    const [light, dark] = card.disciplineId.startsWith('compound') ? ['#2f74d8', '#0b2b66'] : ['#c4142f', '#4f0310'];
     leather.addColorStop(0, light);
     leather.addColorStop(1, dark);
     g.fillStyle = leather;

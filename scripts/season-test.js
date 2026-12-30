@@ -83,7 +83,7 @@ function rules() {
   assert.deepStrictEqual([card.kind, card.tier, card.score, card.previous, card.gain], ['record', 'diamond', 560, 520, 40]);
   assert.strictEqual(moment(ali, { session: Object.keys(old)[0] }), null, 'ilk tur rekor sayılmaz');
   assert.strictEqual(moment(ali, { session: 'yok' }), null);
-  assert.strictEqual(moment(ali, { belt: 'R' }), null, 'kemer onda değil');
+  assert.strictEqual(moment(ali, { belt: 'recurve_indoor' }), null, 'kemer onda değil');
   held.add('ali');
   assert.strictEqual(moment(ali, { session: bestId }), null, 'cezası süren sporcuya kart gelmez');
   assert.strictEqual(view(ali, '', now).story.canShare, false);
@@ -93,25 +93,25 @@ function rules() {
   assert.strictEqual(view(ali, 'yok', now).story.season.id, 'salon-2026');
   assert.strictEqual(view(profiles.ece, '', now).story, null);
 
-  const duel = (id, winner, loser, at) => (honors.duels[id] = { at, bow: 'R', winner, loser });
+  const duel = (id, winner, loser, at) => (honors.duels[id] = { at, disciplineId: 'recurve_indoor', winner, loser });
   duel('1', 'ali', 'ece', '2026-11-01T10:00:00Z');
   duel('2', 'ece', 'ali', '2026-11-02T10:00:00Z');
   duel('3', 'ali', 'can', '2026-11-03T10:00:00Z');
   duel('4', 'ali', 'can', '2026-09-03T10:00:00Z');
   duel('5', 'ece', 'can', '2026-11-03T10:00:00Z');
-  honors.belts.R = { profileId: 'ali', defences: 1, wonAt: '2026-11-03T10:00:00Z', past: [{ profileId: 'ece', wonAt: '2026-11-02T10:00:00Z' }, { profileId: 'ali', wonAt: '2026-11-01T10:00:00Z' }] };
+  honors.belts.recurve_indoor = { profileId: 'ali', defences: 1, wonAt: '2026-11-03T10:00:00Z', past: [{ profileId: 'ece', wonAt: '2026-11-02T10:00:00Z' }, { profileId: 'ali', wonAt: '2026-11-01T10:00:00Z' }] };
   const start = honorWeek(Date.parse('2026-11-04T10:00:00Z'));
   const empty = { bestEnd: [], improved: [], duels: [] };
-  honors.awards[start] = { start, R: { ...empty, bestEnd: [{ profileId: 'ali' }], duels: [{ profileId: 'ece' }, { profileId: 'ali' }] }, C: empty };
+  honors.awards[start] = { start, recurve_indoor: { ...empty, bestEnd: [{ profileId: 'ali' }], duels: [{ profileId: 'ece' }, { profileId: 'ali' }] }, compound_indoor: empty };
   ({ story } = view(ali, '', now));
   assert.deepStrictEqual(story.duels, { wins: 2, losses: 1, rival: { name: 'Ece', wins: 1, losses: 1 } });
-  assert.deepStrictEqual(story.belts, [{ bow: 'R', won: 2, holds: true, defences: 1 }]);
+  assert.deepStrictEqual(story.belts, [{ disciplineId: 'recurve_indoor', won: 2, holds: true, defences: 1 }]);
   assert.deepStrictEqual(story.awards, [{ kind: 'bestEnd', count: 1 }], 'yalnızca birincilik');
   assert.deepStrictEqual(kinds(story), ['record:diamond', 'belt:diamond', 'title:gold', 'award:gold', 'trend:gold', 'duels:silver', 'arrows:silver']);
   assert.ok(!JSON.stringify(story.cards).includes('Ece'), 'rakibin adı karta girmez');
   held.delete('ali');
-  assert.deepStrictEqual([moment(ali, { belt: 'R' }).card.defences, moment(profiles.ece, { belt: 'R' }), moment(ali, { belt: '__proto__' })], [1, null, null]);
-  honors.belts.R = { ...honors.belts.R, profileId: 'can', past: [{ profileId: 'ali', wonAt: '2026-11-03T10:00:00Z' }] };
+  assert.deepStrictEqual([moment(ali, { belt: 'recurve_indoor' }).card.defences, moment(profiles.ece, { belt: 'recurve_indoor' }), moment(ali, { belt: '__proto__' })], [1, null, null]);
+  honors.belts.recurve_indoor = { ...honors.belts.recurve_indoor, profileId: 'can', past: [{ profileId: 'ali', wonAt: '2026-11-03T10:00:00Z' }] };
   assert.strictEqual(view(ali, '', now).story.cards[1].tier, 'gold', 'kemeri kaybedene elmas çıkmaz');
   delete profiles.ece;
   assert.deepStrictEqual(view(ali, '', now).story.duels, { wins: 2, losses: 1, rival: null }, 'silinen rakibin adı çıkmaz');
@@ -120,7 +120,7 @@ function rules() {
   // Sezonun ilk düelloları yeni bir düellodan sonra da durur; haftalık sonuçlar da
   const kept = createHonors({ getHonors: () => honors, getProfiles: () => profiles, disciplines: DISCIPLINES, isHeld: () => false });
   const days = (d) => new Date(Date.now() - d * 24 * 3600 * 1000).toISOString();
-  honors.duels = { eski: { at: days(300), bow: 'R', winner: 'ali', loser: 'can' }, cokEski: { at: days(401), bow: 'R', winner: 'ali', loser: 'can' } };
+  honors.duels = { eski: { at: days(300), disciplineId: 'recurve_indoor', winner: 'ali', loser: 'can' }, cokEski: { at: days(401), disciplineId: 'recurve_indoor', winner: 'ali', loser: 'can' } };
   kept.duelFinished({ id: 'yeni', disciplineId: 'recurve_indoor', winner: { profileId: 'ali' }, loser: { profileId: 'can' }, forfeit: false });
   assert.deepStrictEqual(Object.keys(honors.duels).sort(), ['eski', 'yeni']);
   honors.awards = {};
