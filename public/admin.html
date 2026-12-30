@@ -22,6 +22,7 @@
   <link rel="stylesheet" href="/css/profile-photo.css" />
   <link rel="stylesheet" href="/css/announcements.css" />
   <link rel="stylesheet" href="/css/honors.css" />
+  <link rel="stylesheet" href="/css/weekly.css" />
   <link rel="stylesheet" href="/css/final-night.css" />
   <link rel="stylesheet" href="/css/club.css" />
 </head>
@@ -93,6 +94,12 @@
       </div>
     </header>
 
+    <button type="button" id="weekly-banner" class="weekly-banner hidden">
+      <svg class="ico" aria-hidden="true"><use href="/img/icons.svg#bell"/></svg>
+      <span><strong>Pazartesi özeti hazır</strong><small id="weekly-banner-text"></small></span>
+      <b>Aç</b>
+    </button>
+
     <!-- 4 Top Command KPIs -->
     <div id="owner-setup-note" class="wa-rule-note hidden" style="margin-bottom:12px;">Yönetici girişin henüz ayrılmadı. <a href="/yonetici">Yönetici şifreni belirle</a>; bu şifreden sonra kulüp şifresiyle girenler yalnızca antrenör yetkisi alır.</div>
     <section class="admin-grid-4">
@@ -121,6 +128,7 @@
     <!-- Admin Section Tabs -->
     <div class="admin-tabs">
       <button type="button" class="filter-tab active" data-adm-tab="live"><svg class="ico" aria-hidden="true"><use href="/img/icons.svg#chart"/></svg> Canlı Sıralama &amp; İzleme</button>
+      <button type="button" class="filter-tab" data-adm-tab="weekly"><svg class="ico" aria-hidden="true"><use href="/img/icons.svg#bell"/></svg> Pazartesi Özeti <span id="weekly-new" class="pen-tab-count hidden">Yeni</span></button>
       <button type="button" class="filter-tab" data-adm-tab="brackets"><svg class="ico" aria-hidden="true"><use href="/img/icons.svg#swords"/></svg> Eleme Maçları</button>
       <button type="button" class="filter-tab" data-adm-tab="honors"><svg class="ico" aria-hidden="true"><use href="/img/icons.svg#belt"/></svg> Kemer ve Hafta</button>
       <button type="button" class="filter-tab" data-adm-tab="penalties"><svg class="ico" aria-hidden="true"><use href="/img/icons.svg#penalty"/></svg> Cezalar <span id="pen-tab-count" class="pen-tab-count hidden"></span></button>
@@ -214,6 +222,8 @@
     </section>
 
     <section id="adm-pane-honors" class="panel-card hidden"></section>
+
+    <section id="adm-pane-weekly" class="panel-card hidden"></section>
 
     <section id="adm-pane-penalties" class="panel-card hidden">
       <h2 style="margin:0 0 4px; font-family:var(--font-display); font-size:1.15rem; color:var(--gold-300);">Ceza Puanı</h2>
@@ -1036,6 +1046,7 @@
   <script src="/js/admin-photos.js"></script>
   <script src="/js/admin-identity.js"></script>
   <script src="/js/admin-announcements.js"></script>
+  <script src="/js/admin-weekly.js"></script>
   <script src="/js/admin-club.js"></script>
   <script src="/js/coach-gate.js"></script>
   <script src="/js/admin.js"></script>
