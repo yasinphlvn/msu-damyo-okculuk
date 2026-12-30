@@ -378,6 +378,26 @@
     });
   }
 
+  /** Şifresini unutan sporcuyu antrenörüne bildirir. */
+  async function askReset(btn, username, errorId) {
+    showError(errorId, '');
+    if (!username.trim()) {
+      showError(errorId, 'Önce kullanıcı adını yaz, sonra "Şifremi unuttum" düğmesine bas.');
+      return $('login-username').focus();
+    }
+    if (!window.confirm('Şifreni sıfırlaması için antrenörüne haber verilsin mi?')) return null;
+    btn.disabled = true;
+    try {
+      await apiWhenReady('POST', '/api/profile/forgot', { username }, () => toast('Sunucu uyanıyor, bekle...'));
+      toast('Antrenörüne haber verildi. Sana vereceği geçici şifreyle gir, sonra Profilim bölümünden değiştir.', 'success');
+    } catch (err) {
+      showError(errorId, err.message);
+    } finally {
+      btn.disabled = false;
+    }
+    return null;
+  }
+
   function signedIn(data, message) {
     apply(data);
     toast(message, 'success');
@@ -404,6 +424,9 @@
     document.addEventListener('keydown', (e) => {
       if (e.key === 'Escape' && !$('profile-modal').classList.contains('hidden')) closeModal();
     });
+
+    $('login-forgot').addEventListener('click', (e) => askReset(e.currentTarget, $('login-username').value, 'login-error'));
+    $('edit-forgot').addEventListener('click', (e) => askReset(e.currentTarget, Profile.data.profile.username, 'edit-error'));
 
     bindForm('profile-login-form', 'login-error', async (form, onWait) => {
       const body = { username: $('login-username').value, password: $('login-password').value };

@@ -77,16 +77,41 @@
         .join('')}</ul>`;
   }
 
+  /** @param {{ id: string, name: string, username: string, rankTitle: string }[]} asked Şifresini unutan sporcular */
+  function renderResets(asked) {
+    const { escapeHtml } = window.UI;
+    $('reset-queue').classList.toggle('hidden', asked.length === 0);
+    $('reset-queue').innerHTML = `
+      <h3>Şifresini unutan sporcular (${asked.length})</h3>
+      <small>Geçici şifreyi yalnızca sporcunun kendisine ver. Kullanıcı adını bilen herkes bu isteği gönderebilir.</small>
+      <ul>${asked
+        .map(
+          (p) => `
+        <li>
+          <div>
+            <strong>${escapeHtml(p.name)}</strong>
+            <small>${escapeHtml([p.rankTitle, `@${p.username}`].filter(Boolean).join(' • '))}</small>
+            <div class="photo-actions">
+              <button type="button" class="btn-primary" data-profile-reset="${escapeHtml(p.id)}" data-name="${escapeHtml(p.name)}">Şifre Sıfırla</button>
+              <button type="button" class="btn-secondary" data-reset-dismiss="${escapeHtml(p.id)}">Yok Say</button>
+            </div>
+          </div>
+        </li>`
+        )
+        .join('')}</ul>`;
+  }
+
   /** Canlı panel bilgisiyle gelen bekleyen sayıları */
-  function setCount(photos, athletes) {
+  function setCount(photos, athletes, resets) {
     const before = S.counts;
-    S.counts = { photos, athletes };
-    const count = photos + athletes;
+    S.counts = { photos, athletes, resets };
+    const count = photos + athletes + resets;
     $('adm-kpi-waiting').textContent = count;
     $('photo-count').textContent = count;
     $('photo-count').classList.toggle('hidden', !count);
-    if (!before || (before.photos === photos && before.athletes === athletes)) return;
+    if (!before || (before.photos === photos && before.athletes === athletes && before.resets === resets)) return;
     if (athletes > before.athletes) S.opts.showToast('Yeni bir sporcu onayını bekliyor.');
+    if (resets > before.resets) S.opts.showToast('Bir sporcu şifresini unuttu.');
     if (photos > before.photos) S.opts.showToast('Yeni bir profil fotoğrafı onayını bekliyor.');
     if (!$('adm-pane-profiles').classList.contains('hidden')) S.opts.reload();
   }
@@ -94,9 +119,10 @@
   function init(opts) {
     S.opts = opts;
     $('adm-pane-profiles').addEventListener('click', (e) => {
-      const btn = e.target.closest('[data-photo-approve], [data-photo-reject], [data-photo-remove], [data-athlete-approve], [data-athlete-reject]');
+      const btn = e.target.closest('[data-photo-approve], [data-photo-reject], [data-photo-remove], [data-athlete-approve], [data-athlete-reject], [data-reset-dismiss]');
       if (!btn) return;
-      const { photoApprove, photoReject, photoRemove, athleteApprove, athleteReject, name } = btn.dataset;
+      const { photoApprove, photoReject, photoRemove, athleteApprove, athleteReject, resetDismiss, name } = btn.dataset;
+      if (resetDismiss) act(btn, `/api/admin/profiles/${encodeURIComponent(resetDismiss)}/reset-request`, 'DELETE', 'Şifre isteği kapatıldı.');
       if (athleteApprove) act(btn, `/api/admin/profiles/${encodeURIComponent(athleteApprove)}/approve`, 'POST', 'Sporcu onaylandı.');
       if (athleteReject && confirm(`${name} reddedilsin mi? Kaydı silinir, isterse yeniden kaydolabilir.`)) {
         act(btn, `/api/admin/profiles/${encodeURIComponent(athleteReject)}`, 'DELETE', 'Sporcu kaydı reddedildi.');
@@ -109,5 +135,5 @@
     });
   }
 
-  window.AdminPhotos = { init, load, setCount, renderAthletes };
+  window.AdminPhotos = { init, load, setCount, renderAthletes, renderResets };
 })();

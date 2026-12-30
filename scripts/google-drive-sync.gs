@@ -27,6 +27,9 @@
  *     "Atis_Arsivi_YYYY-AA.json" dosyaları + E-Tabloda "Kalıcı Arşiv" sekmesi.
  *     Uygulama, kaydı buradan geri okuyup doğrulamadan kendi hafızasından silmez.
  *
+ * - Yönetici şifresi unutulursa tek kullanımlık kodu Drive'ın en üstüne
+ *     "OKZAR_Yonetici_Kodu.txt" adıyla yazar.
+ *
  * - İlk kulübün dosyaları "OKZAR_Kayitlari" klasöründedir. Sonradan açılan her
  *     kulübün dosyaları "Kulupler / KOD" alt klasöründe ayrı tutulur.
  *
@@ -45,6 +48,7 @@ LEGACY_NAMES[SHEET_NAME] = 'MSU_DAMYO_Okculuk_Skor_Tablosu';
 LEGACY_NAMES[BACKUP_JSON_NAME] = 'msu_damyo_latest_backup.json';
 var CLUBS_FOLDER_NAME = 'Kulupler';
 var CLUB_VERSION = 1;
+var OWNER_CODE_FILE = 'OKZAR_Yonetici_Kodu.txt';
 var CLUB_ = ''; // bu isteğin kulübü; boşsa ilk kulüp
 var ARCHIVE_VERSION = 1;
 var ARCHIVE_TAB = 'Kalıcı Arşiv';
@@ -309,6 +313,26 @@ function listArchiveMonths_(folder) {
   return months;
 }
 
+// Şifresini unutan yöneticinin kodu. Kayıt klasörü paylaşılmış olabilir, bu yüzden Drive'ın en üstüne yazılır.
+function saveOwnerCode_(data) {
+  if (!/^\d{8}$/.test(String(data.code))) throw new Error('Geçersiz kod.');
+  var until = Utilities.formatDate(new Date(Date.now() + data.minutes * 60000), 'Europe/Istanbul', 'HH:mm');
+  var content = 'OKZAR yönetici kodun: ' + data.code +
+    '\n\nSaat ' + until + ' olana kadar geçerlidir ve bir kez kullanılır.' +
+    '\nBu kodu kimseyle paylaşma. Kodu sen istemediysen bir şey yapman gerekmez.';
+  var root = DriveApp.getRootFolder();
+  var files = root.getFilesByName(OWNER_CODE_FILE);
+  while (files.hasNext()) {
+    var file = files.next();
+    if (!file.isTrashed()) {
+      file.setContent(content);
+      return { ok: true };
+    }
+  }
+  root.createFile(OWNER_CODE_FILE, content, MimeType.PLAIN_TEXT);
+  return { ok: true };
+}
+
 function doPost(e) {
   try {
     selectClub_(e);
@@ -320,6 +344,10 @@ function doPost(e) {
     }
     if (data.action === 'archive_delete') {
       return jsonOutput_(withArchiveLock_(function () { return deleteArchivedRecord_(data); }));
+    }
+
+    if (data.action === 'owner_code') {
+      return jsonOutput_(saveOwnerCode_(data));
     }
 
     var folder = getOrCreateFolder_();
@@ -374,7 +402,7 @@ function doGet(e) {
     selectClub_(e);
 
     if (action === 'club_info') {
-      return jsonOutput_({ ok: true, clubVersion: CLUB_VERSION, club: CLUB_ });
+      return jsonOutput_({ ok: true, clubVersion: CLUB_VERSION, ownerCode: true, club: CLUB_ });
     }
 
     var folder = getOrCreateFolder_();

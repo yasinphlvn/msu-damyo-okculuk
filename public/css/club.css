@@ -96,3 +96,8 @@ body.no-system [data-system] { display: none !important; }
 #admin-dashboard .ribbon-actions { flex: 0 1 auto; min-width: 0; }
 #admin-dashboard .panel-card, .admin-split > *, .admin-split > * > * { min-width: 0; }
 @media (max-width: 700px) { #admin-dashboard [style*="grid-template-columns"] > * { min-width: 0; } }
+
+/* Şifre alanlarının altındaki "Şifremi unuttum" */
+.forgot-btn { justify-self: start; min-height: 44px; padding: 0; border: 0; background: none; font: inherit; font-size: 0.95rem; font-weight: 600; text-decoration: underline; text-underline-offset: 3px; color: var(--gold-400); cursor: pointer; }
+.forgot-btn:disabled { opacity: 0.5; cursor: default; }
+.owner form.hidden { display: none; }
