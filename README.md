@@ -56,6 +56,7 @@ Sporcuların kendi telefonlarından anlık bağlanarak seri puanlarını girebil
   - **Yay Kartım** klasik ve makaralı yay ayarlarını, mesafe başına nişangâh değerlerini ve ayar geçmişini profilde saklar; ayar öncesi ve sonrası grupları karşılaştırır.
   - **Ayar Testleri:** klasikte tüysüz ok ve uzaklaşarak atış; makaralıda kâğıt, tüysüz ok ve uzaklaşarak atış. Sağ ve sol el ayrı yorumlanır.
   - **Oklarım** numaralı okların yerlerini karşılaştırır ve gruptan sürekli ayrılan oku gösterir. Açık havada işaretlenen rüzgâr, rüzgârla aynı yöndeki kaymada kalıcı nişangâh önerisini durdurur.
+- **🧰 Malzeme Bakımı:** **Yay ve Atış > Bakım** sekmesi kiriş, mum, makaralıda yıllık servis tarihini ve o günden beri atılan oku izler; zamanı gelince atış hazırlığı ekranında ve (kiriş ile servis için) antrenör listesinde hatırlatır. Her atıştan önce kiriş, kol ve ok kontrolü listesi vardır. Sınırlar Hoyt ve Easton kılavuzlarındandır, kaynakları `public/js/gear-rules.js` başında yazar.
 - **📖 Sezon Hikâyem:** Kayıtlı sporcu **Profilim** ekranından sezon özetini dokunarak izler ve son sayfadaki görseli paylaşır: ok sayısı, en iyi tur, ortalama gelişimi, düellolar, Altın Kemer ve haftanın okçusu birincilikleri. Salon sezonu 1 Ekim - 31 Mart, açık hava sezonu 1 Nisan - 30 Eylül'dür (`lib/season-story.js`). Bitmiş düelloların yalnızca sonucu 400 gün saklanır; rakibin adı paylaşılan görsele yazılmaz, süren cezası olan sporcu paylaşamaz.
 - **📅 Antrenmanım:** Haftalık plan, ok yükü ve müsabaka hazırlığı (`public/js/training-rules.js`, `lib/training.js`). Güç çalışmaları antrenör onayından sonra açılır. Omuz durumu yalnızca sporcunun izniyle saklanır, antrenöre ancak ayrıca paylaşılırsa gösterilir.
 - **🔥 Baskı Antrenmanı:** Son 64'ten finale altı maç anı (`public/js/pressure-rules.js`, `lib/pressure.js`). Gereken puan sporcunun kendi atış dağılımından seçilir. Sonuçlar sıralamaya girmez, oklar yüke eklenir. Baskı altındaki başarı, normal atışa göre beklenenle karşılaştırılır; şansla açıklanabilen fark bulgu sayılmaz. Test: `npm run test:pressure`.
@@ -133,6 +134,7 @@ npm start
 - **Final Gecesi Testi (kendi sunucusunu açar):** `npm run test:final`
 - **Atış Süresi Testi (kendi sunucusunu açar):** `npm run test:clock`
 - **Yay Ayarı ve Değerlendirme Testi (kendi sunucusunu açar):** `npm run test:tuning`
+- **Malzeme Bakımı Testi (kendi sunucusunu açar):** `npm run test:gear`
 - **Antrenman ve Antrenör Ekranı Testi (kendi sunucusunu açar):** `npm run test:training`
 - **Profil Fotoğrafı Testi (kendi sunucusunu açar):** `npm run test:photos`
 - **Kulüp Ayrımı Testi (kendi sunucusunu açar):** `npm run test:clubs`
