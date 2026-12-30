@@ -73,6 +73,7 @@ class MainActivity : Activity() {
     override fun onStop() {
         visible = false
         main.removeCallbacks(syncTask)
+        setLiveCard(null)
         pulse.stop()
         super.onStop()
     }
@@ -342,6 +343,39 @@ class MainActivity : Activity() {
             isMatch(card) -> showMatch(card, state.getBoolean("pulseConsent"))
             else -> showCard(card, state.getBoolean("pulseConsent"))
         }
+        setLiveCard(card?.takeIf { visible && isMatch(it) && state.optBoolean("livePulse") && canMeasure() }?.getString("id"))
+    }
+
+    // ---- Final Gecesi: perdedeki canlı nabız ------------------------------------
+    private var liveCard: String? = null // nabzı şu an perdede gösterilen maç
+
+    private fun canMeasure() =
+        pulse.isAvailable && checkSelfPermission(Manifest.permission.BODY_SENSORS) == PackageManager.PERMISSION_GRANTED
+
+    /** Yayın sürerken nabız atış ekranı dışında da ölçülür; yayın bitince yalnızca atışta. */
+    private fun setLiveCard(card: String?) {
+        val wasLive = liveCard != null
+        liveCard = card
+        if (card != null) {
+            pulse.start()
+            if (!wasLive) main.post(livePulseTask)
+        } else if (wasLive) {
+            main.removeCallbacks(livePulseTask)
+            if (screen !is ShootScreen) pulse.stop()
+        }
+    }
+
+    private val livePulseTask = object : Runnable {
+        override fun run() {
+            val card = liveCard ?: return
+            val bpm = pulse.current
+            if (bpm != null) {
+                val api = Api(store.site, store.token)
+                // Ulaşmazsa sorun değil: sıradaki ölçüm birazdan gider
+                network.execute { runCatching { api.pulse(card, bpm) } }
+            }
+            main.postDelayed(this, LIVE_PULSE_MS)
+        }
     }
 
     private fun showPairing() {
@@ -450,10 +484,10 @@ class MainActivity : Activity() {
         val draft = store.draft
         val onDuel = if (turn.canDuel) ::chooseRival else null
         val shooting = !draft.shootingDone && draft.shots.size < turn.arrows
-        val measuring = shooting && pulseConsent && pulse.isAvailable
+        val measuring = shooting && pulse.isAvailable && (pulseConsent || watchState?.optBoolean("livePulse") == true && turn.round != null)
         if (measuring && checkSelfPermission(Manifest.permission.BODY_SENSORS) != PackageManager.PERMISSION_GRANTED) {
             show("permission", keepOn = false) {
-                MessageScreen(this, "NABIZ İZNİ", null, "Atış anındaki nabzını kaydetmek için saatte izin ver.", button = "DEVAM") {
+                MessageScreen(this, "NABIZ İZNİ", null, "Atış anındaki nabzını ölçmek için saatte izin ver.", button = "DEVAM") {
                     requestPermissions(arrayOf(Manifest.permission.BODY_SENSORS), 1)
                 }
             }
@@ -488,7 +522,7 @@ class MainActivity : Activity() {
     /** Aynı ekran zaten açıksa yeniden kurmaz. */
     private fun show(key: Any, keepOn: Boolean, build: () -> View): View {
         if (key != screenKey) {
-            pulse.stop()
+            if (liveCard == null) pulse.stop()
             screenKey = key
             screen = build().also(::setContentView)
             if (keepOn) window.addFlags(WindowManager.LayoutParams.FLAG_KEEP_SCREEN_ON)
@@ -508,7 +542,9 @@ class MainActivity : Activity() {
     // ---- Seri ------------------------------------------------------------------
     private fun recordShot() {
         buzz(40)
-        store.draft = store.draft.let { it.copy(shots = it.shots + pulse.atShot()) }
+        // Yalnızca canlı gösterime izin verildiyse atış nabzı kaydedilmez
+        val bpm = if (watchState?.optBoolean("pulseConsent") == true) pulse.atShot() else null
+        store.draft = store.draft.let { it.copy(shots = it.shots + bpm) }
         clock?.let { shotClock ->
             val api = Api(store.site, store.token)
             // Ulaşmazsa sorun değil: süre dolunca sıra kendiliğinden geçer
@@ -564,5 +600,9 @@ class MainActivity : Activity() {
     private fun buzz(ms: Long) {
         getSystemService(Vibrator::class.java)!!
             .vibrate(VibrationEffect.createOneShot(ms, VibrationEffect.DEFAULT_AMPLITUDE))
+    }
+
+    private companion object {
+        const val LIVE_PULSE_MS = 3_000L
     }
 }

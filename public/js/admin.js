@@ -584,14 +584,18 @@
     const showBrackets = Admin.projMode === 'brackets';
     const showClock = Admin.projMode === 'clock';
     const showHonors = Admin.projMode === 'honors';
-    els.projectorGrid.classList.toggle('hidden', showBrackets || showClock || showHonors);
+    const showFinal = Admin.projMode === 'final';
+    els.projectorGrid.classList.toggle('hidden', showBrackets || showClock || showHonors || showFinal);
+    $('final-stage').classList.toggle('hidden', !showFinal);
+    els.projectorOverlay.classList.toggle('finals', showFinal);
+    window.FinalNight.setOn(showFinal);
     $('projector-honors').classList.toggle('hidden', !showHonors);
     $('projector-brackets').classList.toggle('hidden', !showBrackets);
     $('proj-clock').classList.toggle('hidden', !showClock);
     els.projectorOverlay.classList.toggle('clocking', showClock);
-    window.ArcheryAdminClock.setProjecting(showClock);
+    window.ArcheryAdminClock.setProjecting(showClock || showFinal); // Final Gecesi süreyi kendi şeridinde gösterir
     if (showHonors) $('projector-honors').innerHTML = window.Honors.boardHtml();
-    if (showBrackets || showClock || showHonors) return;
+    if (showBrackets || showClock || showHonors || showFinal) return;
 
     const boards = Admin.leaderboards.boards?.[Admin.projMode] || {};
     // Boş kategoriler perdede yer kaplamasın
@@ -937,6 +941,7 @@
       });
       window.ArcheryAdminClock.listen(Admin.socket);
       window.Honors.listen(Admin.socket);
+      window.FinalNight.listen(Admin.socket);
       window.ArcheryAdminPenalties.listen(Admin.socket);
       window.ArcheryAdminPenalties.setLeaderboards(Admin.leaderboards);
       window.ArcheryAdminPenalties.load();
@@ -1077,11 +1082,12 @@
     window.AdminPhotos.init({ adminFetch, showToast, reload: loadProfiles });
     window.CoachView.init({ adminFetch, showToast, getDisciplines: () => Admin.config.disciplines, reload: loadProfiles });
     window.AdminAnnouncements.init({ adminFetch, showToast });
+    window.FinalNight.init({ getToken: () => Admin.token });
     window.ArcheryAdminClock.init({
       showToast,
       getToken: () => Admin.token,
       onLive(on) {
-        if (on && Admin.projMode !== 'clock') {
+        if (on && !['clock', 'final'].includes(Admin.projMode)) {
           Admin.projBack = Admin.projMode;
           Admin.projMode = 'clock';
         } else if (!on && Admin.projBack) {
@@ -1513,6 +1519,7 @@
     });
     els.closeProjectorBtn.addEventListener('click', () => {
       els.projectorOverlay.classList.add('hidden');
+      window.FinalNight.setOn(false);
       if (document.fullscreenElement) document.exitFullscreen().catch(() => {});
     });
     els.projFullscreenBtn.addEventListener('click', () => {

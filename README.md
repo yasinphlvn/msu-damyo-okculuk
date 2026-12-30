@@ -45,6 +45,7 @@ Sporcuların kendi telefonlarından anlık bağlanarak seri puanlarını girebil
 - **📴 Bağlantı Kopunca Puan Koruma:** Girilen oklar ve gönderilemeyen seriler telefonda saklanır, bağlantı gelince birer kez gönderilir.
 - **⚔️ Eleme Maçları:** Müsabaka sıralamasından 4-32 kişilik tablo kurulur. Klasik yayda set, makaralı yayda toplam puan sistemi uygulanır. Sporcular puanlarını telefondan girer; tablo projeksiyonda canlı izlenir. Tablolar yönetici silene kadar saklanır.
 - **🔥 Düello:** Sporcu, **Düello** sekmesinden kendi kategorisindeki çevrimiçi rakibini davet eder veya bağlantı göndererek çağırır. VS girişiyle başlayan maçta oklar set tamamlanınca iki telefonda aynı anda açılır; eşitlikte tek ok atılır. Düello skor kartını ve sıralamayı etkilemez, son hareketten 24 saat sonra silinir.
+- **📺 Final Gecesi:** Antrenör panelinde **Projeksiyon Ekranı > Final Gecesi**. Süren düello veya eleme maçı televizyon yayını gibi akar: sporcu tanıtımı, canlı skor, set tamamlanınca tek tek açılan oklar, maçı bitirebilecek son okta "kazanmak için en az 9 gerekiyor" bekleyişi ve kazanan. Tamamlanmamış setin okları perdeye gönderilmez. Canlı nabız yalnızca **Profilim > Saatim** bölümünde ayrıca izin veren sporcuda görünür (saat uygulaması 0.6), saklanmaz.
 - **🟥 Ceza Puanı:** Yönetici, panelin **Cezalar** sekmesinden bir sporcuya eksi puan verir. Sonraki okların puanı önce cezadan düşer; ceza bitip yönetici onaylayana kadar sporcu sıralamaya ve yeni eleme tablolarına giremez. Ceza sporcunun sonraki kartında da sürer. Ham atışlar ve analizler değişmez. İptal edilen cezanın puanı geri verilir.
 - **👻 Hayalet Rakip:** Sporcu, **Düello** sekmesinde kendi rekoruna ya da izin veren Altın Kemer sahibinin serisine karşı düello yapar. Hayalet, skor kartında art arda atılmış en iyi 15 oku atar; kategoriler karışmaz, eşitlikte kendi serisinden rastgele bir ok atar. Kemer sahibinin izni baştan kapalıdır ve kapatılınca süren düellolar da biter. Sonuç sıralamayı, kemeri ve rekoru değiştirmez (`lib/ghosts.js`, test: `npm run test:ghost`).
 - **⏱️ Resmî Atış Süresi:** Yönetici panelindeki **Atış Süresi** sekmesinden yürütülür, `/sure` adresi projeksiyona yansıtılır. World Archery Kitap 3 (27.01.2026) kurallarıyla: 10 sn hazırlık (2 sinyal), atış (1 sinyal), son 30 sn sarı ışık, puanlama (3 sinyal), acil durdurma (5 sinyal). Salonda 3, açık havada 6 ok; ok başına 30 veya 40 sn; AB/CD dönüşümü; finalde ok başına 20 sn sıralı atış. Düelloda iki taraf hazır olunca başlar, antrenmanda isteğe bağlıdır.
@@ -105,7 +106,7 @@ Saat uygulaması `wear/` klasöründedir (Wear OS 3+). Antrenman, müsabaka, dü
 - **Kurulum:** Saatte geliştirici seçenekleri ve kablosuz hata ayıklama açılır, aynı Wi-Fi'deki bilgisayardan `adb pair`, `adb connect` ve `adb install okzar-saat.apk` çalıştırılır.
 - **Eşleştirme:** Saatteki 6 haneli kod telefonda **Profilim > Saatim** bölümüne yazılır.
 - **Nabız ve puan analizi:** Aynı bölümde seriler nabza göre düşük, orta ve yüksek diye üçe ayrılıp ok ortalamaları karşılaştırılır. Her kategori ayrı hesaplanır ve en az 12 nabızlı seri ister (`lib/pulse-analysis.js`).
-- **Nabız:** Sağlık verisidir. Yalnızca açık izinle saklanır, sadece sporcunun kendi profilinde görünür.
+- **Nabız:** Sağlık verisidir. Yalnızca açık izinle saklanır, sadece sporcunun kendi profilinde görünür. Final Gecesi perdesindeki canlı nabız ayrı izin ister ve saklanmaz (`lib/final-night.js`).
 
 ---
 
@@ -128,6 +129,7 @@ npm start
 - **Eleme, Hedef ve Bağlantı Testi (kendi sunucusunu açar):** `npm run test:features`
 - **Ceza Puanı Testi (kendi sunucusunu açar):** `npm run test:penalty`
 - **Akıllı Saat Testi (kendi sunucusunu açar):** `npm run test:watch`
+- **Final Gecesi Testi (kendi sunucusunu açar):** `npm run test:final`
 - **Atış Süresi Testi (kendi sunucusunu açar):** `npm run test:clock`
 - **Yay Ayarı ve Değerlendirme Testi (kendi sunucusunu açar):** `npm run test:tuning`
 - **Antrenman ve Antrenör Ekranı Testi (kendi sunucusunu açar):** `npm run test:training`

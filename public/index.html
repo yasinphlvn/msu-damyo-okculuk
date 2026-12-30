@@ -551,7 +551,7 @@
             </div>
             <label class="watch-consent">
               <input id="watch-consent" type="checkbox" />
-              <span>Atış sırasındaki nabzımın profilime kaydedilmesine açık rıza veriyorum. <small>İsteğe bağlıdır; vermezsen yalnızca puan kaydedilir. Nabız sağlık verisidir: sıralamada, projeksiyonda ve antrenör ekranında görünmez, yalnızca sen görürsün. Profilinle birlikte sunucuda ve yöneticinin Google Drive yedeğinde saklanır. İznini istediğin an geri alıp kayıtları silebilirsin.</small></span>
+              <span>Atış sırasındaki nabzımın profilime kaydedilmesine açık rıza veriyorum. <small>İsteğe bağlıdır; vermezsen yalnızca puan kaydedilir. Nabız sağlık verisidir: sıralamada ve antrenör ekranında görünmez, kayıtlarını yalnızca sen görürsün. Final Gecesi perdesindeki canlı nabız için ayrıca izin istenir. Profilinle birlikte sunucuda ve yöneticinin Google Drive yedeğinde saklanır. İznini istediğin an geri alıp kayıtları silebilirsin.</small></span>
             </label>
             <div id="watch-error" class="profile-error hidden" role="alert"></div>
             <button type="submit" class="btn-primary">Saati Bağla</button>
@@ -562,6 +562,10 @@
             <div class="watch-actions">
               <button type="button" id="watch-consent-btn" class="btn-secondary"></button>
               <button type="button" id="watch-unlink-btn" class="btn-secondary">Saati Kaldır</button>
+            </div>
+            <div class="watch-live">
+              <p id="watch-live-status" class="profile-hint"></p>
+              <button type="button" id="watch-live-btn" class="btn-secondary"></button>
             </div>
           </div>
           <div id="pulse-analysis" class="pulse-analysis hidden">

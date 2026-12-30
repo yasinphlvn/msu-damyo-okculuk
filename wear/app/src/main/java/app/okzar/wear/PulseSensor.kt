@@ -9,7 +9,7 @@ import android.os.SystemClock
 import android.util.Log
 
 /**
- * Nabız algılayıcısı. Yalnızca atış ekranı açıkken çalışır. Android bu algılayıcıda
+ * Nabız algılayıcısı. Atış ekranı açıkken, Final Gecesi yayınında maç boyunca çalışır. Android bu algılayıcıda
  * yalnızca değişen değeri bildirebilir; nabız sabitken yeni ölçüm gelmemesi normaldir.
  */
 class PulseSensor(context: Context, private val onChange: () -> Unit) : SensorEventListener {

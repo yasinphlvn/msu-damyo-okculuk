@@ -15,8 +15,8 @@ android {
         minSdk = 30 // Wear OS 3: Galaxy Watch 4 ve üzeri
         // 36'da nabız izni READ_HEART_RATE'e ayrılıyor; 35'te sistem ikisini de BODY_SENSORS ile karşılıyor
         targetSdk = 35
-        versionCode = 5
-        versionName = "0.5"
+        versionCode = 6
+        versionName = "0.6"
         buildConfigField("String", "SITES", "\"$okzarSites\"")
     }
 

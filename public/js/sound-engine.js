@@ -388,12 +388,12 @@
       [196, 155.56].forEach((freq, i) => this._playNote(ctx, freq, now + 0.3 + i * 0.32, 0.6, 'sawtooth', 0.07));
     }
 
-    /** Baskı Antrenmanı'nda atış süresince kalp atışı */
-    playHeartbeat() {
+    /** Kalp atışı: Baskı Antrenmanı'nda atış süresince, Final Gecesi'nde oklar açılırken (daha yüksek) */
+    playHeartbeat(level = 0.4) {
       const ctx = this.ensureContext();
       if (!ctx) return;
-      this._playDrum(ctx, ctx.currentTime, 0.4);
-      this._playDrum(ctx, ctx.currentTime + 0.19, 0.24);
+      this._playDrum(ctx, ctx.currentTime, level);
+      this._playDrum(ctx, ctx.currentTime + 0.2, level * 0.6);
     }
 
     _playDrum(ctx, at, peakGain = 0.32) {
