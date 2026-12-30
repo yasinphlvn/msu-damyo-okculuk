@@ -330,6 +330,7 @@ window.OKZAR_EN = {
   'Giriş': 'Sign In',
   'Kayıt Ol': 'Sign Up',
   'Profilim': 'My Profile',
+  'Profilimi aç': 'Open my profile',
   'DR. YASİN': 'DR. YASİN',
   'Oturum Katılım Şifresi *': 'Session Join Password *',
   'QR / Şifre Doğrulandı': 'QR / Password Verified',
