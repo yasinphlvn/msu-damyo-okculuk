@@ -68,7 +68,7 @@ async function waitFor(pattern, timeoutMs = 60000) {
 async function startServer() {
   server = spawn(process.execPath, ['server.js'], {
     cwd: path.join(__dirname, '..', '..'),
-    env: { ...process.env, PORT: String(PORT), DATA_DIR: TMP, GDRIVE_WEBHOOK_URL: '', ADMIN_PIN: '2026', JOIN_CODE: '' },
+    env: { ...process.env, PORT: String(PORT), DATA_DIR: TMP, GDRIVE_WEBHOOK_URL: '', ADMIN_PIN: '2026', ATHLETE_APPROVAL: 'off', JOIN_CODE: '' },
     stdio: 'ignore',
   });
   for (let i = 0; ; i += 1) {
