@@ -134,6 +134,14 @@ globalThis.fetch = async (input, options = {}) => {
   return new Response(script.doGet({ parameter }).text);
 };
 
+const parsed = (text) => {
+  try {
+    return JSON.parse(text);
+  } catch {
+    return text; // the manager's code file is plain text
+  }
+};
+
 http
   .createServer((req, res) => {
     const url = new URL(req.url, 'http://x');
@@ -141,7 +149,7 @@ http
     res.end(
       JSON.stringify({
         posts,
-        files: Object.fromEntries([...files].map(([name, f]) => [name, JSON.parse(f.content)])),
+        files: Object.fromEntries([...files].map(([name, f]) => [name, parsed(f.content)])),
         tabs: Object.fromEntries(tabs),
       })
     );

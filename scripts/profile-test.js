@@ -215,7 +215,17 @@ async function run() {
   const list = await call('GET', '/api/admin/profiles', { admin });
   assert.strictEqual(list.profiles.length, 1);
   assert.ok(!/passwordHash|tokenKey/.test(JSON.stringify(list)));
+  const forgot = (username) => call('POST', '/api/profile/forgot', { body: { username } });
+  const asks = async () => (await call('GET', '/api/admin/profiles', { admin })).profiles[0].resetAsked;
+  assert.strictEqual((await forgot('hic.yok')).status, 404);
+  assert.strictEqual((await forgot('Cagri.Isik')).status, 200);
+  assert.strictEqual(await asks(), true);
+  assert.strictEqual((await call('DELETE', `/api/admin/profiles/${reg.profile.id}/reset-request`)).status, 401);
+  await call('DELETE', `/api/admin/profiles/${reg.profile.id}/reset-request`, { admin });
+  assert.strictEqual(await asks(), false);
+  await forgot('cagri.isik');
   const reset = await call('POST', `/api/admin/profiles/${reg.profile.id}/reset-password`, { admin });
+  assert.strictEqual(await asks(), false, 'sıfırlanınca istek kapanır');
   const relog = await call('POST', '/api/profile/login', { body: { username: 'cagri.isik', password: reset.temporaryPassword } });
   assert.strictEqual(relog.status, 200);
   for (let i = 0; i < 8; i += 1) await call('POST', '/api/profile/login', { body: { username: 'cagri.isik', password: 'deneme' } });
