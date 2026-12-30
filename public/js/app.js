@@ -438,6 +438,7 @@
     if (selectedDisc) {
       els.selectedRuleNote.textContent = selectedDisc.ruleSummary;
     }
+    window.BowLab.showReminder();
 
     els.disciplineCards.querySelectorAll('.disc-card').forEach((btn) => {
       btn.addEventListener('click', () => {
@@ -1663,6 +1664,7 @@
     window.BowLab.init({
       showToast,
       getAthlete: () => App.athlete,
+      getSelectedDiscipline: () => App.selectedDiscipline,
       getDisciplines: () => App.config?.disciplines || {},
       startPlotting: () => {
         window.RoundSummary.close();

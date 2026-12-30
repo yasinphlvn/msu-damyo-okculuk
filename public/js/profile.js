@@ -119,6 +119,7 @@
 
   // ---- Giriş ekranındaki kutu ---------------------------------------------
   function renderEntryBox() {
+    window.BowLab?.showReminder();
     renderOwnPhoto();
     const signedIn = Boolean(Profile.token);
     const p = Profile.data?.profile;
