@@ -1866,6 +1866,15 @@
       renderAthleteWorkspace();
     });
 
+    // Antrenör bilgileri düzeltti; atışlar değişmediği için kart olduğu gibi kalır
+    App.socket.on('profile:edited', ({ athleteId, name, rankTitle }) => {
+      if (App.athlete?.id !== athleteId) return;
+      App.athlete = { ...App.athlete, name, rankTitle };
+      renderAthleteWorkspace();
+      window.ArcheryProfile.refresh();
+      showToast('Antrenörün bilgilerini güncelledi.');
+    });
+
     App.socket.on('profile:photo', ({ message }) => {
       showToast(message);
       window.ArcheryProfile.refresh();

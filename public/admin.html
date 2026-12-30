@@ -984,6 +984,25 @@
     </form>
   </div>
 
+  <div id="identity-modal" class="modal-backdrop hidden" role="dialog" aria-modal="true" aria-labelledby="identity-title">
+    <form id="identity-form" class="modal-card" style="display:grid; gap:12px;">
+      <div class="modal-header">
+        <div style="min-width:0;">
+          <div id="identity-title" style="font-family:var(--font-display); font-size:1.15rem; font-weight:700;">Sporcu bilgilerini düzenle</div>
+          <small id="identity-username" class="profile-hint" translate="no"></small>
+        </div>
+        <button type="button" id="identity-close" class="icon-btn" aria-label="Kapat">✕</button>
+      </div>
+      <label class="form-section-label">Ad Soyad<input name="name" class="input-field" type="text" minlength="2" maxlength="60" required /></label>
+      <label class="form-section-label">Bölüm<input name="department" class="input-field" type="text" maxlength="40" /></label>
+      <label class="form-section-label">Branş<input name="branch" class="input-field" type="text" maxlength="40" /></label>
+      <label class="form-section-label">Sınıf / Bölük<input name="rankTitle" class="input-field" type="text" maxlength="40" /></label>
+      <p class="profile-hint">Atışları, rekorları ve kullanıcı adı değişmez.</p>
+      <div id="identity-error" class="profile-error hidden" role="alert"></div>
+      <button type="submit" class="btn-primary">Kaydet</button>
+    </form>
+  </div>
+
   <div id="coach-view" class="bow-lab hidden" role="dialog" aria-modal="true" aria-labelledby="cv-title">
     <div class="lab-body">
       <div class="lab-head">
@@ -1015,6 +1034,7 @@
   <script src="/js/coach-view.js"></script>
   <script src="/js/coach.js"></script>
   <script src="/js/admin-photos.js"></script>
+  <script src="/js/admin-identity.js"></script>
   <script src="/js/admin-announcements.js"></script>
   <script src="/js/admin-club.js"></script>
   <script src="/js/coach-gate.js"></script>

@@ -5,6 +5,12 @@
 /* Sıralama satırları: fotoğrafı olmayan satır eskisi gibi kalır */
 .row-photo { display: inline-block; width: 1.7em; height: 1.7em; margin-right: 7px; border-radius: 50%; overflow: hidden; vertical-align: middle; border: 2px solid var(--gold-400); }
 
+/* Sporcunun kendi ana ekranı ve alt menüsü */
+.menu-photo { display: grid; place-items: center; flex: none; width: 52px; height: 52px; padding: 0; overflow: hidden; border: 2px solid var(--border-slate); border-radius: 50%; background: var(--navy-600); color: #fff; font-family: var(--font-display); font-weight: 800; font-size: 1.35rem; }
+.menu-photo.has-photo { border-color: var(--gold-400); }
+.menu-photo.waiting { border-style: dashed; }
+.nav-photo { display: block; width: 26px; height: 26px; border-radius: 50%; overflow: hidden; box-shadow: 0 0 0 2px var(--gold-400); }
+
 .pc-portrait.has-photo { padding: 14px 0 0 92px; }
 .pc-portrait.has-photo .avatar-img { width: 118px; height: 118px; border-radius: 50%; border: 3px solid color-mix(in srgb, currentColor 65%, transparent); }
 

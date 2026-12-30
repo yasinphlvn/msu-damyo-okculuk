@@ -220,6 +220,34 @@ async function run() {
   const list = await call('GET', '/api/admin/profiles', { admin });
   assert.strictEqual(list.profiles.length, 1);
   assert.ok(!/passwordHash|tokenKey/.test(JSON.stringify(list)));
+
+  // 7b. Sporcu ve yönetici ad, bölüm, branş ve sınıfı değiştirir; atışlar ve giriş aynı kalır
+  const login2 = await call('POST', '/api/profile/login', { body: { username: 'cagri.isik', password: 'yeni-sifre' } });
+  const before = login2.stats;
+  const own = await call('PUT', '/api/profile/me', { token: login2.token, body: { department: ' Makine ', branch: 'Motor', rankTitle: '1. Sınıf' } });
+  assert.deepStrictEqual([own.profile.department, own.profile.branch, own.profile.rankTitle], ['Makine', 'Motor', '1. Sınıf']);
+  const s4 = connect();
+  const card = await emit(s4, 'athlete:join', { ...board, profileToken: login2.token });
+  await emit(s4, 'score:submitEnd', { athleteId: card.athlete.id, arrows: ['10', '9', '8'] });
+  const told = new Promise((r) => s4.once('profile:edited', r));
+  const url = `/api/admin/profiles/${reg.profile.id}`;
+  assert.strictEqual((await call('PUT', url, { body: { name: 'Kötü Niyet' } })).status, 401);
+  assert.strictEqual((await call('PUT', url, { token: login2.token, body: { name: 'Kötü Niyet' } })).status, 401);
+  assert.strictEqual((await call('PUT', url, { admin, body: { name: 'A' } })).status, 400);
+  assert.strictEqual((await call('PUT', '/api/admin/profiles/yok', { admin, body: { name: 'Yok Kişi' } })).status, 404);
+  const byAdmin = await call('PUT', url, { admin, body: { name: 'Çağrı Kaya', department: 'Elektrik', branch: '', rankTitle: '2. Sınıf', newPassword: 'gizli-degisim', username: 'baska' } });
+  assert.strictEqual(byAdmin.status, 200, byAdmin.error);
+  assert.deepStrictEqual(await told, { athleteId: card.athlete.id, name: 'Çağrı Kaya', rankTitle: '2. Sınıf' });
+  me = await call('GET', '/api/profile/me', { token: login2.token });
+  assert.strictEqual(me.status, 200, 'Yönetici düzenleyince sporcunun girişi düşmemeli');
+  assert.deepStrictEqual(
+    [me.profile.username, me.profile.name, me.profile.department, me.profile.branch, me.profile.rankTitle],
+    ['cagri.isik', 'Çağrı Kaya', 'Elektrik', '', '2. Sınıf']
+  );
+  assert.deepStrictEqual([me.stats.totals.arrows, me.stats.totals.score], [before.totals.arrows + 3, before.totals.score + 27], 'Geçmiş atışlar korunmalı');
+  assert.strictEqual((await call('POST', '/api/profile/login', { body: { username: 'cagri.isik', password: 'yeni-sifre' } })).status, 200, 'Yönetici bu yoldan şifre değiştirememeli');
+  await until('düzenlenen bilgilerin yedeklenmesi', async () => Object.values(drive().profiles)[0].department === 'Elektrik');
+  console.log('✅ 7b. Sporcu ve yönetici bilgileri değiştirebiliyor, atışlar korunuyor');
   const forgot = (username) => call('POST', '/api/profile/forgot', { body: { username } });
   const asks = async () => (await call('GET', '/api/admin/profiles', { admin })).profiles[0].resetAsked;
   assert.strictEqual((await forgot('hic.yok')).status, 404);
