@@ -137,7 +137,7 @@ globalThis.fetch = async (input, options = {}) => {
     posts += 1;
     const answer = script.doPost({ parameter, postData: { contents: options.body } }).text;
     // FAKE_DRIVE_DUMP: what Drive holds, readable after the server is gone
-    if (process.env.FAKE_DRIVE_DUMP) fs.writeFileSync(process.env.FAKE_DRIVE_DUMP, JSON.stringify(Object.fromEntries([...files].map(([name, f]) => [name, parsed(f.content)]))));
+    if (process.env.FAKE_DRIVE_DUMP) fs.writeFileSync(process.env.FAKE_DRIVE_DUMP, JSON.stringify(Object.fromEntries([...files].map(([name, f]) => [name, JSON.parse(f.content)]))));
     return new Response(answer);
   }
   // Scripts deployed before the archive or the clubs existed answer unknown actions with a plain status
