@@ -76,19 +76,19 @@ function rules() {
   assert.strictEqual(view(ali, 'yok', now).story.season.id, 'salon-2026');
   assert.strictEqual(view(profiles.ece, '', now).story, null);
 
-  const duel = (id, winner, loser, at) => (honors.duels[id] = { at, bow: 'R', winner, loser });
+  const duel = (id, winner, loser, at) => (honors.duels[id] = { at, disciplineId: 'recurve_indoor', winner, loser });
   duel('1', 'ali', 'ece', '2026-11-01T10:00:00Z');
   duel('2', 'ece', 'ali', '2026-11-02T10:00:00Z');
   duel('3', 'ali', 'can', '2026-11-03T10:00:00Z');
   duel('4', 'ali', 'can', '2026-09-03T10:00:00Z');
   duel('5', 'ece', 'can', '2026-11-03T10:00:00Z');
-  honors.belts.R = { profileId: 'ali', wonAt: '2026-11-03T10:00:00Z', past: [{ profileId: 'ece', wonAt: '2026-11-02T10:00:00Z' }, { profileId: 'ali', wonAt: '2026-11-01T10:00:00Z' }] };
+  honors.belts.recurve_indoor = { profileId: 'ali', wonAt: '2026-11-03T10:00:00Z', past: [{ profileId: 'ece', wonAt: '2026-11-02T10:00:00Z' }, { profileId: 'ali', wonAt: '2026-11-01T10:00:00Z' }] };
   const start = honorWeek(Date.parse('2026-11-04T10:00:00Z'));
   const empty = { bestEnd: [], improved: [], duels: [] };
-  honors.awards[start] = { start, R: { ...empty, bestEnd: [{ profileId: 'ali' }], duels: [{ profileId: 'ece' }, { profileId: 'ali' }] }, C: empty };
+  honors.awards[start] = { start, recurve_indoor: { ...empty, bestEnd: [{ profileId: 'ali' }], duels: [{ profileId: 'ece' }, { profileId: 'ali' }] }, compound_indoor: empty };
   ({ story } = view(ali, '', now));
   assert.deepStrictEqual(story.duels, { wins: 2, losses: 1, rival: { name: 'Ece', wins: 1, losses: 1 } });
-  assert.deepStrictEqual(story.belts, [{ bow: 'R', won: 2, holds: true }]);
+  assert.deepStrictEqual(story.belts, [{ disciplineId: 'recurve_indoor', won: 2, holds: true }]);
   assert.deepStrictEqual(story.awards, [{ kind: 'bestEnd', count: 1 }], 'yalnızca birincilik');
   delete profiles.ece;
   assert.deepStrictEqual(view(ali, '', now).story.duels, { wins: 2, losses: 1, rival: null }, 'silinen rakibin adı çıkmaz');
@@ -97,7 +97,7 @@ function rules() {
   // Sezonun ilk düelloları yeni bir düellodan sonra da durur; haftalık sonuçlar da
   const kept = createHonors({ getHonors: () => honors, getProfiles: () => profiles, disciplines: DISCIPLINES, isHeld: () => false });
   const days = (d) => new Date(Date.now() - d * 24 * 3600 * 1000).toISOString();
-  honors.duels = { eski: { at: days(300), bow: 'R', winner: 'ali', loser: 'can' }, cokEski: { at: days(401), bow: 'R', winner: 'ali', loser: 'can' } };
+  honors.duels = { eski: { at: days(300), disciplineId: 'recurve_indoor', winner: 'ali', loser: 'can' }, cokEski: { at: days(401), disciplineId: 'recurve_indoor', winner: 'ali', loser: 'can' } };
   kept.duelFinished({ id: 'yeni', disciplineId: 'recurve_indoor', winner: { profileId: 'ali' }, loser: { profileId: 'can' }, forfeit: false });
   assert.deepStrictEqual(Object.keys(honors.duels).sort(), ['eski', 'yeni']);
   honors.awards = {};

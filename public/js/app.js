@@ -594,6 +594,11 @@
           renderPendingBar();
           return;
         }
+        // The server has just woken up and is still loading the cards: the end stays queued and goes out by itself
+        if (res.notReady) {
+          renderPendingBar();
+          return;
+        }
         if (!res.ok) {
           next.error = res.error || 'Sunucu kabul etmedi.';
           savePending();
@@ -990,7 +995,7 @@
       });
     });
 
-    window.Honors.renderStrip(disciplines[App.lbDiscipline].bowCode);
+    window.Honors.renderStrip(App.lbDiscipline);
 
     const list = App.leaderboards.boards?.[App.lbMode]?.[App.lbDiscipline] || [];
     const ranked = list.filter((r) => r.rank);
@@ -1645,7 +1650,7 @@
     window.Honors.init({
       showToast,
       getDisciplines: () => App.config?.disciplines || {},
-      getBow: () => App.config?.disciplines?.[App.athlete?.disciplineId || App.selectedDiscipline]?.bowCode,
+      getDiscipline: () => App.athlete?.disciplineId || App.selectedDiscipline,
       onChange: () => {
         renderLeaderboard();
         window.ArcheryDuel.render();
@@ -1707,7 +1712,6 @@
       getAthlete: () => App.athlete,
       getSocket: () => App.socket,
       getLeaderboards: () => App.leaderboards,
-      getBow: () => App.config.disciplines[App.athlete.disciplineId].bowCode,
       arrowColorClass,
       arrowPosition,
       showToast,
