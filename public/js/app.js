@@ -1534,6 +1534,7 @@
         mode: App.selectedMode,
         disciplineId: App.selectedDiscipline,
         trainingTargetEnds: App.trainingTargetEnds,
+        starting: App.tabAfterJoin !== 'duel',
       });
     });
 

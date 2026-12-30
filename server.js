@@ -66,7 +66,7 @@ const PAGES = {
   '/antrenor': 'admin.html', // a club's coach: signs in with the club's code and password
   '/yonetici': 'kulupler.html', // the site's manager: every club, applications and all athletes
   '/yonetici/kulup': 'admin.html', // one club's panel, opened with the manager's own sign-in
-  '/sure': 'sure.html', // full-screen shooting clock for a projector or TV; needs no login and shows no scores
+  '/sure': 'sure.html', // full-screen shooting clock for a projector or TV; needs no login
 };
 for (const [url, file] of Object.entries(PAGES)) app.get(url, (req, res) => res.sendFile(path.join(PUBLIC_DIR, file)));
 

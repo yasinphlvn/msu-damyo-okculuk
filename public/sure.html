@@ -13,9 +13,11 @@
   <link rel="stylesheet" href="/css/style.css" />
   <link rel="stylesheet" href="/css/shot-clock.css" />
   <link rel="stylesheet" href="/css/club.css" />
+  <link rel="stylesheet" href="/css/profile-photo.css" />
+  <link rel="stylesheet" href="/css/penalty.css" />
 </head>
 <body class="sc-page">
-  <main id="clock-stage"></main>
+  <main class="sc-split"><div id="clock-stage"></div><div id="clock-board"></div></main>
   <div id="clock-offline" class="sc-offline hidden" role="status">Bağlantı koptu. Süren atış devam ediyor, yeni komutlar bağlantı gelince görünür.</div>
   <div class="sc-tools">
     <button type="button" id="clock-sound" class="icon-btn" aria-label="Sesi aç veya kapat"></button>
@@ -37,6 +39,8 @@
   <script src="/js/sound-engine.js"></script>
   <script src="/js/ui.js"></script>
   <script src="/js/shot-clock.js"></script>
+  <script src="/js/penalty.js"></script>
+  <script src="/js/range-board.js"></script>
   <script src="/js/sure.js"></script>
 </body>
 </html>

@@ -143,20 +143,22 @@
         <div class="clock-form">
           <div>
             <span class="form-section-label">Atış türü</span>
-            <div class="mode-switch-bar" data-clock-field="kind" style="grid-template-columns:repeat(3, 1fr);">
+            <div class="mode-switch-bar" data-clock-field="kind" style="grid-template-columns:repeat(2, 1fr);">
+              <button type="button" class="mode-switch-btn" value="practice">Antrenman</button>
               <button type="button" class="mode-switch-btn" value="qualification">Sıralama</button>
               <button type="button" class="mode-switch-btn" value="match">Eleme</button>
               <button type="button" class="mode-switch-btn" value="alternate">Final (sıralı)</button>
             </div>
           </div>
-          <fieldset data-clock-for="qualification">
+          <p class="clock-note" data-clock-for="practice">Antrenmana giren herkes aynı süreyle atar. 1. seriden başlatınca süre ekranındaki tablo sıfırdan sayar; sporcuların kayıtları silinmez.</p>
+          <fieldset data-clock-for="qualification practice">
             <span class="form-section-label">Yer</span>
             <div class="mode-switch-bar" data-clock-field="venue">
               <button type="button" class="mode-switch-btn" value="indoor">Kapalı Salon, 3 ok</button>
               <button type="button" class="mode-switch-btn" value="outdoor">Açık Hava, 6 ok</button>
             </div>
           </fieldset>
-          <fieldset data-clock-for="qualification">
+          <fieldset data-clock-for="qualification practice">
             <span class="form-section-label">Atış grubu</span>
             <div class="mode-switch-bar" data-clock-field="groups">
               <button type="button" class="mode-switch-btn" value="1">Tek grup</button>
@@ -170,7 +172,7 @@
               <button type="button" class="mode-switch-btn" value="1">Eşitlik, tek ok</button>
             </div>
           </fieldset>
-          <fieldset data-clock-for="qualification match">
+          <fieldset data-clock-for="qualification practice match">
             <span class="form-section-label">Ok başına süre</span>
             <div class="mode-switch-bar" data-clock-field="perArrow">
               <button type="button" class="mode-switch-btn" value="30">30 saniye</button>
@@ -187,14 +189,14 @@
             <div id="clock-collect" style="margin-top:10px;"></div>
             <p class="clock-note" style="margin-top:6px;">Puanı eksik biri varsa seri başlamaz, bekler. Son puandan sonra çizgiye dönmek için salonda en az 30 saniye, açık havada en az 1 dakika kalır.</p>
           </fieldset>
-          <fieldset data-clock-for="qualification">
+          <fieldset data-clock-for="qualification practice">
             <span class="form-section-label">İlk yarıdan sonra 10 dakika ara (salon 10, açık hava 6 seri)</span>
             <div class="mode-switch-bar" data-clock-field="breakOn">
               <button type="button" class="mode-switch-btn" value="0">Ara yok</button>
               <button type="button" class="mode-switch-btn" value="1">Ara ver</button>
             </div>
           </fieldset>
-          <label class="form-section-label" data-clock-for="qualification match"><span id="clock-end-label"></span><input id="clock-end" class="input-field" type="number" min="1" max="99" value="1" /></label>
+          <label class="form-section-label" data-clock-for="qualification practice match"><span id="clock-end-label"></span><input id="clock-end" class="input-field" type="number" min="1" max="99" value="1" /></label>
           <label class="form-section-label" data-clock-for="alternate">Maç<select id="clock-match" class="input-field"></select></label>
           <label class="form-section-label" data-clock-for="alternate">İlk atan<select id="clock-first" class="input-field"></select></label>
           <p class="clock-note" data-clock-for="alternate">Sporcular sırayla, ok başına 20 saniyeyle atar. İlk sette sıralaması yüksek olan başlar; başlama hakkını o seçtiyse buradan değiştirin.</p>
@@ -901,7 +903,7 @@
     </div>
 
     <div id="proj-strip" class="proj-strip hidden"></div>
-    <div id="proj-clock" class="proj-clock hidden"><div id="proj-clock-stage" class="proj-clock-stage"></div><div class="clock-buttons"></div></div>
+    <div id="proj-clock" class="proj-clock hidden"><div class="sc-split"><div id="proj-clock-stage" class="proj-clock-stage"></div><div id="proj-clock-board"></div></div><div class="clock-buttons"></div></div>
     <div id="projector-grid" class="projector-grid"></div>
     <div id="projector-honors" class="projector-honors hidden"></div>
     <div id="projector-brackets" class="projector-brackets hidden"></div>
@@ -998,6 +1000,7 @@
   <script src="/js/poster.js"></script>
   <script src="/js/honors.js"></script>
   <script src="/js/shot-clock.js"></script>
+  <script src="/js/range-board.js"></script>
   <script src="/js/admin-clock.js"></script>
   <script src="/js/final-rules.js"></script>
   <script src="/js/final-night.js"></script>

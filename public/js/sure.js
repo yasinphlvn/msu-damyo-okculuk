@@ -5,16 +5,19 @@
   const $ = (id) => document.getElementById(id);
   const Clock = window.ShotClock;
   const Sound = window.ArcherySound;
-  let shown = { range: null, duels: [] };
+  let shown = { range: null, duels: [], training: [] };
+  const board = window.RangeBoard.create($('clock-board'));
 
   const view = Clock.follow({
     render: Clock.stage($('clock-stage')),
-    onSignal: (count) => Sound.playSignal(count, Clock.signalKind()),
+    // Kişisel antrenmanın sinyalini sporcunun telefonu çalar
+    onSignal: (count) => view.clock.kind !== 'training' && Sound.playSignal(count, Clock.signalKind()),
   });
 
   function refresh() {
     const clock = Clock.pickPublic(shown);
     if (clock !== view.clock) view.set(clock);
+    board.update(shown, clock);
   }
 
   function renderSound() {
@@ -63,6 +66,7 @@
       shown = data;
       refresh();
     });
+    socket.on('clock:board', board.setTables);
     setInterval(refresh, 1000); // süresi biten düello perdeden kalksın
   }
 

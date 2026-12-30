@@ -10,6 +10,7 @@
   const { escapeHtml } = window.UI;
   const WARNING_MS = 30000;
   const FINISHED_SHOWN_MS = 15000; // sunucudaki değerle aynı
+  const FORGOTTEN_MS = 15 * 60 * 1000;
   const LATE_MS = 1500; // bundan geç açılan ekran eski sinyali çalmaz
   const SIGNAL_KEY = 'okzar_signal';
 
@@ -66,7 +67,7 @@
 
   /** Ok toplama: sıradaki seri kendiliğinden başlayana kadar. */
   function collectTexts({ collecting: { hold, missing, onBreak, allIn }, end, kind }, { seconds }) {
-    const next = `${end + 1}. ${['qualification', 'training'].includes(kind) ? 'seri' : 'set'}`;
+    const next = `${end + 1}. ${['qualification', 'practice', 'training'].includes(kind) ? 'seri' : 'set'}`;
     const names = missing.slice(0, 2).join(', ') + (missing.length > 2 ? ` ve ${missing.length - 2} kişi daha` : '');
     if (kind === 'training' && hold === 'scores') return ['Puanını gir', `Sonra ${next} başlar.`];
     if (hold === 'judge') return ['Bekleyin', `${next} hakemin işaretiyle başlayacak.`];
@@ -308,10 +309,19 @@
   }
 
   /** Perdede ne gösterilsin: süren ortak sayaç, yoksa süren düello, yoksa ortak sayacın son hâli. */
-  function pickPublic({ range, duels }) {
+  function pickPublic({ range, duels, training = [] }) {
     if (range && (range.collecting || read(range).phase !== 'score')) return range;
-    return duels.at(-1) || range;
+    if (duels.length) return duels.at(-1);
+    // Birden çok kişisel sürede kimin ışığı olduğu karışır; o zaman süreler tablodaki satırlarda görünür
+    const own = training.filter((c) => !isForgotten(c));
+    return own.length === 1 ? own[0] : range;
   }
+
+  /** Puanı girilmeden bırakılmış kişisel süre perdeyi tutmasın */
+  const isForgotten = (clock) => {
+    const { phase, age } = read(clock);
+    return ['score', 'halt'].includes(phase) && age > FORGOTTEN_MS;
+  };
 
   const minutesText = (sec) => `${String(sec / 60).replace('.', window.I18n.decimal)} dk`;
 
@@ -323,5 +333,5 @@
       <button type="button" class="icon-btn" ${attr}="collect" data-seconds="${sec + 30}" ${sec >= 1800 ? 'disabled' : ''} aria-label="Yarım dakika artır">+</button>
     </div>`;
 
-  window.ShotClock = { collectStepper, minutes, sync, read, isOver, follow, stage, strip, keepAwake, signalKind, setSignalKind, pickPublic };
+  window.ShotClock = { LIGHT, isForgotten, collectStepper, minutes, sync, read, isOver, follow, stage, strip, keepAwake, signalKind, setSignalKind, pickPublic };
 })();
