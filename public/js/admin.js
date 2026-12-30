@@ -997,6 +997,7 @@
       els.profilesDriveWarning.textContent = warning;
       els.profilesDriveWarning.classList.toggle('hidden', !warning);
 
+      window.AdminIdentity.update(data.profiles);
       const profiles = data.profiles.filter((p) => !p.pending);
       window.AdminPhotos.renderAthletes(data.profiles.filter((p) => p.pending));
       window.AdminPhotos.renderResets(data.profiles.filter((p) => p.resetAsked));
@@ -1009,7 +1010,7 @@
         .map(
           (p) => `
           <tr>
-            <td><strong>${window.UI.rowPhotoHtml(p)}${escapeHtml(p.name)}</strong>${p.rankTitle ? `<div style="font-size:0.74rem; color:var(--text-secondary);">${escapeHtml(p.rankTitle)}</div>` : ''}${p.flags.map((f) => `<div class="profile-flag">${escapeHtml(f)}</div>`).join('')}</td>
+            <td><strong>${window.UI.rowPhotoHtml(p)}${escapeHtml(p.name)}</strong>${window.AdminIdentity.text(p) ? `<div style="font-size:0.74rem; color:var(--text-secondary);">${escapeHtml(window.AdminIdentity.text(p))}</div>` : ''}${p.flags.map((f) => `<div class="profile-flag">${escapeHtml(f)}</div>`).join('')}</td>
             <td class="mono">${escapeHtml(p.username)}</td>
             <td class="mono">${p.totals.sessions}</td>
             <td class="mono">${p.totals.arrows}</td>
@@ -1021,6 +1022,7 @@
             <td style="white-space:nowrap;">
               <button type="button" class="btn-primary" data-profile-view="${escapeHtml(p.id)}" style="padding:5px 10px; width:auto; min-height:0;">Sporcuyu Aç</button>
               <button type="button" class="btn-secondary" data-profile-goals="${escapeHtml(p.id)}" style="padding:5px 10px;">🎯 Hedef / Not</button>
+              <button type="button" class="btn-secondary" data-identity-edit="${escapeHtml(p.id)}" style="padding:5px 10px;">Bilgileri Düzenle</button>
               ${p.photo ? `<button type="button" class="btn-secondary" data-photo-remove="${escapeHtml(p.id)}" data-name="${escapeHtml(p.name)}" style="padding:5px 10px;">Fotoğrafı Kaldır</button>` : ''}
               <button type="button" class="btn-secondary" data-profile-reset="${escapeHtml(p.id)}" data-name="${escapeHtml(p.name)}" style="padding:5px 10px;">Şifre Sıfırla</button>
               <button type="button" class="btn-secondary" data-profile-delete="${escapeHtml(p.id)}" data-name="${escapeHtml(p.name)}" style="padding:5px 10px; color:#fda4af;">Sil</button>
@@ -1079,6 +1081,7 @@
       getDisciplines: () => Admin.config.disciplineOrder.map(getDiscipline),
       reload: loadProfiles,
     });
+    window.AdminIdentity.init({ adminFetch, showToast, reload: loadProfiles });
     window.AdminPhotos.init({ adminFetch, showToast, reload: loadProfiles });
     window.CoachView.init({ adminFetch, showToast, getDisciplines: () => Admin.config.disciplines, reload: loadProfiles });
     window.AdminAnnouncements.init({ adminFetch, showToast });
