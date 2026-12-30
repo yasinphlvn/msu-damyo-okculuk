@@ -21,6 +21,7 @@
   <link rel="stylesheet" href="/css/penalty.css" />
   <link rel="stylesheet" href="/css/profile-photo.css" />
   <link rel="stylesheet" href="/css/announcements.css" />
+  <link rel="stylesheet" href="/css/attendance.css" />
   <link rel="stylesheet" href="/css/honors.css" />
   <link rel="stylesheet" href="/css/weekly.css" />
   <link rel="stylesheet" href="/css/final-night.css" />
@@ -128,6 +129,7 @@
     <!-- Admin Section Tabs -->
     <div class="admin-tabs">
       <button type="button" class="filter-tab active" data-adm-tab="live"><svg class="ico" aria-hidden="true"><use href="/img/icons.svg#chart"/></svg> Canlı Sıralama &amp; İzleme</button>
+      <button type="button" class="filter-tab" data-adm-tab="attendance"><svg class="ico" aria-hidden="true"><use href="/img/icons.svg#qr"/></svg> Yoklama</button>
       <button type="button" class="filter-tab" data-adm-tab="weekly"><svg class="ico" aria-hidden="true"><use href="/img/icons.svg#bell"/></svg> Pazartesi Özeti <span id="weekly-new" class="pen-tab-count hidden">Yeni</span></button>
       <button type="button" class="filter-tab" data-adm-tab="brackets"><svg class="ico" aria-hidden="true"><use href="/img/icons.svg#swords"/></svg> Eleme Maçları</button>
       <button type="button" class="filter-tab" data-adm-tab="honors"><svg class="ico" aria-hidden="true"><use href="/img/icons.svg#belt"/></svg> Kemer ve Hafta</button>
@@ -278,6 +280,24 @@
           <ul id="ann-sent" class="ann-list"></ul>
         </div>
       </div>
+    </section>
+
+    <section id="adm-pane-attendance" class="panel-card hidden">
+      <div class="att-head">
+        <div>
+          <h2 id="att-title">Bugünün yoklaması</h2>
+          <p>Karekodu gösterin, sporcular telefonlarının kamerasıyla okutsun. Telefonu olmayanı listeden elle işaretleyin.</p>
+        </div>
+        <button type="button" id="att-show" class="btn-primary">Karekodu Göster</button>
+        <button type="button" id="att-open" class="btn-primary hidden">Bu Gün İçin Yoklama Aç</button>
+      </div>
+      <div class="att-tools">
+        <label>Gün<input id="att-day" class="input-field" type="date" /></label>
+        <div id="att-days" class="chip-row"></div>
+      </div>
+      <div id="att-counts" class="att-counts hidden"></div>
+      <ul id="att-list" class="att-list"></ul>
+      <button type="button" id="att-delete" class="btn-secondary hidden">Bu Yoklamayı Sil</button>
     </section>
 
     <section id="adm-pane-brackets" class="panel-card hidden">
@@ -1013,6 +1033,18 @@
     </form>
   </div>
 
+  <div id="att-screen" class="att-screen hidden" role="dialog" aria-modal="true" aria-labelledby="att-screen-title">
+    <button type="button" id="att-screen-close" class="icon-btn" aria-label="Kapat">✕</button>
+    <div class="att-qr-box"><img id="att-qr" alt="Yoklama karekodu" class="hidden" /></div>
+    <div>
+      <h2 id="att-screen-title">Yoklama</h2>
+      <p id="att-screen-code" class="att-screen-code"></p>
+      <p id="att-screen-note" class="att-screen-note" role="status"></p>
+      <p id="att-screen-count"></p>
+      <ul id="att-screen-names"></ul>
+    </div>
+  </div>
+
   <div id="coach-view" class="bow-lab hidden" role="dialog" aria-modal="true" aria-labelledby="cv-title">
     <div class="lab-body">
       <div class="lab-head">
@@ -1046,6 +1078,7 @@
   <script src="/js/admin-photos.js"></script>
   <script src="/js/admin-identity.js"></script>
   <script src="/js/admin-announcements.js"></script>
+  <script src="/js/admin-attendance.js"></script>
   <script src="/js/admin-weekly.js"></script>
   <script src="/js/admin-club.js"></script>
   <script src="/js/coach-gate.js"></script>

@@ -297,6 +297,8 @@
     if (tabName === 'penalties') window.ArcheryAdminPenalties.load();
     $('adm-pane-announcements').classList.toggle('hidden', tabName !== 'announcements');
     if (tabName === 'announcements') window.AdminAnnouncements.load();
+    $('adm-pane-attendance').classList.toggle('hidden', tabName !== 'attendance');
+    if (tabName === 'attendance') window.AdminAttendance.load();
     $('adm-pane-weekly').classList.toggle('hidden', tabName !== 'weekly');
     if (tabName === 'weekly') window.AdminWeekly.show();
     if (tabName === 'profiles') loadProfiles();
@@ -948,6 +950,7 @@
       window.ArcheryAdminPenalties.setLeaderboards(Admin.leaderboards);
       window.ArcheryAdminPenalties.load();
       window.AdminAnnouncements.listen(Admin.socket);
+      window.AdminAttendance.listen(Admin.socket);
       window.AdminWeekly.listen(Admin.socket);
       window.ArcheryAdminBrackets.setDisciplines(Admin.config.disciplineOrder, Admin.config.disciplines);
       Admin.socket.on('admin:meta', (meta) => {
@@ -1088,6 +1091,7 @@
     window.AdminPhotos.init({ adminFetch, showToast, reload: loadProfiles });
     window.CoachView.init({ adminFetch, showToast, getDisciplines: () => Admin.config.disciplines, reload: loadProfiles });
     window.AdminAnnouncements.init({ adminFetch, showToast });
+    window.AdminAttendance.init({ adminFetch, showToast });
     window.AdminWeekly.init({ adminFetch, getDiscipline, openTab: () => switchAdminTab('weekly') });
     window.FinalNight.init({ getToken: () => Admin.token });
     window.ArcheryAdminClock.init({

@@ -560,6 +560,11 @@
     getToken: () => Profile.token,
     getProfile: () => Profile.data?.profile || null,
     getSessions: () => Profile.data?.stats?.sessions || [],
+    /** Kod verilirse yoklamaya girer, verilmezse bugünkü durumu getirir. */
+    async attendance(code, onWait = () => {}) {
+      const { attendance } = await apiWhenReady(code ? 'POST' : 'GET', '/api/profile/attendance', code ? { code } : undefined, onWait);
+      return attendance;
+    },
     getBows: () => Profile.data?.bows || {},
     getSeason: (id) => api('GET', `/api/profile/season?id=${encodeURIComponent(id)}`),
     async saveBow(type, body) {
