@@ -31,7 +31,8 @@
   };
 
   const active = () => D.state.duels.find((d) => !d.result) || null;
-  const opened = () => D.state.duels.find((d) => d.id === D.openId) || null;
+  const Ghost = window.GhostRival;
+  const opened = () => [...D.state.duels, ...Ghost.duels()].find((d) => d.id === D.openId) || null;
   const rounds = (duel) => [
     ...duel.sets.map((r, i) => ({ ...r, label: `${i + 1}. Set`, shootOff: false })),
     ...duel.shootOffs.map((r) => ({ ...r, label: 'Tek Ok', shootOff: true })),
@@ -86,6 +87,9 @@
       .find((r) => r.id === athleteId)?.photo;
   }
   const myPhoto = () => photoOf(D.opts.getAthlete()?.id);
+  const foePhoto = (duel) => (duel.ghost?.kind === 'own' ? myPhoto() : duel.ghost ? duel.opponent.photo : photoOf(duel.opponent.id));
+
+  const foeInitials = (duel) => (duel.ghost?.kind === 'own' ? duel.me : duel.opponent.name);
 
   /** Davetin kalan süresini gösteren çubuk; yeniden çizilince kaldığı yerden sürer. */
   function timerBar(item) {
@@ -107,7 +111,7 @@
   function renderPane() {
     const pane = $('pane-duel');
     const duel = active();
-    $('nav-duel-dot').classList.toggle('hidden', !duel && !D.state.incoming.length);
+    $('nav-duel-dot').classList.toggle('hidden', !duel && !Ghost.active() && !D.state.incoming.length);
     if (pane.classList.contains('hidden')) return;
 
     const list = rivals()
@@ -150,6 +154,7 @@
         ${list ? `<ul class="duel-list">${list}</ul>` : '<div class="empty-state">Kategorinde şu an çevrimiçi rakip yok. Aşağıdan bağlantı göndererek rakibini çağırabilirsin.</div>'}
         <button type="button" class="btn-secondary duel-share" data-duel="share">${icon('share')} Bağlantıyla Rakip Çağır</button>
       </div>
+      ${Ghost.cardHtml({ me: D.opts.getAthlete(), photo: myPhoto(), isDueling: Boolean(duel) })}
       ${history ? `<div class="panel-card"><h3 class="form-section-label">Son 24 Saat: ${wins} galibiyet, ${done.length - wins} mağlubiyet</h3><ul class="duel-list">${history}</ul></div>` : ''}`;
   }
 
@@ -244,7 +249,7 @@
     $('duel-score').innerHTML = `
       <div class="duel-side me"><span class="duel-avatar">${avatarHtml(duel.me, myPhoto())}</span><strong>Sen</strong>${pips(score.me, 'me')}</div>
       <div class="duel-numbers"><b>${score.me}</b><small>${duel.setSystem ? 'set puanı' : 'toplam'}</small><b>${score.opponent}</b></div>
-      <div class="duel-side foe"><span class="duel-avatar foe">${avatarHtml(duel.opponent.name, photoOf(duel.opponent.id))}</span><strong>${escapeHtml(duel.opponent.name)}</strong>${pips(score.opponent, 'foe')}</div>`;
+      <div class="duel-side foe"><span class="duel-avatar foe">${avatarHtml(foeInitials(duel), foePhoto(duel))}</span><strong>${escapeHtml(duel.opponent.name)}</strong>${pips(score.opponent, 'foe')}</div>`;
     $('duel-tug').style.setProperty('--share', `${Math.round(Math.min(0.94, Math.max(0.06, share)) * 100)}%`);
   }
 
@@ -262,7 +267,7 @@
     const round = (shootOff ? duel.shootOffs : duel.sets)[setIndex];
     const sent = Boolean(round?.me);
     const mine = sent ? asList(round.me) : D.arrows;
-    window.AthleteClock.setDuelReady(!sent && !round?.opponentReady && !duel.result);
+    window.AthleteClock.setDuelReady(!duel.ghost && !sent && !round?.opponentReady && !duel.result);
 
     $('duel-round').textContent = shootOff ? '🔥 Altın Ok' : `${setIndex + 1}. Set`;
     drawScore(duel);
@@ -274,16 +279,16 @@
       })
       .join('');
 
-    const foeStatus = !duel.opponent.online ? '📴 Bağlantısı koptu' : round?.opponentReady ? 'Oklarını kilitledi' : 'Atıyor…';
+    const foeStatus = duel.ghost ? 'Seni bekliyor' : !duel.opponent.online ? '📴 Bağlantısı koptu' : round?.opponentReady ? 'Oklarını kilitledi' : 'Atıyor…';
     $('duel-foe-status').textContent = foeStatus;
     $('duel-foe-status').classList.toggle('ready', Boolean(round?.opponentReady));
     $('duel-me-status').textContent = sent ? 'Oklarını kilitledin' : 'Sıra sende';
 
-    $('duel-leave').textContent = duel.canLeaveFreely ? 'Düelloyu Kapat' : 'Pes Et';
+    $('duel-leave').textContent = duel.ghost ? 'Bırak' : duel.canLeaveFreely ? 'Düelloyu Kapat' : 'Pes Et';
     $('duel-entry').innerHTML = sent
       ? `<div class="duel-waiting"><span class="duel-pulse" aria-hidden="true">${arrowSvg('foe')}</span>
           <p role="status">${duel.opponent.online ? 'Rakibin okları bekleniyor. İkinizinki aynı anda açılacak.' : 'Rakibin bağlantısı koptu. Geri gelince düello kaldığı yerden sürer.'}</p></div>`
-      : `<p class="match-info">${shootOff ? 'Eşitlik! Tek ok her şeyi belirler; X, 10\'u geçer.' : '3 okunun puanını gir. Rakibin, setini kilitleyene kadar göremez.'}</p>
+      : `<p class="match-info">${shootOff ? 'Eşitlik! Tek ok her şeyi belirler; X, 10\'u geçer.' : duel.ghost ? '3 okunun puanını gir. Hayaletin okları, setini kilitleyince açılır.' : '3 okunun puanını gir. Rakibin, setini kilitleyene kadar göremez.'}</p>
         ${window.ArcheryMatch.entryHtml({ arrows: D.arrows, count, sending: D.sending, sendLabel: shootOff ? '🔥 Oku Kilitle' : 'Seti Kilitle' })}`;
   }
 
@@ -304,13 +309,13 @@
 
   async function playIntro(duel) {
     const box = $('duel-intro');
-    const fighter = (name, photo, who, tag) => `
+    const fighter = (name, photo, who, tag, initialsOf = name) => `
       <div class="duel-fighter ${who}"><div>
-        <span class="duel-avatar big ${who}">${avatarHtml(name, photo)}</span>
+        <span class="duel-avatar big ${who}">${avatarHtml(initialsOf, photo)}</span>
         <small>${tag}</small><strong>${escapeHtml(name)}</strong>
       </div></div>`;
     box.innerHTML = `
-      ${fighter(duel.opponent.name, photoOf(duel.opponent.id), 'foe', 'Rakip')}
+      ${fighter(duel.opponent.name, foePhoto(duel), 'foe', duel.ghost ? 'Hayalet' : 'Rakip', foeInitials(duel))}
       ${fighter(duel.me, myPhoto(), 'mine', 'Sen')}
       <div class="duel-clash" aria-hidden="true">
         <div class="duel-fly mine">${arrowSvg('mine')}</div><div class="duel-fly foe">${arrowSvg('foe')}</div>
@@ -381,11 +386,13 @@
       <div class="duel-result-card" role="status">
         ${won && duel.belt ? window.Honors.beltArt(D.opts.getBow()) : `<div class="duel-trophy" aria-hidden="true">${won ? '🏆' : '🛡️'}</div>`}
         <h2>${won ? 'ZAFER!' : 'BU KEZ OLMADI'}</h2>
-        <p>${duel.forfeit ? (won ? `${escapeHtml(duel.opponent.name)} düellodan çekildi.` : 'Düellodan çekildin.') : won ? `${escapeHtml(duel.opponent.name)} karşısında kazandın.` : `${escapeHtml(duel.opponent.name)} kazandı. Rövanş senin hakkın!`}</p>
+        <p>${duel.ghost ? Ghost.resultText(duel) : duel.forfeit ? (won ? `${escapeHtml(duel.opponent.name)} düellodan çekildi.` : 'Düellodan çekildin.') : won ? `${escapeHtml(duel.opponent.name)} karşısında kazandın.` : `${escapeHtml(duel.opponent.name)} kazandı. Rövanş senin hakkın!`}</p>
         <div class="duel-final"><b>${duel.score.me}</b><span>-</span><b>${duel.score.opponent}</b></div>
         ${duel.belt ? `<div class="duel-belt">${icon('belt')} ${beltResult(duel)}</div>` : ''}
         <div id="duel-rematch-state"></div>
-        <button type="button" class="btn-primary btn-crimson" data-duel="rematch">🔁 Rövanş İste</button>
+        ${duel.ghost
+          ? `<button type="button" class="btn-primary btn-crimson" data-duel="ghost-start" data-kind="${duel.ghost.kind}">Yeniden Yarış</button>`
+          : '<button type="button" class="btn-primary btn-crimson" data-duel="rematch">🔁 Rövanş İste</button>'}
         <button type="button" class="btn-secondary" data-duel="close">Arenadan Çık</button>
       </div>`;
     if (won) {
@@ -401,13 +408,15 @@
 
   function renderRematch() {
     const state = $('duel-rematch-state');
-    if (!state) return;
+    if (!state || opened()?.ghost) return;
     state.innerHTML = outgoingHtml();
     $('duel-result').querySelector('[data-duel="rematch"]').disabled = Boolean(D.state.outgoing);
   }
 
   function openArena(duel) {
     D.openId = duel.id;
+    if (!D.seen.has(duel.id)) D.seen.set(duel.id, completedRounds(duel).length);
+    $('duel-arena').classList.toggle('ghost', Boolean(duel.ghost));
     D.run += 1;
     D.playing = false;
     $('duel-intro').className = 'duel-intro hidden';
@@ -431,8 +440,9 @@
   /** Sunucudan gelen son durumla ekranı eşitler; bekleyen animasyonları sırayla oynatır. */
   async function sync() {
     if (D.playing) return;
-    const live = active();
-    if (live && !D.seen.has(live.id)) {
+    const live = active() || Ghost.active();
+    // Yarım kalan hayalet düello kendiliğinden açılmaz; onu bekleyen bir rakip yoktur
+    if (live && !D.seen.has(live.id) && !(live.ghost && rounds(live).length)) {
       const fresh = rounds(live).length === 0;
       D.seen.set(live.id, completedRounds(live).length);
       openArena(live);
@@ -501,7 +511,7 @@
     const duel = opened();
     D.sending = true;
     renderArena();
-    send('duel:submit', { duelId: duel.id, shootOff: duel.phase === 'shootoff', setIndex: duel.setIndex, arrows: D.arrows }, () => {
+    send(duel.ghost ? 'ghost:submit' : 'duel:submit', { duelId: duel.id, shootOff: duel.phase === 'shootoff', setIndex: duel.setIndex, arrows: D.arrows }, () => {
       D.sending = false;
       renderArena();
     });
@@ -510,6 +520,10 @@
   function leaveDuel() {
     const duel = opened();
     if (!duel || duel.result) return closeArena();
+    if (duel.ghost) {
+      if (window.confirm('Hayalet düello sonuçsuz kapatılsın mı?')) send('ghost:leave', { duelId: duel.id });
+      return undefined;
+    }
     const question = duel.canLeaveFreely
       ? 'Rakibin bağlantısı uzun süredir yok. Düello sonuçsuz kapatılsın mı?'
       : 'Pes edersen düelloyu rakibin kazanır. Emin misin?';
@@ -534,6 +548,12 @@
     close: closeArena,
     leave: leaveDuel,
     rematch: () => invite(opened().opponent.id),
+    'ghost-start': (btn) => send('ghost:start', { kind: btn.dataset.kind }),
+    'ghost-open': () => {
+      openArena(Ghost.active());
+      sync();
+    },
+    'ghost-consent': () => send('ghost:consent', { allowed: !Ghost.hasConsent() }),
   };
 
   function init(opts) {
@@ -572,6 +592,12 @@
         renderChallenge();
         sync();
       });
+      socket.on('ghost:state', (state) => {
+        if (state.athleteId !== D.opts.getAthlete()?.id) return;
+        Ghost.set(state);
+        renderPane();
+        sync();
+      });
       socket.on('duel:notice', ({ message }) => D.opts.showToast(message));
     },
     /** Davet bağlantısıyla gelen sporcu katılınca bağlantı sahibine meydan okur. */
@@ -585,6 +611,7 @@
     },
     reset() {
       D.state = NO_STATE;
+      Ghost.reset();
       renderChallenge();
       closeArena();
     },
