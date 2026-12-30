@@ -18,6 +18,7 @@
     "test:daily": "node scripts/daily-test.js",
     "test:clock": "node scripts/clock-test.js",
     "test:tuning": "node scripts/tuning-test.js",
+    "test:weekly": "node scripts/weekly-test.js",
     "test:training": "node scripts/training-test.js",
     "test:penalty": "node scripts/penalty-test.js",
     "test:photos": "node scripts/photo-test.js",

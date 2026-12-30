@@ -1,0 +1,28 @@
+/* ==========================================================================
+   Pazartesi özeti: antrenör panelindeki bildirim ve sekme
+   ========================================================================== */
+.weekly-banner { display: flex; align-items: center; gap: 12px; width: 100%; min-height: 54px; margin-bottom: 12px; padding: 6px 14px; text-align: left; color: #0b0f18; background: var(--gold-400); }
+.weekly-banner.hidden { display: none; }
+.weekly-banner > .ico { flex: none; font-size: 1.5rem; }
+.weekly-banner > span { flex: 1; min-width: 0; line-height: 1.2; }
+.weekly-banner strong { display: block; font-family: var(--font-display); font-size: 1.25rem; }
+.weekly-banner small { font-size: 0.88rem; }
+.weekly-banner > b { flex: none; padding: 6px 18px; font-family: var(--font-display); font-size: 1.1rem; color: #fff; background: #0b0f18; transform: skewX(-12deg); }
+
+#adm-pane-weekly h2 { margin: 0; font-family: var(--font-display); font-size: 1.4rem; color: var(--gold-300); }
+#adm-pane-weekly h3 { margin: 0 0 8px; font-family: var(--font-display); font-size: 1.25rem; }
+.weekly-dates { margin: 2px 0 16px; color: var(--text-secondary); }
+.weekly-groups { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 20px; align-items: start; margin-bottom: 26px; }
+.weekly-group h3 { padding-top: 8px; border-top: 4px solid var(--navy-700); }
+.weekly-group h3 b { margin-left: 4px; color: var(--text-secondary); }
+.weekly-group.is-up h3 { border-color: #34d399; }
+.weekly-group.is-down h3 { border-color: var(--crimson-500); }
+.weekly-group.is-load h3 { border-color: var(--gold-400); }
+.weekly-row { grid-template-columns: minmax(0, 1fr) auto; width: 100%; min-height: 56px; padding: 8px 14px; text-align: left; color: inherit; background: var(--navy-800); cursor: pointer; }
+.weekly-row:hover { background: var(--navy-700); }
+.weekly-row .row-score small { font-size: 0.55em; }
+.is-up .row-score { color: #6ee7b7; }
+.is-down .row-score { color: #ff7b8c; }
+.weekly-none { margin: 0; color: var(--text-secondary); }
+#adm-pane-weekly .honors-rules { margin-top: 18px; }
+@media (max-width: 860px) { .weekly-groups { grid-template-columns: minmax(0, 1fr); } }
