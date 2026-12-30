@@ -23,7 +23,8 @@
     "test:honors": "node scripts/honors-test.js",
     "test:ghost": "node scripts/ghost-test.js",
     "test:season": "node scripts/season-test.js",
-    "test:clubs": "node scripts/clubs-test.js"
+    "test:clubs": "node scripts/clubs-test.js",
+    "test:pressure": "node scripts/pressure-test.js"
   },
   "engines": {
     "node": ">=18.0.0"

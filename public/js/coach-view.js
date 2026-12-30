@@ -79,6 +79,20 @@
       ${event.target ? `Hedefi ${event.target}.` : ''} ${range.low !== undefined ? `Son atışlarına göre beklenen aralık ${range.low} - ${range.high}.` : 'Puan aralığı için yeterli oturum yok.'}</p>`;
   }
 
+  function pressureHtml() {
+    const P = window.PressureRules;
+    const { pressure } = V.data.athlete;
+    if (!pressure.length) return '<p class="lab-lead">Bu sporcu henüz Baskı Antrenmanı yapmadı.</p>';
+    const id = pressure.at(-1).d; // en son çalıştığı kategori
+    const result = P.analyze(pressure, id);
+    const { title, body, note } = P.verdict(result.compared);
+    return `
+      <p class="profile-hint">${escapeHtml(V.opts.getDisciplines()[id].name)}</p>
+      <p class="lab-lead"><strong>${escapeHtml(title)}.</strong> ${escapeHtml(body)}</p>
+      ${note ? `<p class="lab-why">${escapeHtml(note)}</p>` : ''}
+      <p class="lab-lead">${result.kinds.map((k) => `${k.name}: ${k.wins} / ${k.total}`).join(', ')}</p>`;
+  }
+
   /** Bütün hazır çalışmalar; yay türüne uymayanlar listelenmez. */
   function drillOptions(type) {
     return Object.entries(R.DRILLS)
@@ -133,6 +147,7 @@
       section('plan', 'Haftalık plan', planHtml(type)),
       section('load', 'Ok yükü', loadHtml()),
       section('event', 'Müsabaka', eventHtml()),
+      section('pressure', 'Baskı altındaki başarı', pressureHtml()),
       section('forecast', 'Yarışma tahmini', forecastHtml),
       section('bow', 'Yay ayarı geçmişi', window.ShotView.historyHtml({ bow, type, sessions: plotted(), disciplines: V.opts.getDisciplines() }) || '<p class="lab-lead">Kayıtlı ayar değişikliği yok.</p>'),
       section('arrows', 'Numaralı oklar', rows.length ? window.ShotView.arrowsHtml(rows, arrowDiscipline) : '<p class="lab-lead">Yeterli numaralı atış yok.</p>'),
