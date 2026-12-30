@@ -208,7 +208,7 @@
       new Date(iso).toLocaleString('tr-TR', { day: '2-digit', month: '2-digit', year: 'numeric', hour: '2-digit', minute: '2-digit' });
 
     $('profile-detail-name').textContent = profile.name;
-    $('profile-detail-sub').textContent = [profile.rankTitle, `@${profile.username}`, `Kayıt: ${fmt(profile.createdAt)}`]
+    $('profile-detail-sub').textContent = [profile.department, profile.branch, profile.rankTitle, `@${profile.username}`, `Kayıt: ${fmt(profile.createdAt)}`]
       .filter(Boolean)
       .join(' • ');
 
@@ -302,6 +302,8 @@
     const settings = $('profile-settings');
     if (!settings.open) {
       $('edit-name').value = profile.name;
+      $('edit-department').value = profile.department;
+      $('edit-branch').value = profile.branch;
       $('edit-rank').value = profile.rankTitle;
     }
   }
@@ -442,6 +444,8 @@
       if ($('reg-password').value !== $('reg-password2').value) throw new Error('Şifreler birbiriyle aynı değil.');
       const body = {
         name: $('reg-name').value,
+        department: $('reg-department').value,
+        branch: $('reg-branch').value,
         rankTitle: $('reg-rank').value,
         username: $('reg-username').value,
         password: $('reg-password').value,
@@ -461,6 +465,8 @@
       apply(
         await api('PUT', '/api/profile/me', {
           name: $('edit-name').value,
+          department: $('edit-department').value,
+          branch: $('edit-branch').value,
           rankTitle: $('edit-rank').value,
           currentPassword: $('edit-current-password').value,
           newPassword,
@@ -509,6 +515,12 @@
         Profile.data.photoStatus = photoStatus;
         renderDetails();
       },
+    });
+
+    $('profile-edit-btn').addEventListener('click', () => {
+      $('profile-settings').open = true;
+      $('profile-settings').scrollIntoView({ block: 'start' });
+      $('edit-name').focus({ preventScroll: true });
     });
 
     $('profile-logout-btn').addEventListener('click', () => {
