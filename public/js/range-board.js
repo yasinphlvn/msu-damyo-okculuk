@@ -68,7 +68,7 @@
             const notes = [manyModes ? (t.mode === 'training' ? 'Antrenman' : 'Müsabaka') : '', manyVenues ? t.venue : ''].filter(Boolean);
             return `
               <section class="rb-table">
-                <h2><strong>${t.bow}</strong>${notes.map((n) => `<small>${n}</small>`).join('')}<span class="rb-last">Son seri</span><span class="rb-arrows">Ok</span><span class="rb-score">Puan</span></h2>
+                <h2><strong>${t.bow}</strong><span class="rb-notes">${notes.map((n) => `<small>${n}</small>`).join('')}</span><span class="rb-last">Son seri</span><span class="rb-arrows">Ok</span><span class="rb-score">Puan</span></h2>
                 <ol></ol>
               </section>`;
           })
