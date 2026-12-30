@@ -25,6 +25,7 @@
   <link rel="stylesheet" href="/css/announcements.css" />
   <link rel="stylesheet" href="/css/honors.css" />
   <link rel="stylesheet" href="/css/club.css" />
+  <link rel="stylesheet" href="/css/pressure.css" />
   <link rel="apple-touch-icon" href="/img/icon-192.png" />
 </head>
 <body>
@@ -151,6 +152,10 @@
             <button type="button" class="mode-switch-btn active" data-mode="competition">Müsabaka</button>
             <button type="button" class="mode-switch-btn" data-mode="training">Antrenman</button>
           </div>
+          <button type="button" id="setup-pressure" class="pr-entry open-pressure hidden">
+            <svg class="ico" aria-hidden="true"><use href="/img/icons.svg#timer"/></svg>
+            <span><strong>Baskı Antrenmanı</strong><small>Son ok, kazanmak için 9 lazım. Altı final anı yaşa.</small></span>
+          </button>
           <div id="training-ends-box" class="training-options-box hidden">
             <div class="form-section-label" style="margin-bottom:2px; color:#5eead4;">Antrenman Seri Hedefi</div>
             <div class="chip-row" id="training-target-chips">
@@ -315,6 +320,7 @@
         <button type="button" id="open-summary-btn" class="btn-primary show-summary"><svg class="ico" aria-hidden="true"><use href="/img/icons.svg#chart"/></svg> Sonuç Ekranı ve Paylaş</button>
         <button type="button" class="btn-secondary open-bow-lab" data-lab="review"><svg class="ico" aria-hidden="true"><use href="/img/icons.svg#target"/></svg> Atışlarımı Değerlendir</button>
         <button type="button" class="btn-secondary open-training-lab" data-tl="plan"><svg class="ico" aria-hidden="true"><use href="/img/icons.svg#timer"/></svg> Antrenman Planım</button>
+        <button type="button" class="btn-secondary open-pressure"><svg class="ico" aria-hidden="true"><use href="/img/icons.svg#trophy"/></svg> Baskı Antrenmanı</button>
         <div class="scoring-layout">
           <div class="panel-card">
             <div style="display:flex; align-items:center; justify-content:space-between; flex-wrap:wrap; gap:8px; margin-bottom:12px;">
@@ -503,6 +509,7 @@
           <button type="button" class="btn-secondary open-training-lab" data-tl="growth">Gelişim Analizi</button>
           <button type="button" class="btn-secondary open-training-lab" data-tl="load">Yük ve Yorgunluk</button>
           <button type="button" class="btn-secondary open-training-lab" data-tl="event">Müsabaka Hazırlığı</button>
+          <button type="button" class="btn-secondary open-pressure">Baskı Antrenmanı</button>
         </div>
 
         <div id="profile-coach" class="hidden"></div>
@@ -676,6 +683,16 @@
     </div>
   </div>
 
+  <div id="pressure" class="pressure hidden" role="dialog" aria-modal="true" aria-labelledby="pressure-title">
+    <div class="lab-body">
+      <div class="lab-head">
+        <h2 id="pressure-title">Baskı Antrenmanı</h2>
+        <button type="button" id="pressure-close" class="icon-btn" aria-label="Kapat">✕</button>
+      </div>
+      <div id="pressure-pane"></div>
+    </div>
+  </div>
+
   <!-- Announcements from the admin -->
   <div id="announcement-banner" class="ann-banner hidden" role="status">
     <button type="button" id="announcement-banner-open">
@@ -732,10 +749,12 @@
   <script src="/js/tuning.js"></script>
   <script src="/js/training-rules.js"></script>
   <script src="/js/insights.js"></script>
+  <script src="/js/pressure-rules.js"></script>
   <script src="/js/plot-pad.js"></script>
   <script src="/js/shot-view.js"></script>
   <script src="/js/bow-lab.js"></script>
   <script src="/js/training-lab.js"></script>
+  <script src="/js/pressure.js"></script>
   <script src="/js/announcements.js"></script>
   <script src="/js/app.js"></script>
 </body>

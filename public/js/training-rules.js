@@ -28,7 +28,7 @@
   const sum = (list) => list.reduce((a, b) => a + b, 0);
 
   // ---- Günlük ok sayısı -------------------------------------------------------
-  /** Oturumlardaki ve elle eklenen (kayıtsız) oklar: { '2026-12-28': 72 } */
+  /** Oturumlardaki, elle eklenen (kayıtsız) ve Baskı Antrenmanı'ndaki oklar: { '2026-12-28': 72 } */
   function dailyArrows(sessions, diary = {}) {
     const days = {};
     const add = (day, n) => {
@@ -38,7 +38,10 @@
       if (s.days) for (const [day, n] of Object.entries(s.days)) add(day, n);
       else if (s.arrowsShot) add(dayOf(Date.parse(s.updatedAt)), s.arrowsShot);
     }
-    for (const [day, entry] of Object.entries(diary)) if (entry.extra) add(day, entry.extra);
+    for (const [day, entry] of Object.entries(diary)) {
+      const arrows = (entry.extra || 0) + (entry.pressure || 0);
+      if (arrows) add(day, arrows);
+    }
     return days;
   }
 
