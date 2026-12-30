@@ -255,6 +255,12 @@
     return resp;
   }
 
+  function useToken(token) {
+    Admin.token = token;
+    saveToken(token);
+    if (Admin.socket?.connected) Admin.socket.emit('admin:subscribe', { token });
+  }
+
   function showAuthGate() {
     if (isManager) {
       window.location.href = '/yonetici';
@@ -302,6 +308,8 @@
     $('adm-pane-weekly').classList.toggle('hidden', tabName !== 'weekly');
     if (tabName === 'weekly') window.AdminWeekly.show();
     if (tabName === 'profiles') loadProfiles();
+    $('adm-pane-coaches').classList.toggle('hidden', tabName !== 'coaches');
+    if (tabName === 'coaches') window.AdminCoaches.load();
     if (tabName === 'analytics') {
       loadAnalyticsAndHistory();
     }
@@ -511,6 +519,7 @@
     if (!Admin.meta) return;
     const s = Admin.meta.settings;
     const { isSystem, hasOwner } = Admin.meta;
+    window.AdminCoaches.setCount(Admin.meta.coachResets);
     window.AdminPhotos.setCount(Admin.meta.pendingPhotos, Admin.meta.pendingProfiles, Admin.meta.pendingResets);
     document.body.classList.toggle('no-system', !isSystem);
     if (!isSystem && Admin.activeTab === 'drive') switchAdminTab('live');
@@ -910,6 +919,8 @@
 
       showDashboard();
       renderMeta();
+      if (isManager && new URLSearchParams(window.location.search).has('antrenorler')) switchAdminTab('coaches');
+      else window.AdminCoaches.load();
       const athleteId = isManager && new URLSearchParams(window.location.search).get('sporcu');
       if (athleteId) {
         switchAdminTab('profiles');
@@ -930,7 +941,8 @@
       });
       window.AppUpdate.watch(Admin.socket, { autoReload: () => false }); // yazılan formlar silinmesin
       Admin.socket.on('connect', () => {
-        Admin.socket.emit('admin:subscribe', { token: Admin.token });
+        // Oturum bu arada kapatıldıysa giriş ekranı açılır
+        Admin.socket.emit('admin:subscribe', { token: Admin.token }, (ack) => ack.ok || window.AdminCoaches.load());
       });
       Admin.socket.on('leaderboards:update', (data) => {
         Admin.leaderboards = data;
@@ -1106,6 +1118,15 @@
           Admin.projBack = null;
         } else return;
         renderProjector();
+      },
+    });
+    window.AdminCoaches.init({
+      adminFetch,
+      showToast,
+      setToken: useToken,
+      openTab() {
+        switchAdminTab('coaches');
+        $('adm-pane-coaches').scrollIntoView();
       },
     });
     window.AdminClub.init({
@@ -1357,19 +1378,16 @@
         });
         const data = await resp.json();
         if (!resp.ok || !data.ok) throw new Error(data.error || 'Kaydedilemedi.');
-        if (data.token) {
-          Admin.token = data.token;
-          saveToken(data.token);
-        }
-        // Şifre değişince sunucu bütün panelleri canlı yayından çıkarır
-        if (data.pinChanged && Admin.socket?.connected) Admin.socket.emit('admin:subscribe', { token: Admin.token });
+        if (data.token) useToken(data.token);
+        // Ortak şifre değişince sunucu ortak oturumları canlı yayından çıkarır
+        if (data.pinChanged && !data.token && Admin.socket?.connected) Admin.socket.emit('admin:subscribe', { token: Admin.token });
         Admin.meta = data.meta;
         els.settingNewPin.value = '';
         renderMeta();
         await refreshQrCode(Admin.qrTarget);
         showToast(
           data.pinChanged
-            ? 'Kulüp şifresi değişti. Bir sonraki girişte yeni şifreyi kullan.'
+            ? 'Ortak kulüp şifresi değişti. Ortak girişte artık yeni şifre geçerli.'
             : 'Oturum, QR ve güvenlik ayarları güncellendi!',
           'success'
         );

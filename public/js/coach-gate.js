@@ -1,4 +1,4 @@
-/* Antrenör girişi (kulüp kodu ve şifresi) ile yeni kulüp başvurusu */
+/* Antrenör girişi (kulüp kodu ile kendi hesabı veya ortak kulüp şifresi) ile yeni kulüp başvurusu */
 (function () {
   'use strict';
 
@@ -64,12 +64,16 @@
       say(form, 'Önce kulüp kodunu yaz, sonra "Şifremi unuttum" düğmesine bas.', true);
       return form.elements.code.focus();
     }
-    if (!window.confirm(`${code} kulübünün şifresini yenilemesi için yöneticiye haber verilsin mi?`)) return null;
+    const username = form.elements.username.value.trim();
+    const question = username
+      ? `${username} hesabının şifresini yenilemesi için baş antrenöre ve yöneticiye haber verilsin mi?`
+      : `${code} kulübünün ortak şifresini yenilemesi için yöneticiye haber verilsin mi? Kendi hesabın varsa önce kullanıcı adını yaz.`;
+    if (!window.confirm(question)) return null;
     const button = form.querySelector('[data-forgot]');
     button.disabled = true;
     try {
-      await post('/api/coach/forgot', { code });
-      say(form, 'Yöneticiye haber verildi. Yeni şifreni sana o iletecek.');
+      await post('/api/coach/forgot', { code, username });
+      say(form, username ? 'Baş antrenöre ve yöneticiye haber verildi. Yeni şifreni onlardan alacaksın.' : 'Yöneticiye haber verildi. Yeni şifreni sana o iletecek.');
     } catch (err) {
       say(form, err.message, true);
     } finally {

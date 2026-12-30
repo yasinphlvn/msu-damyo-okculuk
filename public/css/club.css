@@ -101,3 +101,16 @@ body.no-system [data-system] { display: none !important; }
 .forgot-btn { justify-self: start; min-height: 44px; padding: 0; border: 0; background: none; font: inherit; font-size: 0.95rem; font-weight: 600; text-decoration: underline; text-underline-offset: 3px; color: var(--gold-400); cursor: pointer; }
 .forgot-btn:disabled { opacity: 0.5; cursor: default; }
 .owner form.hidden { display: none; }
+
+/* Antrenör hesapları */
+.coach-admin { display: grid; gap: 22px; align-content: start; }
+.coach-admin h2 { margin: 0 0 8px; font-family: var(--font-display); font-size: 1.3rem; }
+.coach-admin p { margin: 0 0 10px; color: var(--text-secondary); line-height: 1.45; }
+.coach-admin form h2, .coach-admin form p { margin: 0; }
+.coach-admin > .hidden { display: none; }
+.coach-admin .btn-primary { width: auto; justify-self: start; padding: 11px 22px; }
+.coach-admin label .input-field { margin-top: 6px; }
+.coach-admin .owner-activity ul { max-height: 640px; }
+.coach-notice { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 10px; margin-bottom: 12px; }
+.coach-notice.hidden { display: none; }
+#panel-coach { color: #fff; }
