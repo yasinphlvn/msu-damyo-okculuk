@@ -33,7 +33,7 @@
   }
 
   function show(id) {
-    for (const section of ['owner-loading', 'owner-setup', 'owner-login', 'owner-panel']) $(section).classList.toggle('hidden', section !== id);
+    for (const section of ['owner-loading', 'owner-setup', 'owner-login', 'owner-recover', 'owner-panel']) $(section).classList.toggle('hidden', section !== id);
     $('owner-logout').classList.toggle('hidden', id !== 'owner-panel');
   }
 
@@ -74,18 +74,36 @@
       .join('');
   }
 
+  function renderResets() {
+    const asked = S.clubs.filter((c) => c.resetAskedAt);
+    $('owner-resets').classList.toggle('hidden', asked.length === 0);
+    $('owner-resets').querySelector('ul').innerHTML = asked
+      .map(
+        (c) => `
+        <li data-code="${c.code}">
+          <div class="owner-head"><div><strong>${escapeHtml(c.name || c.code)}</strong><small>Kod: ${c.code}</small></div></div>
+          ${c.coach ? `<p>Antrenör: <span>${escapeHtml(c.coach.name)}</span>, <span>${escapeHtml(c.coach.contact)}</span></p>` : ''}
+          <div class="owner-actions">
+            <button type="button" class="btn-primary" data-act="pin">Kulüp Şifresini Yenile</button>
+            <button type="button" class="btn-secondary" data-act="dismiss">Yok Say</button>
+          </div>
+        </li>`
+      )
+      .join('');
+  }
+
   function renderAthletes() {
     const query = $('owner-search').value.trim().toLocaleLowerCase('tr-TR');
     const code = $('owner-club').value;
     const nameOf = Object.fromEntries(S.clubs.map((c) => [c.code, c.name || c.code]));
     const rows = S.athletes
       .filter((a) => (!code || a.code === code) && a.name.toLocaleLowerCase('tr-TR').includes(query))
-      .sort((a, b) => (b.lastShotAt || '').localeCompare(a.lastShotAt || '') || a.name.localeCompare(b.name, 'tr'));
+      .sort((a, b) => b.resetAsked - a.resetAsked || (b.lastShotAt || '').localeCompare(a.lastShotAt || '') || a.name.localeCompare(b.name, 'tr'));
     $('owner-athletes').innerHTML =
       rows
         .map(
           (a) => `<tr>
-            <td><strong>${escapeHtml(a.name)}</strong>${a.pending ? '<div class="profile-flag">Antrenör onayı bekliyor</div>' : ''}</td>
+            <td><strong>${escapeHtml(a.name)}</strong>${a.pending ? '<div class="profile-flag">Antrenör onayı bekliyor</div>' : ''}${a.resetAsked ? '<div class="profile-flag">Şifresini unuttu</div>' : ''}</td>
             <td>${escapeHtml(nameOf[a.code])}</td><td class="mono">${a.sessions}</td><td class="mono">${number(a.arrows)}</td>
             <td class="mono">${a.average.toFixed(2)}</td><td>${dateOf(a.lastShotAt)}</td>
             <td><div class="owner-actions"><a class="btn-secondary" href="/yonetici/kulup?k=${a.code}&sporcu=${encodeURIComponent(a.id)}" style="text-decoration:none;">Aç</a><button type="button" class="btn-secondary" data-reset="${escapeHtml(a.id)}">Şifre Sıfırla</button></div></td>
@@ -102,6 +120,7 @@
 
   function render() {
     renderTotals();
+    renderResets();
     renderApplications();
     renderClubFilter();
     renderAthletes();
@@ -218,6 +237,11 @@
       if (!window.confirm(`${club.name || club.code} için yeni kulüp şifresi: ${pin}\nEski şifre çalışmayacak. Yeni şifreyi not alıp antrenöre ilet.`)) return null;
       return change(club.code, { pin }, `${club.name || club.code} yeni şifresi: ${pin}`);
     },
+    async dismiss(club) {
+      const { backedUp } = await api('POST', `/api/owner/clubs/${club.code}/dismiss-reset`);
+      await load();
+      warnBackup(backedUp);
+    },
     async signout(club) {
       if (!window.confirm(`${club.name || club.code} panelindeki bütün antrenör oturumları kapatılsın mı? Şifreyi bilen yeniden girebilir.`)) return;
       await api('POST', `/api/owner/clubs/${club.code}/signout`);
@@ -254,7 +278,7 @@
   document.querySelector('[data-new-pin]').addEventListener('click', () => {
     $('owner-new-pin').value = newPin();
   });
-  $('owner-list').addEventListener('click', async (e) => {
+  const onClubAction = async (e) => {
     const button = e.target.closest('[data-act]');
     if (!button) return;
     const club = S.clubs.find((c) => c.code === button.closest('li').dataset.code);
@@ -266,6 +290,41 @@
     } finally {
       button.disabled = false;
     }
+  };
+  for (const id of ['owner-list', 'owner-resets']) $(id).addEventListener('click', onClubAction);
+
+  // ---- Şifremi unuttum --------------------------------------------------------
+  const recoverForm = $('owner-recover').querySelector('form');
+  function showCodeForm(isSent) {
+    recoverForm.classList.toggle('hidden', !isSent);
+    $('owner-send-code').classList.toggle('hidden', isSent);
+  }
+  for (const button of document.querySelectorAll('[data-recover]')) {
+    button.addEventListener('click', () => {
+      recoverForm.reset();
+      showCodeForm(false);
+      show('owner-recover');
+      window.scrollTo(0, 0);
+    });
+  }
+  $('owner-recover-back').addEventListener('click', () => show(S.token ? 'owner-panel' : 'owner-login'));
+  $('owner-send-code').addEventListener('click', async () => {
+    $('owner-send-code').disabled = true;
+    try {
+      await api('POST', '/api/owner/forgot');
+      showCodeForm(true);
+      recoverForm.elements.code.focus();
+    } catch (err) {
+      showToast(err.message, 'error');
+    } finally {
+      $('owner-send-code').disabled = false;
+    }
+  });
+  onSubmit('owner-recover', async (values, form) => {
+    setToken((await api('POST', '/api/owner/recover', values)).token);
+    form.reset();
+    await load();
+    showToast('Yönetici şifren değişti.');
   });
   $('owner-applications').addEventListener('click', async (e) => {
     const button = e.target.closest('[data-decide]');
@@ -303,6 +362,7 @@
     try {
       const club = S.clubs.find((c) => c.code === athlete.code);
       const { temporaryPassword } = await api('POST', `${base(club)}/api/admin/profiles/${encodeURIComponent(athlete.id)}/reset-password`);
+      load();
       window.alert(`${athlete.name} için geçici şifre: ${temporaryPassword}\n\nBu şifre bir daha gösterilmez. Sporcu giriş yaptıktan sonra Profilim bölümünden değiştirebilir.`);
     } catch (err) {
       showToast(err.message, 'error');

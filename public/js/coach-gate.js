@@ -57,11 +57,33 @@
     say($('gate-login'), 'Başvurun yöneticiye ulaştı. Onaylanınca bu kod ve şifrenle buradan girersin.');
   }
 
+  async function forgot() {
+    const form = $('gate-login');
+    const code = form.elements.code.value.trim().toUpperCase();
+    if (!code) {
+      say(form, 'Önce kulüp kodunu yaz, sonra "Şifremi unuttum" düğmesine bas.', true);
+      return form.elements.code.focus();
+    }
+    if (!window.confirm(`${code} kulübünün şifresini yenilemesi için yöneticiye haber verilsin mi?`)) return null;
+    const button = form.querySelector('[data-forgot]');
+    button.disabled = true;
+    try {
+      await post('/api/coach/forgot', { code });
+      say(form, 'Yöneticiye haber verildi. Yeni şifreni sana o iletecek.');
+    } catch (err) {
+      say(form, err.message, true);
+    } finally {
+      button.disabled = false;
+    }
+    return null;
+  }
+
   function open() {
     if (!isBound) {
       isBound = true;
       document.querySelectorAll('[data-gate]').forEach((btn) => btn.addEventListener('click', () => show(btn.dataset.gate)));
       onSubmit($('gate-login'), signIn);
+      $('gate-login').querySelector('[data-forgot]').addEventListener('click', forgot);
       onSubmit($('gate-apply'), apply);
     }
     $('gate-login').elements.code.value = window.Club.code;

@@ -153,26 +153,6 @@
   const planExpired = (plan, now) => !plan || now - Date.parse(plan.startedAt) >= PLAN_DAYS * DAY_MS;
 
   // ---- Müsabaka hazırlığı ----------------------------------------------------------
-  // Tek yanlı %90 t değerleri (serbestlik derecesi 2'den başlar): aralık yaklaşık %80 kapsar
-  const T90 = [1.886, 1.638, 1.533, 1.476, 1.44, 1.415, 1.397, 1.383, 1.372];
-  const MIN_SESSION_ARROWS = 30;
-
-  /** Son 60 günün oturumlarından tam tur puanı aralığı */
-  function forecast(sessions, discipline, now) {
-    const used = sessions
-      .filter((s) => s.disciplineId === discipline.id && s.arrowsShot >= MIN_SESSION_ARROWS && now - Date.parse(s.updatedAt) <= 60 * DAY_MS)
-      .sort((a, b) => Date.parse(b.updatedAt) - Date.parse(a.updatedAt))
-      .slice(0, 12);
-    if (used.length < 3) return { sessions: used.length, needed: 3, minArrows: MIN_SESSION_ARROWS };
-    const scores = used.map((s) => (s.totalScore / s.arrowsShot) * discipline.maxArrows);
-    const mean = sum(scores) / scores.length;
-    const n = scores.length;
-    const sd = Math.sqrt(sum(scores.map((v) => (v - mean) ** 2)) / (n - 1));
-    const half = (T90[n - 3] || 1.372) * sd * Math.sqrt(1 + 1 / n);
-    const clamp = (v) => Math.round(Math.max(0, Math.min(discipline.maxScore, v)));
-    return { sessions: n, low: clamp(mean - half), high: clamp(mean + half), middle: clamp(mean) };
-  }
-
   const daysUntil = (day, now) => dayNumber(day) - dayNumber(dayOf(now));
 
   function rehearsals(sessions, discipline, now) {
@@ -188,5 +168,5 @@
     return { title: 'Hazırlık dönemi', tips: ['Teknik ve ok sayısını kademeli geliştir.', 'Ayar testlerini şimdi yap; yarışmaya yakın bırakma.'] };
   }
 
-  return { DRILLS, SHOULDER, dayOf, daysUntil, dailyArrows, loadStatus, shoulderAdvice, draftPlan, planExpired, forecast, rehearsals, eventPhase };
+  return { DRILLS, SHOULDER, dayOf, daysUntil, dailyArrows, loadStatus, shoulderAdvice, draftPlan, planExpired, rehearsals, eventPhase };
 });

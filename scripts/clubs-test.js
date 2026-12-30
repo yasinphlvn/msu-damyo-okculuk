@@ -333,6 +333,51 @@ async function main() {
   owner = swapped.token;
   console.log('✅ 8a. Kulüp ve antrenörü yönetici onaylar, sporcuyu antrenör; sistem ayarları ve bütün veriler yalnızca yöneticide.');
 
+  // ---- 8b. Şifremi unuttum --------------------------------------------------
+  const forgotCoach = (code) => call('POST', '/api/coach/forgot', { body: { code } });
+  const clubOf = async (code) => (await call('GET', '/api/owner/clubs', { token: owner })).clubs.find((c) => c.code === code);
+  assert.strictEqual((await forgotCoach('YOK')).status, 404);
+  assert.strictEqual((await forgotCoach('sahin')).ok, true);
+  assert.ok((await clubOf('SAHIN')).resetAskedAt);
+  assert.strictEqual((await coachLogin('SAHIN', 'yeni-sifre-2')).ok, true, 'istek şifreyi değiştirmez');
+  assert.strictEqual((await clubOf('SAHIN')).resetAskedAt, null, 'şifresiyle giren antrenörün isteği kapanır');
+  await forgotCoach('sahin');
+  await call('PUT', '/api/owner/clubs/SAHIN', { token: owner, body: { pin: 'yeni-sifre-3' } });
+  assert.strictEqual((await clubOf('SAHIN')).resetAskedAt, null, 'şifre yenilenince istek kapanır');
+  await forgotCoach('sahin');
+  assert.strictEqual((await call('POST', '/api/owner/clubs/SAHIN/dismiss-reset')).status, 401);
+  await call('POST', '/api/owner/clubs/SAHIN/dismiss-reset', { token: owner });
+  assert.strictEqual((await clubOf('SAHIN')).resetAskedAt, null);
+  await forgotCoach('kartal');
+
+  const forgotAthlete = (username) => call('POST', '/api/athlete/forgot', { body: { username } });
+  assert.strictEqual((await forgotAthlete('hic-yok')).status, 404);
+  assert.deepStrictEqual(await forgotAthlete(efe), { status: 200, ok: true }, 'sporcunun kulübü söylenmez');
+  const asked = async () => (await call('GET', '/api/owner/athletes', { token: owner })).athletes.filter((x) => x.resetAsked).map((x) => x.name);
+  assert.deepStrictEqual(await asked(), ['Efe Şahin']);
+
+  const CODE_FILE = 'OKZAR_Yonetici_Kodu.txt';
+  const recover = (code, next = 'kurtarilan sifre') => call('POST', '/api/owner/recover', { body: { code, newPassword: next } });
+  const latestBefore = JSON.stringify((await drive()).files[LATEST].backupState.site.owner);
+  await drive('?fault=no_clubs');
+  assert.match((await call('POST', '/api/owner/forgot')).error, /Apps Script kodu eski/);
+  await drive('?fault=');
+  assert.strictEqual(JSON.stringify((await drive()).files[LATEST].backupState.site.owner), latestBefore, 'eski kod yedeği bozmaz');
+  assert.deepStrictEqual(await call('POST', '/api/owner/forgot'), { status: 200, ok: true }, 'kod yanıtta yer almaz');
+  const codeText = (await drive()).files[CODE_FILE];
+  const ownerCode = /\d{8}/.exec(codeText)[0];
+  await call('POST', '/api/owner/forgot');
+  assert.strictEqual((await drive()).files[CODE_FILE], codeText, 'geçerli kod varken yenisi yazılmaz');
+  assert.strictEqual((await recover('00000000')).status, 401);
+  assert.strictEqual((await recover(ownerCode, 'kisa')).status, 400);
+  const recovered = await recover(ownerCode);
+  assert.ok(recovered.token);
+  assert.strictEqual((await recover(ownerCode)).status, 401, 'kod bir kez kullanılır');
+  assert.strictEqual((await call('GET', '/api/owner/clubs', { token: owner })).status, 401, 'eski oturumlar düşer');
+  assert.strictEqual((await call('POST', '/api/owner/login', { body: { password: 'kurtarilan sifre' } })).ok, true);
+  owner = recovered.token;
+  console.log('✅ 8b. Şifremi unuttum: sporcu antrenöre, antrenör yöneticiye bildirilir; yönetici kodu kendi Drive\'ından alır.');
+
   // ---- 8. Drive kodu eskiye dönerse kulüp verisi ilk kulübe karışmaz -------
   const { files } = await drive();
   for (const s of sockets.splice(0)) s.disconnect();
@@ -343,6 +388,7 @@ async function main() {
   await start(files);
   assert.deepStrictEqual(names(await call('GET', '/api/leaderboards')), ['Ayşe Damyo']);
   assert.deepStrictEqual(names(await call('GET', `${B}/api/leaderboards`)), [], 'ilk kulübün yedeği başka kulübe yüklenmemeli');
+  assert.ok((await clubOf('KARTAL')).resetAskedAt, 'istek yeniden başlatmada kaybolmaz');
   const refused = await call('POST', `${B}/api/admin/drive/sync`, { admin: owner });
   assert.strictEqual(refused.ok, false);
   assert.ok(!JSON.stringify((await drive()).files[LATEST].backupState.profiles).includes('Kartal'));
