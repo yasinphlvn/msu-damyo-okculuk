@@ -356,18 +356,21 @@ async function main() {
   const asked = async () => (await call('GET', '/api/owner/athletes', { token: owner })).athletes.filter((x) => x.resetAsked).map((x) => x.name);
   assert.deepStrictEqual(await asked(), ['Efe Şahin']);
 
-  const CODE_FILE = 'OKZAR_Yonetici_Kodu.txt';
   const recover = (code, next = 'kurtarilan sifre') => call('POST', '/api/owner/recover', { body: { code, newPassword: next } });
   const latestBefore = JSON.stringify((await drive()).files[LATEST].backupState.site.owner);
   await drive('?fault=no_clubs');
   assert.match((await call('POST', '/api/owner/forgot')).error, /Apps Script kodu eski/);
   await drive('?fault=');
   assert.strictEqual(JSON.stringify((await drive()).files[LATEST].backupState.site.owner), latestBefore, 'eski kod yedeği bozmaz');
+  await drive('?fault=mail');
+  assert.strictEqual((await call('POST', '/api/owner/forgot')).status, 502, 'gitmeyen e-posta gönderildi sayılmaz');
+  await drive('?fault=');
   assert.deepStrictEqual(await call('POST', '/api/owner/forgot'), { status: 200, ok: true }, 'kod yanıtta yer almaz');
-  const codeText = (await drive()).files[CODE_FILE];
-  const ownerCode = /\d{8}/.exec(codeText)[0];
+  const [mail] = (await drive()).mails;
+  assert.strictEqual(mail.to, 'sahip@example.com', 'kod yalnızca betiğin sahibine gider');
+  const ownerCode = /\d{8}/.exec(mail.body)[0];
   await call('POST', '/api/owner/forgot');
-  assert.strictEqual((await drive()).files[CODE_FILE], codeText, 'geçerli kod varken yenisi yazılmaz');
+  assert.strictEqual((await drive()).mails.length, 1, 'geçerli kod varken yenisi gönderilmez');
   assert.strictEqual((await recover('00000000')).status, 401);
   assert.strictEqual((await recover(ownerCode, 'kisa')).status, 400);
   const recovered = await recover(ownerCode);
@@ -376,7 +379,7 @@ async function main() {
   assert.strictEqual((await call('GET', '/api/owner/clubs', { token: owner })).status, 401, 'eski oturumlar düşer');
   assert.strictEqual((await call('POST', '/api/owner/login', { body: { password: 'kurtarilan sifre' } })).ok, true);
   owner = recovered.token;
-  console.log('✅ 8b. Şifremi unuttum: sporcu antrenöre, antrenör yöneticiye bildirilir; yönetici kodu kendi Drive\'ından alır.');
+  console.log('✅ 8b. Şifremi unuttum: sporcu antrenöre, antrenör yöneticiye bildirilir; yönetici kodu e-postasından alır.');
 
   // ---- 8. Drive kodu eskiye dönerse kulüp verisi ilk kulübe karışmaz -------
   const { files } = await drive();
