@@ -129,6 +129,7 @@
         const name = escapeHtml(c.name || c.code);
         const facts = c.ready ? `${c.profiles} sporcu, ${c.online} çevrimiçi, ${number(c.arrows)} ok` : 'Kayıtlar yükleniyor';
         const backup = c.lastDriveSyncStatus && c.lastDriveSyncStatus !== 'Başarılı' ? `<p>Drive yedeği alınamadı. ${escapeHtml(c.lastDriveSyncStatus)}</p>` : '';
+        const database = { ok: c.isFirst ? '<p>Kalıcı veritabanı bağlı.</p>' : '', error: '<p>Kalıcı veritabanına ulaşılamıyor. Kayıtlar Drive yedeğine yazılıyor, bağlantı gelince aktarılacak.</p>' }[c.database] || '';
         return `
         <li data-code="${c.code}">
           <div class="owner-head">
@@ -138,6 +139,7 @@
           </div>
           ${c.coach ? `<p>Antrenör: <span>${escapeHtml(c.coach.name)}</span>, <span>${escapeHtml(c.coach.contact)}</span></p>` : ''}
           ${c.pending ? `<p>Antrenörün onayını bekleyen: ${c.pending}</p>` : ''}
+          ${database}
           ${backup}
           <div class="owner-actions">
             ${c.closed ? '' : `<a class="btn-primary" href="/yonetici/kulup?k=${c.code}" style="text-decoration:none;">Kulübe Gir</a>`}

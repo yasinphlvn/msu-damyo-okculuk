@@ -26,6 +26,7 @@
     "test:ghost": "node scripts/ghost-test.js",
     "test:season": "node scripts/season-test.js",
     "test:clubs": "node scripts/clubs-test.js",
+    "test:database": "node scripts/database-test.js",
     "test:pressure": "node scripts/pressure-test.js",
     "test:phones": "node scripts/old-phone-test.js"
   },
@@ -34,6 +35,7 @@
   },
   "dependencies": {
     "express": "^4.21.2",
+    "pg": "^8.23.1",
     "qrcode": "^1.5.4",
     "socket.io": "^4.8.1"
   },
