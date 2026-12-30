@@ -593,6 +593,11 @@
           renderPendingBar();
           return;
         }
+        // The server has just woken up and is still loading the cards: the end stays queued and goes out by itself
+        if (res.notReady) {
+          renderPendingBar();
+          return;
+        }
         if (!res.ok) {
           next.error = res.error || 'Sunucu kabul etmedi.';
           savePending();
