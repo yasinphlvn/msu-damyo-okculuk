@@ -1356,6 +1356,7 @@
   function onProfileChanged() {
     rejoinWithProfile();
     window.Announcements.sync();
+    window.Attendance.sync();
   }
 
   /** @param {number[]|null} hit Hedefte işaretlendiyse okun yeri */
@@ -1637,10 +1638,12 @@
         els.athleteRankInput.value = '';
         leaveWorkspace();
         window.Announcements.sync();
+        window.Attendance.sync();
       },
     });
 
     window.Announcements.init({ ownershipProof });
+    window.Attendance.init();
     window.Honors.init({
       showToast,
       getDisciplines: () => App.config?.disciplines || {},
@@ -1731,7 +1734,16 @@
       window.history.replaceState(null, '', `?${params}`);
     }
 
-    if (urlTab === 'admin') {
+    const rollCall = params.get('yoklama');
+    if (rollCall) {
+      params.delete('yoklama'); // sayfa yenilenince süresi dolmuş kod yeniden gönderilmesin
+      window.history.replaceState(null, '', `?${params}`);
+    }
+
+    if (rollCall) {
+      showStep('menu');
+      window.Attendance.fromLink(rollCall);
+    } else if (urlTab === 'admin') {
       window.location.href = window.Club.link('/antrenor');
     } else if (urlCode || urlMode || urlDisc || duelLink) {
       // QR veya davet bağlantısıyla gelen doğrudan ad yazma ekranına geçer
@@ -1742,7 +1754,7 @@
     }
 
     // Cinematic intro: once per visit, replayable from the brand window
-    if (safeStore.get(INTRO_SEEN_KEY, true)) {
+    if (rollCall || safeStore.get(INTRO_SEEN_KEY, true)) {
       els.intro.style.display = 'none';
     } else {
       safeStore.set(INTRO_SEEN_KEY, '1', true);
@@ -1881,6 +1893,7 @@
     window.ArcheryDuel.listen(App.socket);
     window.AthleteClock.listen(App.socket);
     window.Announcements.listen(App.socket);
+    window.Attendance.listen(App.socket);
     setInterval(flushPending, 5000);
 
     App.socket.on('athlete:removed', ({ athleteId, reason }) => {
