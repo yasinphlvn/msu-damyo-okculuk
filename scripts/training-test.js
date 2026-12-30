@@ -11,6 +11,7 @@ const { io } = require('socket.io-client');
 const R = require('../public/js/training-rules');
 const T = require('../public/js/tuning');
 const Insights = require('../public/js/insights');
+const ScoreForecast = require('../public/js/score-forecast');
 
 const PORT = 3993;
 const BASE = `http://localhost:${PORT}`;
@@ -57,21 +58,48 @@ function testPlan() {
   assert.ok(ids({ review: null }).length >= 3);
 }
 
+const predict = (sessions, now = NOW) => ScoreForecast.predict({ sessions, discipline: FACE, now });
+
+/** Ok ok atılmış oturum: oturumun kendi günü ve her okun kendi dağılımı vardır */
+function shotSession(g, { base = 8.2, day = 0.15, arrows = 72, daysAgo = 1, mode = 'training', shape = () => 0 } = {}) {
+  const form = base + g() * day;
+  const hits = {};
+  const endTotals = [];
+  for (let i = 0; i < arrows; i += 1) {
+    const end = Math.floor(i / 6);
+    const p = Math.max(0, Math.min(10, Math.round(form + shape(end) + g() * 1.1)));
+    hits[p || 'M'] = (hits[p || 'M'] || 0) + 1;
+    endTotals[end] = (endTotals[end] || 0) + p;
+  }
+  return { disciplineId: FACE.id, mode, arrowsShot: arrows, totalScore: endTotals.reduce((a, b) => a + b, 0), endTotals, hits, updatedAt: new Date(NOW - daysAgo * DAY).toISOString() };
+}
+
 function testForecast() {
   const session = (average, days = 1, arrows = 72) => ({ disciplineId: OUTDOOR.id, arrowsShot: arrows, totalScore: average * arrows, updatedAt: new Date(NOW - days * DAY).toISOString() });
-  assert.strictEqual(R.forecast([session(8), session(8)], OUTDOOR, NOW).low, undefined);
-  assert.strictEqual(R.forecast([session(8), session(8), session(8, 90), session(8, 1, 12)], OUTDOOR, NOW).sessions, 2, 'eski ve kısa oturum sayılmaz');
-  assert.deepStrictEqual(R.forecast([session(8), session(8), session(8)], OUTDOOR, NOW), { sessions: 3, low: 576, high: 576, middle: 576 });
-  // Gerçek kapsama: aralık, sonraki puanı yaklaşık %80 içermeli
-  const g = rng(5);
-  let inside = 0;
-  for (let i = 0; i < 2000; i += 1) {
-    const list = Array.from({ length: 5 }, () => session(8 + g() * 0.2));
-    const f = R.forecast(list, OUTDOOR, NOW);
-    const next = (8 + g() * 0.2) * 72;
-    if (next >= f.low - 0.5 && next <= f.high + 0.5) inside += 1;
-  }
-  assert.ok(inside / 2000 > 0.77 && inside / 2000 < 0.84, String(inside / 2000));
+  assert.strictEqual(predict([session(8), session(8)]).low, undefined);
+  assert.strictEqual(predict([session(8), session(8), session(8, 90), session(8, 1, 12)]).sessions, 2, 'eski ve kısa oturum sayılmaz');
+  const flat = predict([session(8), session(8), session(8)]);
+  assert.deepStrictEqual([flat.sessions, flat.low, flat.high, flat.middle], [3, 576, 576, 576]);
+
+  // Gerçek kapsama: aralık, sonraki tam turu yaklaşık %80 içermeli; oturum uzunluğu değişse de
+  const coverage = (count, options, next = {}) => {
+    const g = rng(5);
+    let inside = 0;
+    for (let i = 0; i < 1500; i += 1) {
+      const f = predict(Array.from({ length: count }, (_, k) => shotSession(g, { daysAgo: k + 1, ...options(k) })));
+      const { totalScore } = shotSession(g, next);
+      if (totalScore >= f.low && totalScore <= f.high) inside += 1;
+    }
+    return inside / 1500;
+  };
+  const cases = {
+    'üç oturum': coverage(3, () => ({})),
+    'on oturum': coverage(10, () => ({})),
+    'kısa oturumlar': coverage(8, () => ({ arrows: 36 })),
+    'uzun oturumlar': coverage(8, () => ({ arrows: 144 })),
+    'müsabakada düşen': coverage(12, (k) => (k % 2 ? { mode: 'competition', base: 7.6 } : {}), { base: 7.6 }),
+  };
+  for (const [name, value] of Object.entries(cases)) assert.ok(value > 0.75 && value < 0.88, `${name}: ${value}`);
   assert.strictEqual(R.daysUntil('2026-12-31', NOW), 3);
 }
 
@@ -121,6 +149,40 @@ function testArrows() {
   let alarms = 0;
   for (let seed = 1; seed <= 400; seed += 1) if (verdicts(make(seed * 77)).some((v) => v !== 'fine')) alarms += 1;
   assert.ok(alarms <= 20, `yanlış alarm ${alarms}/400`);
+}
+
+function testLosses() {
+  const g = rng(11);
+  const rounds = (count, options = () => ({})) => Array.from({ length: count }, (_, k) => shotSession(g, { daysAgo: k * 4 + 1, ...options(k) }));
+  // Halka kayıpları toplam kaybı eksiksiz böler
+  const hits = { X: 10, 9: 30, 8: 20, 7: 6, 4: 4, M: 2 };
+  const { rings } = predict(rounds(3).map((s) => ({ ...s, hits, totalScore: 562 }))).losses;
+  assert.deepStrictEqual(rings.rows.map((r) => [r.key, Math.round(r.lost), Math.round(r.arrows)]), [['9', 30, 30], ['8', 40, 20], ['7', 18, 6], ['low', 24, 4], ['miss', 20, 2]]);
+  assert.deepStrictEqual([rings.top.key, Math.round(rings.lost)], ['8', 132]);
+  assert.strictEqual(predict(rounds(3).map((s) => ({ ...s, hits: { X: 72 }, totalScore: 720 }))).losses.rings, null);
+
+  assert.strictEqual(predict(rounds(3)).losses.phase.kind, 'waiting');
+  assert.strictEqual(predict(rounds(10, () => ({ shape: (e) => (e > 7 ? -1 : 0) }))).losses.phase.kind, 'end');
+  assert.strictEqual(predict(rounds(10, () => ({ shape: (e) => (e < 4 ? -1 : 0) }))).losses.phase.kind, 'start');
+
+  const plot = (x, y) => Array.from({ length: 6 }, () => ({ hits: Array.from({ length: 6 }, () => [x + g() * 0.15, y + g() * 0.15]) }));
+  const side = (x, y) => predict(rounds(6).map((s) => ({ ...s, plot: plot(x, y) }))).losses.side.kind;
+  assert.deepStrictEqual([side(-0.15, 0), side(0.15, 0), side(0, 0.15), side(0, -0.15)], ['left', 'right', 'top', 'bottom']);
+
+  // Etkisiz geçmişte bölüm veya yön bulunma oranı
+  let alarms = 0;
+  for (let i = 0; i < 400; i += 1) {
+    const { phase, side: s } = predict(rounds(8).map((r) => ({ ...r, plot: plot(0, 0) }))).losses;
+    if (phase.kind !== 'even' || s.kind !== 'even') alarms += 1;
+  }
+  assert.ok(alarms <= 24, `yanlış bulgu ${alarms}/400`);
+
+  // Geçmiş denemesi yalnızca önceki oturumları görür: 3'ten az öncülü olan tur sayılmaz
+  assert.strictEqual(predict(rounds(5)).track, null);
+  const { track } = predict(rounds(9));
+  assert.ok(track.checked === 6 && track.inside <= 6);
+  const jump = predict([...rounds(6, () => ({ base: 5, daysAgo: undefined })), ...rounds(3, (k) => ({ base: 9, daysAgo: 0.1 * (k + 1) }))].map((s, k) => (k < 6 ? { ...s, updatedAt: new Date(NOW - (k + 2) * DAY).toISOString() } : s)));
+  assert.ok(jump.track.inside < jump.track.checked, 'tutmayan tahmin gizlenmez');
 }
 
 // ---- Gelişim analizi: şans bulgu sayılmamalı, gerçek etki bulunmalı
@@ -287,6 +349,7 @@ async function testServer() {
   testWind();
   testArrows();
   testInsights();
+  testLosses();
   await testServer();
   console.log('Antrenman, plan, müsabaka ve antrenör ekranı testleri geçti.');
   process.exit(0);
