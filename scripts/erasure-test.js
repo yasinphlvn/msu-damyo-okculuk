@@ -109,6 +109,11 @@ function fullBackup() {
       her: { id: 'her', title: 'Sana özel', text: 'Özel not', createdAt: ago(3), expiresAt: ago(-50), targets: [{ key: `p:${ADA}`, name: NAME }], seen: {} },
     },
     attendance: { '2026-12-30': { day: '2026-12-30', openedAt: ago(40), updatedAt: ago(40), marks: { [ADA]: { status: 'came', at: ago(40) }, [BORA]: { status: 'came', at: ago(40) } } } },
+    reports: {
+      about: { id: 'about', status: 'open', target: `p:${ADA}`, name: NAME, kind: 'name', photoId: null, reporters: [{ key: `p:${BORA}`, name: 'Bora Kalan', note: '', at: ago(3) }], createdAt: ago(3), updatedAt: ago(3) },
+      by: { id: 'by', status: 'open', target: `p:${BORA}`, name: 'Bora Kalan', kind: 'behavior', photoId: null, reporters: [{ key: `p:${ADA}`, name: NAME, note: 'rahatsız etti', at: ago(3) }], createdAt: ago(3), updatedAt: ago(3) },
+    },
+    blocks: { [`p:${BORA}>p:${ADA}`]: { from: `p:${BORA}`, to: `p:${ADA}`, name: NAME, removed: false, updatedAt: ago(3) } },
     activity: [{ id: 'ac', at: ago(3), by: 'coach', action: 'Ceza verdi', subject: NAME }],
   };
 }
@@ -189,6 +194,7 @@ async function main() {
   assertNoTrace({ tabs: after.tabs || {} }, 'E-tablo');
   const state = after.files[BACKUP].backupState;
   assert.ok(state.erasures[ADA]);
+  assert.deepStrictEqual([Object.keys(state.reports), Object.keys(state.blocks)], [['by'], []], 'hakkındaki şikâyet ve engel silinmeli');
   assert.strictEqual(state.brackets.br.matches[0].a.name, 'Silinen sporcu');
   assert.deepStrictEqual([state.honors.duels.hd.winner, state.honors.duels.hd.loser], [BORA, 'silindi'], 'rakibin galibiyeti durmalı');
   assert.strictEqual(state.honors.belts.recurve_indoor.profileId, null, 'kemer boşa çıkmalı');

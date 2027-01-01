@@ -1,6 +1,6 @@
 /* ==========================================================================
-   Profil fotoğrafı testi: kendi sunucusunu geçici klasörde başlatır, onay
-   akışını ve silinen diskten sonra fotoğrafın Drive'dan dönmesini dener.
+   Profil fotoğrafı testi: kendi sunucusunu geçici klasörde başlatır, hemen
+   yayınlanmayı, kaldırılan fotoğraftan sonraki onay akışını ve silinen diskten sonra fotoğrafın Drive'dan dönmesini dener.
    ========================================================================== */
 const assert = require('assert');
 const fs = require('fs');
@@ -97,7 +97,15 @@ async function run() {
   assert.strictEqual((await queue()).length, 0);
   console.log('✅ 1. Geçersiz dosyalar alınmıyor');
 
-  // 2. Onaylanmadan hiçbir herkese açık yerde görünmez
+  // 2. Fotoğraf onay beklemeden yayına girer
+  const live = await send(dataUrl(jpeg({ mark: 9 })));
+  assert.deepStrictEqual([live.status, live.photoStatus], [200, { pending: null, rejected: false, review: false }]);
+  assert.strictEqual(await boardPhoto(), live.photo);
+  assert.strictEqual((await queue()).length, 0);
+  console.log('✅ 2. Yeni fotoğraf hemen yayında');
+
+  // 3. Antrenörün kaldırdığı fotoğraftan sonra gelen, onaylanmadan hiçbir herkese açık yerde görünmez
+  assert.strictEqual((await call('DELETE', `/api/admin/profiles/${profile.id}/photo`, { admin })).status, 200);
   const first = await send(dataUrl(jpeg({ mark: 1 })));
   assert.deepStrictEqual([first.status, first.photo], [200, null]);
   const [waiting] = await queue();
@@ -108,9 +116,9 @@ async function run() {
   for (const [method, url] of [['GET', '/api/admin/photos'], ['POST', `/api/admin/photos/${waiting.id}/approve`], ['DELETE', `/api/admin/profiles/${profile.id}/photo`]]) {
     assert.strictEqual((await call(method, url, { token })).status, 401, `${url} yönetici ister`);
   }
-  console.log('✅ 2. Onay bekleyen fotoğrafı yalnızca sahibi ve yönetici görüyor');
+  console.log('✅ 3. Onay bekleyen fotoğrafı yalnızca sahibi ve yönetici görüyor');
 
-  // 3. Yönetici bakarken değiştirilen fotoğraf, eskisinin onayıyla yayına girmez
+  // 4. Yönetici bakarken değiştirilen fotoğraf, eskisinin onayıyla yayına girmez
   await send(dataUrl(jpeg({ mark: 2 })));
   assert.strictEqual((await call('POST', `/api/admin/photos/${waiting.id}/approve`, { admin })).status, 409);
   const [current] = await queue();
@@ -120,41 +128,45 @@ async function run() {
   assert.strictEqual(shown.headers.get('content-type'), 'image/jpeg');
   assert.deepStrictEqual(Buffer.from(await shown.arrayBuffer()), jpeg({ mark: 2 }));
   await until('sporcuya haber', async () => notices.some((m) => m.includes('onaylandı')));
-  console.log('✅ 3. Onaylanan fotoğraf yayında');
+  console.log('✅ 4. Onaylanan fotoğraf yayında');
 
-  // 4. Yeni fotoğraf beklerken veya reddedilince eskisi yayında kalır
-  await send(dataUrl(jpeg({ mark: 3 })));
-  assert.strictEqual(await boardPhoto(), url);
-  await call('POST', `/api/admin/photos/${(await queue())[0].id}/reject`, { admin });
-  let me = await call('GET', '/api/profile/me', { token });
-  assert.deepStrictEqual([me.profile.photo, me.photoStatus], [url, { pending: null, rejected: true }]);
+  // 5. Onaylanan sporcunun sonraki fotoğrafı yeniden hemen yayınlanır
+  const next = await send(dataUrl(jpeg({ mark: 3 })));
+  assert.deepStrictEqual([await boardPhoto(), next.photoStatus.pending], [next.photo, null]);
+  assert.strictEqual((await fetch(BASE + url)).status, 404, 'Değiştirilen fotoğraf adresinden açılmamalı');
+  await call('DELETE', `/api/admin/profiles/${profile.id}/photo`, { admin });
   await send(dataUrl(jpeg({ mark: 4 })));
-  assert.strictEqual((await call('DELETE', '/api/profile/photo/pending', { token })).photo, url);
+  await call('POST', `/api/admin/photos/${(await queue())[0].id}/reject`, { admin });
+  const me = await call('GET', '/api/profile/me', { token });
+  assert.deepStrictEqual([me.profile.photo, me.photoStatus], [undefined, { pending: null, rejected: true, review: true }]);
+  await send(dataUrl(jpeg({ mark: 4 })));
+  await call('DELETE', '/api/profile/photo/pending', { token });
   assert.strictEqual((await queue()).length, 0);
-  console.log('✅ 4. Ret ve geri çekme yayındaki fotoğrafı bozmuyor');
+  console.log('✅ 5. Onay, ret ve geri çekme');
 
-  // 5. Disk silinse de yayındaki ve bekleyen fotoğraf Drive yedeğinden döner
+  // 6. Disk silinse de bekleyen fotoğraf döner; onay kalkmadan önce gönderilip bekleyen yayına girer
   await send(dataUrl(jpeg({ mark: 5 })));
-  await until('Drive yedeği', async () => {
-    const [saved] = Object.values(JSON.parse(fs.readFileSync(DRIVE, 'utf8')).backupState.profiles);
-    return saved.photo && saved.photoPending?.data === jpeg({ mark: 5 }).toString('base64');
-  });
+  const old = await call('POST', '/api/profile/register', { body: { username: 'eski.sporcu', password: 'okcu-123', name: 'Eski Sporcu' } });
+  const savedProfiles = () => JSON.parse(fs.readFileSync(DRIVE, 'utf8')).backupState.profiles;
+  await until('Drive yedeği', async () => savedProfiles()[profile.id].photoPending && savedProfiles()[old.profile.id]);
   const exited = new Promise((r) => server.once('exit', r));
   server.kill('SIGKILL');
   await exited;
+  const drive = JSON.parse(fs.readFileSync(DRIVE, 'utf8'));
+  drive.backupState.profiles[old.profile.id].photoPending = { id: 'eski-foto', data: jpeg({ mark: 6 }).toString('base64'), at: new Date().toISOString() };
+  fs.writeFileSync(DRIVE, JSON.stringify(drive));
   await start();
   admin = await adminLogin();
-  assert.deepStrictEqual(Buffer.from(await (await fetch(BASE + url)).arrayBuffer()), jpeg({ mark: 2 }));
-  assert.strictEqual((await queue()).length, 1);
-  console.log('✅ 5. Yeniden başlatmada fotoğraflar korunuyor');
+  assert.deepStrictEqual((await queue()).map((p) => p.name), ['Foto Sporcu']);
+  assert.deepStrictEqual(Buffer.from(await (await fetch(`${BASE}/api/photos/eski-foto`)).arrayBuffer()), jpeg({ mark: 6 }));
+  console.log('✅ 6. Yeniden başlatmada fotoğraflar korunuyor');
 
-  // 6. Yönetici veya sporcu yayından kaldırabilir
-  assert.strictEqual((await call('DELETE', `/api/admin/profiles/${profile.id}/photo`, { admin })).status, 200);
-  assert.strictEqual((await fetch(BASE + url)).status, 404);
+  // 7. Sporcu kendi fotoğrafını kaldırabilir
   await call('POST', `/api/admin/photos/${(await queue())[0].id}/approve`, { admin });
+  assert.ok(await boardPhoto());
   assert.strictEqual((await call('DELETE', '/api/profile/photo', { token })).photo, null);
   assert.strictEqual(await boardPhoto(), undefined);
-  console.log('✅ 6. Yayından kaldırma');
+  console.log('✅ 7. Yayından kaldırma');
 }
 
 run()
