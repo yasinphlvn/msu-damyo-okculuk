@@ -1,6 +1,8 @@
 /* ==========================================================================
-   Uygulamayı Android emülatöründe gerçek sunucuyla uçtan uca dener: kulübe
-   giriş, kart, çevrimdışı açılış ve puan, geri tuşu, kamera, paylaşma.
+   Uygulamayı Android emülatöründe gerçek sunucuyla uçtan uca dener: bireysel
+   kullanım, uçak modu, kamerayla profil fotoğrafı, karekod okutma, kulübe
+   giriş, kart, çevrimdışı açılış, geri tuşu, paylaşma.
+   Emülatörün kamerası, qr-poster.js'in astığı karekoda bakar.
    Sayfaya WebView'in hata ayıklama kapısından (CDP) bağlanır.
    Kullanım: node emulator-test.js <deneme.apk> <mağaza.apk> <görüntü klasörü>
    ========================================================================== */
@@ -94,6 +96,21 @@ async function connect() {
   };
 }
 
+/** Ekranda yazısı veya açıklaması uyan ilk öğeye dokunur (izin penceresi, kamera uygulaması). */
+function tapUi(pattern) {
+  shell('uiautomator', 'dump', '/sdcard/ui.xml');
+  for (const [node] of shell('cat', '/sdcard/ui.xml').matchAll(/<node [^>]*>/g)) {
+    const label = /\btext="([^"]+)"/.exec(node)?.[1] || /content-desc="([^"]+)"/.exec(node)?.[1] || '';
+    if (!pattern.test(label)) continue;
+    const [x1, y1, x2, y2] = /bounds="\[(\d+),(\d+)\]\[(\d+),(\d+)\]"/.exec(node).slice(1).map(Number);
+    shell('input', 'tap', String((x1 + x2) / 2), String((y1 + y2) / 2));
+    return label;
+  }
+  return null;
+}
+const allowCamera = () => until('kamera izni penceresi', () => tapUi(/^While using the app$/i));
+const pageText = () => page.eval(() => document.body.innerText);
+
 const launch = () => shell('am', 'start', '-W', '-n', `${PKG}/.MainActivity`);
 const visible = (selector) => page.eval((s) => Boolean(document.querySelector(s)?.getClientRects().length), selector);
 const click = async (selector) => {
@@ -112,6 +129,90 @@ const serverEnds = async () => {
   return (await (await fetch(`${BASE}/api/athletes/${id}`)).json()).athlete.endsCompleted;
 };
 
+/** Bireysel alanın kartları dışarıya kapalıdır; sunucunun dosyasından bakılır. */
+function soloState() {
+  return JSON.parse(fs.readFileSync(path.join(TMP, 'clubs/BIREYSEL/archery-db.json'), 'utf8'));
+}
+const soloEnds = () => Object.values(soloState().athletes).find((a) => a.name === 'Deniz Demir')?.ends.length || 0;
+
+async function soloUse() {
+  await click('[data-solo]');
+  await until('bireysel menü', () => page.eval(() => document.documentElement.classList.contains('solo') && Boolean(document.querySelector('[data-menu="training"]')?.getClientRects().length)));
+  await page.eval(() => document.getElementById('intro-skip-btn')?.click());
+  await click('[data-menu="training"]');
+  await sleep(800);
+  await page.eval(() => {
+    document.getElementById('athlete-name-input').value = 'Deniz Demir';
+    document.getElementById('athlete-join-form').requestSubmit();
+  });
+  await until('atış ekranı', () => visible('[data-score="X"]'));
+  await sleep(1500);
+  await enterEnd(['X', '10', '9']);
+  await until('seri bireysel alanda', () => soloEnds() === 1);
+  await sleep(2500);
+  screenshot('hemen-basla');
+  console.log('✅ A. Hemen Başla: kulüpsüz kart ve seri');
+
+  shell('cmd', 'connectivity', 'airplane-mode', 'enable');
+  const gone = new Promise((resolve) => server.once('exit', resolve));
+  server.kill(); // adb bağlantısı uçak modundan etkilenmez, sunucu da ulaşılamaz olmalı
+  await gone;
+  await until('telefon çevrimdışı', () => page.eval(() => !navigator.onLine));
+  await enterEnd(['9', '9', '8']);
+  await until('bekleyen seri yazısı', () => page.eval(() => document.getElementById('pending-bar').textContent.includes('1 seri')));
+  await sleep(4500);
+  screenshot('ucak-modu');
+  assert.strictEqual(soloEnds(), 1);
+  await startServer();
+  shell('cmd', 'connectivity', 'airplane-mode', 'disable');
+  await until('bekleyen seri gönderilir', () => soloEnds() === 2, 90000);
+  await until('uyarı kalkar', async () => !(await visible('#pending-bar')));
+  console.log('✅ B. Uçak modunda girilen seri internet gelince gönderildi');
+
+  await click('#nav-profile-btn');
+  await click('#profile-tab-register');
+  await page.eval(() => {
+    const values = { 'reg-name': 'Deniz Demir', 'reg-username': 'deniz.deneme', 'reg-password': 'deneme-123', 'reg-password2': 'deneme-123' };
+    for (const [id, value] of Object.entries(values)) document.getElementById(id).value = value;
+    document.getElementById('profile-register-form').requestSubmit();
+  });
+  await click('[data-photo="camera"]');
+  await allowCamera();
+  await until('kamera uygulaması', () => !focused().includes(PKG) && !/permission/i.test(focused()) && /camera/i.test(focused()));
+  await sleep(4000);
+  tapUi(/^(next|got it|ok|no thanks|while using the app)$/i); // kamera uygulamasının ilk açılış soruları
+  await sleep(2000);
+  screenshot('kamera');
+  shell('input', 'keyevent', 'KEYCODE_CAMERA');
+  await until('çekilen fotoğraf onaylanır', () => tapUi(/^(done|ok|use photo)$/i));
+  await until('kırpma ekranı', () => visible('#photo-send'));
+  await sleep(1000);
+  screenshot('foto-kirpma');
+  await click('#photo-send');
+  await until('fotoğraf sunucuda', () => JSON.stringify(soloState().profiles).includes('"photo"') && page.eval(() => Boolean(document.querySelector('#profile-photo img')?.naturalWidth)));
+  await sleep(1000);
+  screenshot('foto-profilde');
+  console.log('✅ C. Profil fotoğrafı kamerayla çekildi ve yüklendi');
+  page.close();
+
+  shell('pm', 'clear', PKG);
+  launch();
+  page = await connect();
+  await click('#club-gate [data-scan-qr]');
+  await allowCamera();
+  await sleep(1500);
+  if (/scan/i.test(focused())) screenshot('karekod-okuma');
+  await until('karekod okundu, kulübe girildi', () => page.eval(() => localStorage.getItem('okzar_club_v1') === 'DAMYO' && Boolean(document.querySelector('[data-menu="training"]')?.getClientRects().length)), 60000);
+  await sleep(1500);
+  screenshot('karekodla-girildi');
+  console.log('✅ D. Karekod kameradan okundu, kulüp açıldı');
+  page.close();
+
+  shell('pm', 'clear', PKG);
+  launch();
+  page = await connect();
+}
+
 async function run() {
   fs.mkdirSync(shotsDir, { recursive: true });
   await startServer();
@@ -120,6 +221,7 @@ async function run() {
   adb('reverse', `tcp:${PORT}`, `tcp:${PORT}`);
   launch();
   page = await connect();
+  await soloUse();
 
   await until('kulüp kodu ekranı', () => visible('#club-code'));
   assert.ok(await visible('#club-gate [data-scan-qr]'), 'Karekod düğmesi uygulamada görünmeli');
@@ -211,8 +313,12 @@ async function run() {
   assert.ok(await page.eval(async () => (await window.Capacitor.Plugins.App.getInfo()).id === 'app.okzar'), 'Telefon eklentileri çalışmalı');
   await sleep(1500);
   screenshot('magaza-surumu');
+  // Duvardaki karekod bu sürüme yabancıdır: okunur ama açılmaz
+  await click('#club-gate [data-scan-qr]');
+  await allowCamera();
+  await until('mağaza sürümü karekod okur', async () => (await pageText()).includes('Bu bir OKZAR karekodu değil.'), 60000);
   assert.ok(!/pkgFlags=\[[^\]]*DEBUGGABLE/.test(shell('dumpsys', 'package', PKG)), 'Mağaza sürümünde hata ayıklama kapalı olmalı');
-  console.log('✅ 6. Mağaza sürümü açılıyor');
+  console.log('✅ 6. Mağaza sürümü açılıyor ve karekod okuyor');
 }
 
 try {
