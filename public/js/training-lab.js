@@ -44,7 +44,7 @@
     const pain = shoulderToday() >= 1 ? `<p class="wa-rule-note">Bugün omzunu "${R.SHOULDER[shoulderToday()]}" olarak işaretledin. ${R.shoulderAdvice(shoulderToday())}</p>` : '';
     if (!plan || expired) {
       return `
-        <p class="lab-lead">${plan ? 'Geçen haftanın planı bitti.' : 'Bu haftanın çalışmaları son atış değerlendirmenden, ok yükünden ve müsabaka tarihinden hazırlanır.'} Antrenörün planı kendi ekranında görür, değiştirebilir ve onaylar.</p>
+        <p class="lab-lead">${plan ? 'Geçen haftanın planı bitti.' : 'Bu haftanın çalışmaları son atış değerlendirmenden, ok yükünden ve müsabaka tarihinden hazırlanır.'}${window.Club.isSolo ? '' : ' Antrenörün planı kendi ekranında görür, değiştirebilir ve onaylar.'}</p>
         <button type="button" class="btn-primary" data-act="make-plan">Bu haftanın planını hazırla</button>
         ${sessions().some((s) => s.plot) ? '' : '<p class="profile-hint lab-gap">Henüz yeri işaretlenmiş atışın yok; plan şimdilik genel çalışmalardan oluşur.</p>'}`;
     }
@@ -53,13 +53,13 @@
     return `
       ${pain}
       <section class="lab-coach ${approved ? '' : 'is-waiting'}">
-        <h3>${approved ? 'Antrenörün planı onayladı' : 'Antrenör onayı bekliyor'}</h3>
+        <h3>${window.Club.isSolo ? 'Bu haftanın planı' : approved ? 'Antrenörün planı onayladı' : 'Antrenör onayı bekliyor'}</h3>
         <p>${approved ? '' : 'Beklerken teknik çalışmalara başlayabilirsin. '}Plan ${dayText(until)} gününe kadar geçerli.</p>
         ${plan.note ? `<p translate="no">${escapeHtml(plan.note)}</p>` : ''}
       </section>
       <ul class="lab-findings">${plan.tasks.map((t) => taskHtml(t, approved)).join('')}</ul>
-      ${approved ? '' : '<button type="button" class="btn-secondary" data-act="make-plan">Planı yeniden hazırla</button>'}
-      <p class="profile-hint">Ağrı hissedersen çalışmayı bırak ve antrenörüne söyle.</p>`;
+      ${approved && !window.Club.isSolo ? '' : '<button type="button" class="btn-secondary" data-act="make-plan">Planı yeniden hazırla</button>'}
+      <p class="profile-hint">${window.Club.isSolo ? 'Ağrı hissedersen çalışmayı bırak. Güç çalışmasına ilk kez başlıyorsan bir antrenörden göstermesini iste.' : 'Ağrı hissedersen çalışmayı bırak ve antrenörüne söyle.'}</p>`;
   }
 
   // ---- Gelişim ------------------------------------------------------------------------
@@ -132,9 +132,9 @@
         ? `
           <div class="chip-row">${R.SHOULDER.map((label, i) => `<button type="button" class="chip-btn ${level === i ? 'active' : ''}" aria-pressed="${level === i}" data-shoulder="${i}">${label}</button>`).join('')}</div>
           ${level ? `<p class="wa-rule-note lab-gap" role="status">${R.shoulderAdvice(level)}</p>` : ''}
-          <p class="profile-hint lab-gap">${t.shareShoulder ? 'Antrenörün bu kayıtları görebilir.' : 'Bu kayıtlar antrenör ekranında görünmez.'}</p>
+          <p class="profile-hint lab-gap club-only">${t.shareShoulder ? 'Antrenörün bu kayıtları görebilir.' : 'Bu kayıtlar antrenör ekranında görünmez.'}</p>
           <div class="lab-links">
-            <button type="button" class="btn-secondary" data-consent="${t.shareShoulder ? 'keep' : 'share'}">${t.shareShoulder ? 'Paylaşımı kapat' : 'Antrenörümle paylaş'}</button>
+            <button type="button" class="btn-secondary club-only" data-consent="${t.shareShoulder ? 'keep' : 'share'}">${t.shareShoulder ? 'Paylaşımı kapat' : 'Antrenörümle paylaş'}</button>
             <button type="button" class="btn-secondary" data-consent="off">İzni kaldır ve kayıtları sil</button>
           </div>`
         : `
