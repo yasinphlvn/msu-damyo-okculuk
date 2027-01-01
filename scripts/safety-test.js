@@ -181,7 +181,9 @@ async function run() {
   assert.ok((await site()).includes('"contact":""'));
   assert.strictEqual((await call('PUT', '/api/owner/contact', { token: admin, body: { email: 'a@b.co' } })).status, 401);
   assert.strictEqual((await call('PUT', '/api/owner/contact', { token: owner, body: { email: 'adres değil' } })).status, 400);
+  await call('PUT', '/api/owner/contact', { token: owner, body: { email: '', controller: 'Örnek Kulüp' } });
   assert.strictEqual((await call('PUT', '/api/owner/contact', { token: owner, body: { email: 'iletisim@ornek.com' } })).contact, 'iletisim@ornek.com');
+  assert.ok((await site()).includes('"controller":"Örnek Kulüp"'), 'yalnızca adres değişince ad durmalı');
   assert.strictEqual((await call('GET', '/api/owner/clubs', { token: owner })).clubs[0].reports, 1);
   console.log('✅ 5. Sınırlar ve iletişim adresi');
 

@@ -54,6 +54,8 @@ var CLUB_ = ''; // bu isteğin kulübü; boşsa ilk kulüp
 var ARCHIVE_VERSION = 1;
 var ARCHIVE_TAB = 'Kalıcı Arşiv';
 var ARCHIVE_FILE_PATTERN = /^Atis_Arsivi_(\d{4}-\d{2})\.json$/;
+// Uygulamanın okumadığı eski tam yedek kopyaları. Hesabını silen sporcu bunlardan da çıkarılır.
+var COPIES_VERSION = 1;
 var SHEET_HEADERS = [
   'Oturum', 'Tarih', 'Saat', 'Kayıt Tarihi/Saati', 'Son Güncelleme',
   'Mod', 'Kategori', 'Mesafe',
@@ -314,6 +316,34 @@ function listArchiveMonths_(folder) {
   return months;
 }
 
+// Canlı yedek ve aylık atış arşivi dışındaki bütün JSON dosyaları
+function isCopyName_(name) {
+  return /\.json$/.test(name) && name !== BACKUP_JSON_NAME && name !== LEGACY_NAMES[BACKUP_JSON_NAME] && !ARCHIVE_FILE_PATTERN.test(name);
+}
+
+function listCopies_(folder) {
+  var names = [];
+  var files = folder.getFiles();
+  while (files.hasNext()) {
+    var file = files.next();
+    if (isCopyName_(file.getName()) && !file.isTrashed()) names.push(file.getName());
+  }
+  return names;
+}
+
+function findCopy_(name) {
+  if (!isCopyName_(String(name))) throw new Error('Geçersiz kopya adı.');
+  var files = getOrCreateFolder_().getFilesByName(name);
+  if (!files.hasNext()) throw new Error('Kopya bulunamadı: ' + name);
+  return files.next();
+}
+
+function saveCopy_(data) {
+  if (!data.copy || !(data.copy.backupState || data.copy.records)) throw new Error('Boş kopya kaydedilmez.');
+  findCopy_(data.name).setContent(JSON.stringify(data.copy, null, 2));
+  return { ok: true };
+}
+
 // Alıcı her zaman bu betiğin sahibidir; istekle başka bir adres verilemez.
 function mailOwner_(subject, body) {
   MailApp.sendEmail(Session.getEffectiveUser().getEmail(), subject, body, { name: 'OKZAR' });
@@ -345,6 +375,10 @@ function doPost(e) {
     }
     if (data.action === 'archive_delete') {
       return jsonOutput_(withArchiveLock_(function () { return deleteArchivedRecord_(data); }));
+    }
+
+    if (data.action === 'copy_save') {
+      return jsonOutput_(withArchiveLock_(function () { return saveCopy_(data); }));
     }
 
     if (data.action === 'owner_mail') {
@@ -427,7 +461,11 @@ function doGet(e) {
     }
 
     if (action === 'archive_info') {
-      return jsonOutput_({ ok: true, archiveVersion: ARCHIVE_VERSION, months: listArchiveMonths_(folder) });
+      return jsonOutput_({ ok: true, archiveVersion: ARCHIVE_VERSION, months: listArchiveMonths_(folder), copiesVersion: COPIES_VERSION, copies: listCopies_(folder) });
+    }
+
+    if (action === 'copy_read') {
+      return jsonOutput_({ ok: true, copy: JSON.parse(findCopy_(e.parameter.name).getBlob().getDataAsString('UTF-8')) });
     }
 
     if (action === 'archive_month') {

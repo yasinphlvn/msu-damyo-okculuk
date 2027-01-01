@@ -69,7 +69,7 @@ const ids = async (schema, kind, club = 'DAMYO') =>
   (await db.query(`SELECT id FROM ${schema.name}.okzar_records WHERE club = $1 AND kind = $2 ORDER BY id`, [club, kind])).rows.map((r) => r.id);
 
 // ---- Sunucular ------------------------------------------------------------
-async function start({ files = {}, schema = null, fault = '', port = 3931 }) {
+async function start({ files = {}, schema = null, fault = '', port = 3931, drive = true }) {
   runNo += 1;
   const seed = path.join(TMP, `seed${runNo}.json`);
   fs.writeFileSync(seed, JSON.stringify(files));
@@ -80,6 +80,7 @@ async function start({ files = {}, schema = null, fault = '', port = 3931 }) {
   };
   delete env.DATABASE_URL;
   if (schema) env.DATABASE_URL = schema.url;
+  if (!drive) env.GDRIVE_WEBHOOK_URL = '';
   const child = spawn(process.execPath, ['-r', path.join(__dirname, 'fake-drive.js'), path.join(__dirname, '..', 'server.js')], {
     env, stdio: process.env.DEBUG ? 'inherit' : 'ignore',
   });
@@ -311,6 +312,45 @@ async function main() {
   await app.kill('SIGTERM');
   assert.strictEqual((await ids(main2, 'profiles')).length, 7);
   console.log('✅ 10. Normal kapanışta bekleyen kayıt veritabanına yazılır.');
+
+  // ---- 11. Hesap silme: emir önce veritabanına yazılır, hiçbir kopya geri getiremez ----
+  app = await start({ schema: main2, drive: false });
+  const vazgecen = await app.register('hesapsil');
+  const yarida = await app.register('yarida');
+  const idOf = async (token) => (await app.call('GET', '/api/profile/me', { token })).profile.id;
+  const erasedId = await idOf(vazgecen);
+  const halfId = await idOf(yarida);
+  const erase = () => app.call('POST', '/api/profile/delete', { token: vazgecen, body: { password: 'okcu1234' } });
+  ask = await app.socket();
+  const shot = await ask('athlete:join', { ...card, profileToken: vazgecen });
+  assert.strictEqual((await ask('score:submitEnd', { arrows: ['9', '9', '9'] })).ok, true);
+  await saved(app);
+  for (const [id, profileId] of [['eski-silinen', erasedId], ['eski-kalan', halfId]]) {
+    await db.query(`INSERT INTO ${main2.name}.okzar_records (club, kind, id, data, writer) VALUES ('DAMYO', 'shot_archive', $1, $2, 'test')`, [id, { id, profileId }]);
+  }
+  setGate(false);
+  assert.strictEqual((await erase()).status, 503, 'emir yazılamıyorsa hesap silinmez');
+  assert.strictEqual(await app.signIn('hesapsil'), true);
+  setGate(true);
+  const done = await erase();
+  assert.strictEqual(done.ok, true, done.error);
+  await until('arşiv temizliği', async () => !(await ids(main2, 'shot_archive')).includes('eski-silinen'));
+  await saved(app);
+  assert.deepStrictEqual(await ids(main2, 'erasures'), [erasedId]);
+  assert.strictEqual((await ids(main2, 'profiles')).includes(erasedId), false);
+  assert.ok((await ids(main2, 'shot_archive')).includes('eski-kalan'), 'başkasının arşivi kalır');
+  assert.strictEqual((await ids(main2, 'history')).includes(shot.athlete.id), false);
+  await app.kill();
+  // Emir yazıldıktan hemen sonra kapanan sunucu: silme açılışta tamamlanır
+  await db.query(`INSERT INTO ${main2.name}.okzar_records (club, kind, id, data, writer) VALUES ('DAMYO', 'erasures', $1, $2, 'test')`, [halfId, { at: new Date().toISOString(), cards: [], doneAt: null }]);
+  app = await start({ schema: main2, drive: false });
+  assert.strictEqual(await app.signIn('hesapsil'), false);
+  assert.strictEqual(await app.signIn('yarida'), false);
+  assert.strictEqual(await app.signIn('ayse'), true);
+  await until('yarım kalan silme', async () => !(await ids(main2, 'shot_archive')).includes('eski-kalan'));
+  await saved(app);
+  assert.strictEqual((await ids(main2, 'profiles')).includes(halfId), false);
+  console.log('✅ 11. Silinen hesap veritabanından ve arşiv kopyasından çıkar; yarım kalan silme açılışta tamamlanır.');
 }
 
 main()

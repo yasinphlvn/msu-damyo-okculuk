@@ -183,11 +183,14 @@ async function run() {
   assert.deepStrictEqual(Object.keys(await lastPulse(deniz)), [endId(1)]);
   console.log('✅ 4. Nabız gizli ve seriyle birlikte güncelleniyor');
 
-  // 5. İzin geri alınınca nabız yazılmaz; kayıtlar silinebilir
+  // 5. İzin geri alınınca nabız yazılmaz ve eski kayıtlar silinir; kayıtlar izin sürerken de silinebilir
   await call('PUT', '/api/profile/watch', { token: deniz, body: { pulseConsent: false } });
   const noPulse = await call('POST', '/api/watch/end', { token: watch, body: { ...first, clientEndId: endId(5) } });
   assert.deepStrictEqual([noPulse.status, noPulse.pulseConsent], [200, false]);
-  assert.deepStrictEqual(Object.keys(await lastPulse(deniz)), [endId(1)]);
+  assert.strictEqual(await lastPulse(deniz), undefined, 'izin geri alınınca kayıtlar silinmeli');
+  await call('PUT', '/api/profile/watch', { token: deniz, body: { pulseConsent: true } });
+  await call('POST', '/api/watch/end', { token: watch, body: { ...first, clientEndId: endId(8) } });
+  assert.deepStrictEqual(Object.keys(await lastPulse(deniz)), [endId(8)]);
   await call('DELETE', '/api/profile/pulse', { token: deniz });
   assert.strictEqual(await lastPulse(deniz), undefined);
   assert.deepStrictEqual(await analysis(), []);

@@ -205,10 +205,13 @@
       const { hasOwner } = await api('GET', '/api/owner/status');
       if (!hasOwner) return show('owner-setup');
       if (!S.token) return show('owner-login');
-      const [{ clubs, applications, contact }, { athletes }] = await Promise.all([api('GET', '/api/owner/clubs'), api('GET', '/api/owner/athletes')]);
+      const [{ clubs, applications, contact, controller }, { athletes }] = await Promise.all([api('GET', '/api/owner/clubs'), api('GET', '/api/owner/athletes')]);
       Object.assign(S, { clubs, applications, athletes });
-      const email = $('owner-contact').querySelector('input');
-      if (document.activeElement !== email) email.value = contact;
+      const form = $('owner-contact').querySelector('form');
+      if (!form.contains(document.activeElement)) {
+        form.email.value = contact;
+        form.controller.value = controller;
+      }
       render();
       return show('owner-panel');
     } catch (err) {
@@ -371,10 +374,11 @@
     form.reset();
     showToast(`Duyuru ${count} kulübe gönderildi.`);
   });
-  onSubmit('owner-contact', async ({ email }, form) => {
-    const saved = await api('PUT', '/api/owner/contact', { email });
+  onSubmit('owner-contact', async ({ email, controller }, form) => {
+    const saved = await api('PUT', '/api/owner/contact', { email, controller });
     form.email.value = saved.contact;
-    showToast(saved.contact ? 'İletişim adresi yayında.' : 'İletişim adresi kaldırıldı.');
+    form.controller.value = saved.controller;
+    showToast('Bilgiler kaydedildi.');
     warnBackup(saved.backedUp);
   });
   onSubmit('owner-password', async (values, form) => {
