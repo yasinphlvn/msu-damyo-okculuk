@@ -520,7 +520,7 @@
     const s = Admin.meta.settings;
     const { isSystem, hasOwner } = Admin.meta;
     window.AdminCoaches.setCount(Admin.meta.coachResets);
-    window.AdminPhotos.setCount(Admin.meta.pendingPhotos, Admin.meta.pendingProfiles, Admin.meta.pendingResets);
+    window.AdminPhotos.setCount(Admin.meta.pendingPhotos, Admin.meta.pendingProfiles, Admin.meta.pendingResets, Admin.meta.openReports);
     document.body.classList.toggle('no-system', !isSystem);
     if (!isSystem && Admin.activeTab === 'drive') switchAdminTab('live');
     $('owner-setup-note').classList.toggle('hidden', hasOwner || !isSystem);
@@ -996,6 +996,7 @@
   // ==========================================================================
   async function loadProfiles() {
     window.AdminPhotos.load();
+    window.AdminReports.load();
     try {
       const data = await (await adminFetch('/api/admin/profiles')).json();
       if (!data.ok) throw new Error(data.error);
@@ -1103,6 +1104,7 @@
     });
     window.AdminIdentity.init({ adminFetch, showToast, reload: loadProfiles });
     window.AdminPhotos.init({ adminFetch, showToast, reload: loadProfiles });
+    window.AdminReports.init({ adminFetch, showToast, reload: loadProfiles });
     window.CoachView.init({ adminFetch, showToast, getDisciplines: () => Admin.config.disciplines, reload: loadProfiles });
     window.AdminAnnouncements.init({ adminFetch, showToast });
     window.AdminAttendance.init({ adminFetch, showToast });

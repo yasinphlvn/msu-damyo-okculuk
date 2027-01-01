@@ -30,6 +30,7 @@
   <link rel="stylesheet" href="/css/story-share.css" />
   <link rel="stylesheet" href="/css/club.css" />
   <link rel="stylesheet" href="/css/pressure.css" />
+  <link rel="stylesheet" href="/css/safety.css" />
   <link rel="apple-touch-icon" href="/img/icon-192.png" />
 </head>
 <body>
@@ -126,6 +127,7 @@
           <a href="/antrenor" data-club-link><svg class="ico" aria-hidden="true"><use href="/img/icons.svg#lock"/></svg> Antrenör Girişi</a>
           <button type="button" id="open-brand-modal-btn" class="yg-button" title="Tasarım: Dr. Yasin Gökşin"><span class="yg-mark" role="img" aria-label="Dr. Yasin Gökşin"><svg aria-hidden="true"><use href="/img/icons.svg#yg"/></svg><span lang="tr" aria-hidden="true">YASİN GÖKŞİN</span></span></button>
         </footer>
+        <button type="button" class="menu-safety" data-safety="open">Güvenlik ve İletişim</button>
       </section>
 
       <!-- Setup -->
@@ -669,13 +671,14 @@
   <div id="photo-crop" class="modal-backdrop hidden" role="dialog" aria-modal="true" aria-labelledby="photo-crop-title">
     <div class="modal-card">
       <h2 id="photo-crop-title" class="profile-title" style="margin:0 0 4px;">Fotoğrafını Ayarla</h2>
-      <p class="profile-hint" style="margin-bottom:12px;">Sürükleyerek yüzünü ortala. Onaylanınca fotoğrafını uygulamayı açan herkes görebilir.</p>
+      <p class="profile-hint club-only" style="margin-bottom:12px;">Sürükleyerek yüzünü ortala. Fotoğrafını uygulamayı açan herkes görebilir.</p>
+      <p class="profile-hint solo-only" style="margin-bottom:12px;">Sürükleyerek yüzünü ortala. Fotoğrafını düello yaptığın kişiler görür.</p>
       <canvas id="photo-canvas" width="512" height="512"></canvas>
       <label class="form-section-label" for="photo-zoom">Yakınlaştır</label>
       <input id="photo-zoom" type="range" min="1" max="4" step="0.02" value="1" />
       <div class="photo-actions" style="margin-top:12px;">
         <button type="button" id="photo-cancel" class="btn-secondary">Vazgeç</button>
-        <button type="button" id="photo-send" class="btn-primary" style="flex:1;">Onaya Gönder</button>
+        <button type="button" id="photo-send" class="btn-primary" style="flex:1;">Fotoğrafı Kullan</button>
       </div>
     </div>
   </div>
@@ -769,6 +772,16 @@
     </div>
   </div>
 
+  <div id="safety" class="bow-lab hidden" role="dialog" aria-modal="true" aria-labelledby="safety-title">
+    <div class="lab-body">
+      <div class="lab-head">
+        <h2 id="safety-title">Güvenlik ve İletişim</h2>
+        <button type="button" id="safety-close" class="icon-btn" data-safety="close" aria-label="Kapat">✕</button>
+      </div>
+      <div id="safety-body"></div>
+    </div>
+  </div>
+
   <div id="attendance" class="bow-lab hidden" role="dialog" aria-modal="true" aria-labelledby="attendance-title">
     <div class="lab-body">
       <div class="lab-head">
@@ -823,6 +836,7 @@
   <script src="/js/ui.js"></script>
   <script src="/js/penalty.js"></script>
   <script src="/js/pulse.js"></script>
+  <script src="/js/safety.js"></script>
   <script src="/js/profile-photo.js"></script>
   <script src="/js/profile.js"></script>
   <script src="/js/bracket-view.js"></script>
