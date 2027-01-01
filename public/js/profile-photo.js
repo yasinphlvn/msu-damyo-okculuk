@@ -29,6 +29,7 @@
         <p role="status">${text}</p>
         <div class="photo-actions">
           <button type="button" class="btn-secondary" data-photo="pick">${pending || profile.photo ? 'Fotoğrafı Değiştir' : 'Fotoğraf Ekle'}</button>
+          <button type="button" class="btn-secondary app-only" data-photo="camera">Fotoğraf Çek</button>
           ${pending ? '<button type="button" class="btn-secondary" data-photo="withdraw">Geri Çek</button>' : ''}
           ${profile.photo ? '<button type="button" class="btn-secondary" data-photo="remove">Yayından Kaldır</button>' : ''}
         </div>
@@ -113,7 +114,10 @@
       const btn = e.target.closest('[data-photo]');
       if (!btn) return;
       const action = btn.dataset.photo;
-      if (action === 'pick') $('photo-file').click();
+      if (action === 'pick' || action === 'camera') {
+        $('photo-file').toggleAttribute('capture', action === 'camera'); // mağaza uygulaması: doğrudan kamera
+        $('photo-file').click();
+      }
       if (action === 'withdraw') run(btn, 'DELETE', 'photo/pending', undefined, 'Fotoğraf geri çekildi.');
       if (action === 'remove' && window.confirm('Fotoğrafın yayından kaldırılsın mı?')) {
         run(btn, 'DELETE', 'photo', undefined, 'Fotoğrafın yayından kaldırıldı.');

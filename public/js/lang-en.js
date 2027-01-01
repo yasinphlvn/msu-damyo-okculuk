@@ -2572,4 +2572,13 @@ window.OKZAR_EN = {
   'Önce bir baş antrenör kendi hesabıyla giriş yapmalı.': 'A lead coach must sign in with their own account first.',
   'Ortak şifreyle girişi açtı': 'Turned on shared sign-in',
   'Ortak şifreyle girişi kapattı': 'Turned off shared sign-in',
+  'Karekod Okut': 'Scan QR code',
+  'Fotoğraf Çek': 'Take a photo',
+  'Karekodu çerçevenin içine getir': 'Place the QR code inside the frame',
+  'Karekod okutmak için telefon ayarlarından kamera izni ver.': 'Allow camera access in your phone settings to scan QR codes.',
+  'Bu bir OKZAR karekodu değil.': 'This is not an OKZAR QR code.',
+  'Duyuru ve düello': 'Announcements and duels',
+  'Uygulamayı güncelle': 'Update the app',
+  'Bu sürüm artık çalışmıyor. Kayıtların duruyor, yeni sürümü mağazadan indir.': 'This version no longer works. Your records are safe; download the new version from the store.',
+  "Google Play'de Aç": 'Open in Google Play',
 };

@@ -842,3 +842,7 @@ button.bk-match:hover, button.bk-match:focus-visible { border-color: var(--gold-
 .pa-focus { fill: none; stroke: var(--text-primary); stroke-width: 2; }
 .compare-legend .pa-key-dot { background: #338ced; }
 .compare-legend .pa-key-mean { width: 16px; height: 4px; border-radius: 2px; background: var(--gold-400); vertical-align: middle; }
+
+/* Yalnızca mağaza uygulamasında görünenler (mobile/) */
+.app-only { display: none; }
+.native-app .app-only { display: inline-flex; align-items: center; justify-content: center; gap: 8px; }

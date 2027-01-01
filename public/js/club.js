@@ -61,7 +61,9 @@
   const isFirst = code === Site.firstCode;
   const prefix = isFirst || !code ? '' : `/k/${code}`;
 
-  const api = (path) => (path.startsWith('/api/') ? prefix + path : path);
+  // Mağaza uygulamasında sayfa telefonun içinden açılır; sunucunun adresi ayrıca verilir
+  const origin = Site.origin || '';
+  const api = (path) => (path.startsWith('/api/') ? origin + prefix + path : path);
   /** Telefonda saklanan kaydın adı; ilk kulübünkiler eskisi gibi kalır. */
   const keyOf = (clubCode, name) => (clubCode === Site.firstCode || !clubCode ? name : `${name}@${clubCode}`);
   const key = (name) => keyOf(code, name);
@@ -135,6 +137,7 @@
         <label for="club-code">Kulüp kodu</label>
         <input id="club-code" lang="en" class="input-field" type="text" maxlength="12" placeholder="Örn. KARTAL" autocapitalize="characters" spellcheck="false" required>
         <button type="submit" class="btn-primary">Kulübe Gir</button>
+        <button type="button" class="btn-secondary app-only" data-scan-qr>Karekod Okut</button>
       </form>
       <form data-way="login" class="hidden">
         <label for="club-username">Kullanıcı adı</label>
@@ -146,7 +149,7 @@
       </form>
         <p class="club-gate-note" role="status"></p>
         <div class="club-gate-found"></div>
-        ${canCancel ? '<button type="button" class="btn-secondary">Vazgeç</button>' : ''}
+        ${canCancel ? '<button type="button" class="btn-secondary" data-cancel>Vazgeç</button>' : ''}
         <a href="/antrenor">Antrenör müsün? Giriş yap ya da kulübünü aç</a>
         <div data-lang-switch></div>
       </div>`;
@@ -173,7 +176,7 @@
     for (const btn of gate.querySelectorAll('.mode-switch-btn')) btn.addEventListener('click', () => showWay(btn.dataset.way));
     showWay('code');
     if (message) say(message, isError);
-    gate.querySelector('.btn-secondary')?.addEventListener('click', () => gate.remove());
+    gate.querySelector('[data-cancel]')?.addEventListener('click', () => gate.remove());
     forms[0].addEventListener('submit', async (e) => {
       e.preventDefault();
       const wanted = clean(input.value);
@@ -281,6 +284,7 @@
 
   window.Club = {
     code,
+    origin: origin || window.location.origin,
     isFirst,
     isManager,
     api,

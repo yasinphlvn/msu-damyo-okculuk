@@ -1,0 +1,139 @@
+name: Mağaza uygulaması
+
+on:
+  workflow_dispatch:
+  push:
+    branches: [main]
+    paths: &paths
+      - mobile/**
+      - public/**
+      - .github/workflows/mobile.yml
+  pull_request:
+    paths: *paths
+
+permissions:
+  contents: read
+
+concurrency:
+  group: mobile-${{ github.ref }}
+  cancel-in-progress: true
+
+env:
+  OKZAR_BUILD: ${{ github.run_number }}
+  CAPACITOR_TELEMETRY_DISABLED: 1
+
+jobs:
+  build:
+    name: Derle ve telefon emülatöründe dene
+    runs-on: ubuntu-latest
+    timeout-minutes: 45
+    steps:
+      - uses: actions/checkout@v6
+      - uses: actions/setup-java@v5
+        with:
+          distribution: temurin
+          java-version: 21
+          cache: gradle
+      - uses: actions/setup-node@v6
+        with:
+          node-version: 24
+          cache: npm
+          cache-dependency-path: |
+            package-lock.json
+            mobile/package-lock.json
+      - run: npm ci
+      - run: npm ci
+        working-directory: mobile
+
+      # Firebase dosyası gizli değildir ama proje sahibine aittir; yoksa uygulama bildirimsiz derlenir
+      - name: Firebase ayarını koy
+        env:
+          GOOGLE_SERVICES_JSON: ${{ secrets.GOOGLE_SERVICES_JSON }}
+        run: if [ -n "$GOOGLE_SERVICES_JSON" ]; then printf '%s' "$GOOGLE_SERVICES_JSON" > mobile/android/app/google-services.json; fi
+
+      # Aynı anahtarla imzalanan yeni deneme sürümü, telefondaki eskisinin üzerine kurulabilir
+      - name: Deneme imza anahtarını sakla
+        uses: actions/cache@v5
+        with:
+          path: ~/.android/debug.keystore
+          key: mobile-debug-keystore-v1
+      - name: İmza anahtarını hazırla
+        run: |
+          mkdir -p ~/.android
+          [ -f ~/.android/debug.keystore ] || keytool -genkeypair -keystore ~/.android/debug.keystore \
+            -storepass android -keypass android -alias androiddebugkey -keyalg RSA -keysize 2048 \
+            -validity 10000 -dname "CN=OKZAR Deneme"
+
+      - name: Emülatörde denenecek sürümü derle
+        working-directory: mobile
+        env:
+          OKZAR_ORIGIN: http://127.0.0.1:3995
+        run: |
+          npm run sync
+          (cd android && ./gradlew --no-daemon assembleDebug)
+      - name: Telefona kurulacak sürümü derle
+        working-directory: mobile
+        run: |
+          npm run sync
+          (cd android && ./gradlew --no-daemon lintRelease assembleRelease)
+          mkdir -p ../out
+          cp android/app/build/outputs/apk/release/app-release.apk ../out/okzar.apk
+      # Gizli ayarlar yoksa dosya yine derlenir ama deneme anahtarıyla imzalıdır, Play kabul etmez
+      - name: Play'e yüklenecek dosyayı derle
+        working-directory: mobile/android
+        env:
+          KEYSTORE_BASE64: ${{ secrets.PLAY_UPLOAD_KEYSTORE }}
+          OKZAR_KEYSTORE_PASSWORD: ${{ secrets.PLAY_UPLOAD_PASSWORD }}
+          OKZAR_KEY_ALIAS: okzar
+        run: |
+          NAME=okzar-imzasiz.aab
+          if [ -n "$KEYSTORE_BASE64" ]; then
+            printf '%s' "$KEYSTORE_BASE64" | base64 -d > "$RUNNER_TEMP/upload.p12"
+            export OKZAR_KEYSTORE="$RUNNER_TEMP/upload.p12"
+            NAME=okzar-play.aab
+          fi
+          ./gradlew --no-daemon bundleRelease
+          cp app/build/outputs/bundle/release/app-release.aab ../../out/$NAME
+          rm -f "$RUNNER_TEMP/upload.p12"
+          ls -la ../../out
+
+      - name: KVM iznini aç
+        run: |
+          echo 'KERNEL=="kvm", GROUP="kvm", MODE="0666", OPTIONS+="static_node=kvm"' | sudo tee /etc/udev/rules.d/99-kvm4all.rules
+          sudo udevadm control --reload-rules
+          sudo udevadm trigger --name-match=kvm
+      - name: Telefon emülatöründe uçtan uca dene
+        uses: reactivecircus/android-emulator-runner@v2
+        with:
+          api-level: 36
+          target: google_apis
+          arch: x86_64
+          profile: pixel_7
+          script: node mobile/test/emulator-test.js mobile/android/app/build/outputs/apk/debug/app-debug.apk out/okzar.apk out/ekranlar
+
+      - uses: actions/upload-artifact@v6
+        if: always()
+        with:
+          name: okzar-mobil
+          path: out/
+
+  # main'deki son deneme sürümü sabit bir adresten indirilebilir:
+  # https://github.com/yasinphlvn/msu-damyo-okculuk/releases/download/mobil-deneme/okzar.apk
+  publish:
+    name: Deneme sürümünü yayınla
+    needs: build
+    if: github.ref == 'refs/heads/main'
+    runs-on: ubuntu-latest
+    permissions:
+      contents: write
+    env:
+      GH_TOKEN: ${{ github.token }}
+      GH_REPO: ${{ github.repository }}
+    steps:
+      - uses: actions/download-artifact@v7
+        with:
+          name: okzar-mobil
+      - run: |
+          gh release view mobil-deneme >/dev/null 2>&1 || gh release create mobil-deneme --prerelease \
+            --title "OKZAR Android uygulaması (deneme)" --notes "Google Play'e çıkmadan önce denemek için. Kurulum adımları README'de."
+          gh release upload mobil-deneme okzar.apk --clobber

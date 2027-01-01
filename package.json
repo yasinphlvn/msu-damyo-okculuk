@@ -32,6 +32,7 @@
     "test:coaches": "node scripts/coaches-test.js",
     "test:pressure": "node scripts/pressure-test.js",
     "test:phones": "node scripts/old-phone-test.js",
+    "test:push": "node scripts/push-test.js",
     "test:restart": "node scripts/restart-test.js"
   },
   "engines": {

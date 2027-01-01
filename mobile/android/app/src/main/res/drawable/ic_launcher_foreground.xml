@@ -1,0 +1,18 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- public/img/okzar-icon.svg ile aynı çizim, simge kesimine sığacak ölçüde -->
+<vector xmlns:android="http://schemas.android.com/apk/res/android"
+    android:width="108dp" android:height="108dp" android:viewportWidth="108" android:viewportHeight="108">
+    <group android:translateX="17" android:translateY="15.5" android:scaleX="0.37" android:scaleY="0.37">
+        <group android:translateX="16" android:translateY="34" android:scaleX="1.5" android:scaleY="1.5">
+            <path android:fillColor="#FFFFFF" android:pathData="M0,50a50,50 0 1,0 100,0a50,50 0 1,0 -100,0" />
+            <path android:fillColor="#1B63D6" android:pathData="M11,50a39,39 0 1,0 78,0a39,39 0 1,0 -78,0" />
+            <path android:fillColor="#E01B36" android:pathData="M21,50a29,29 0 1,0 58,0a29,29 0 1,0 -58,0" />
+            <path android:fillColor="#FFC928" android:pathData="M33,50a17,17 0 1,0 34,0a17,17 0 1,0 -34,0" />
+        </group>
+        <group android:translateX="91" android:translateY="109" android:rotation="-45" android:scaleX="0.88" android:scaleY="0.88">
+            <path android:fillColor="#0A1530" android:strokeColor="#0A1530" android:strokeWidth="12"
+                android:pathData="M0,0L30,-15V-7H86L100,-22H134L120,0L134,22H100L86,7H30V15Z" />
+            <path android:fillColor="#FFFFFF" android:pathData="M0,0L30,-13V-5H88L101,-18H128L115,0L128,18H101L88,5H30V13Z" />
+        </group>
+    </group>
+</vector>

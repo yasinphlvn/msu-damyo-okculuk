@@ -1,0 +1,14 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- Tek renkli simge (telefonun temasına uyan simgeler) ve bildirim çubuğu simgesi -->
+<vector xmlns:android="http://schemas.android.com/apk/res/android"
+    android:width="108dp" android:height="108dp" android:viewportWidth="108" android:viewportHeight="108">
+    <group android:translateX="17" android:translateY="15.5" android:scaleX="0.37" android:scaleY="0.37">
+        <group android:translateX="16" android:translateY="34" android:scaleX="1.5" android:scaleY="1.5">
+            <path android:strokeColor="#FFFFFF" android:strokeWidth="9" android:pathData="M5,50a45,45 0 1,0 90,0a45,45 0 1,0 -90,0" />
+            <path android:strokeColor="#FFFFFF" android:strokeWidth="8" android:pathData="M25,50a25,25 0 1,0 50,0a25,25 0 1,0 -50,0" />
+        </group>
+        <group android:translateX="91" android:translateY="109" android:rotation="-45" android:scaleX="0.88" android:scaleY="0.88">
+            <path android:fillColor="#FFFFFF" android:pathData="M0,0L30,-13V-5H88L101,-18H128L115,0L128,18H101L88,5H30V13Z" />
+        </group>
+    </group>
+</vector>

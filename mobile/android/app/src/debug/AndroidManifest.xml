@@ -1,0 +1,5 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- Emülatör denemesi bilgisayardaki sunucuya http ile bağlanır; mağaza sürümünde bu izin yoktur -->
+<manifest xmlns:android="http://schemas.android.com/apk/res/android">
+    <application android:usesCleartextTraffic="true" />
+</manifest>

@@ -6,6 +6,7 @@ const path = require('path');
 const { Server } = require('socket.io');
 const { normalizePublicUrl, getLocalLanIPs } = require('./lib/club');
 const { createClubs, CODE_PATTERN } = require('./lib/clubs');
+const { mountStoreApp } = require('./lib/store-app');
 
 const PORT = Number(process.env.PORT) || 3000;
 const DATA_DIR = process.env.DATA_DIR || path.join(__dirname, 'data');
@@ -58,6 +59,7 @@ app.use((req, res, next) => {
 });
 
 clubs.mountPublicRoutes(app);
+mountStoreApp(app);
 // Phones must ask for the current file every time (unchanged files still answer 304)
 app.use(express.static(PUBLIC_DIR, { setHeaders: (res) => res.setHeader('Cache-Control', 'no-cache') }));
 app.get('/favicon.ico', (req, res) => res.sendFile(path.join(PUBLIC_DIR, 'img', 'okzar-icon.svg')));
