@@ -76,7 +76,7 @@ async function start({ files = {}, schema = null, fault = '', port = 3931, drive
   const base = `http://127.0.0.1:${port}`;
   const env = {
     ...process.env, PORT: port, DATA_DIR: path.join(TMP, `disk${runNo}`), ADMIN_PIN: '2026', ATHLETE_APPROVAL: 'off', JOIN_CODE: '',
-    FAKE_DRIVE_PORT: port + 1, FAKE_DRIVE_SEED: seed, FAKE_DRIVE_FAULT: fault, GDRIVE_WEBHOOK_URL: 'https://script.google.com/macros/s/gizli/exec',
+    DRIVE_BACKUP_MIN_MS: '0', FAKE_DRIVE_PORT: port + 1, FAKE_DRIVE_SEED: seed, FAKE_DRIVE_FAULT: fault, GDRIVE_WEBHOOK_URL: 'https://script.google.com/macros/s/gizli/exec',
   };
   delete env.DATABASE_URL;
   if (schema) env.DATABASE_URL = schema.url;
@@ -239,8 +239,8 @@ async function main() {
   await app.kill();
   await next.register('yeni'); // yeni sunucunun ilk yazması eskisinin satırlarını alır
   await until('geçişteki kayıt', () => next.signIn('gecis'));
-  athlete = (await next.call('GET', `/api/athletes/${joined.athlete.id}`)).athlete;
-  assert.strictEqual(athlete.endsCompleted, 3, 'eski sunucuya girilen seri kaybolmaz');
+  await until('eski sunucuya girilen seri kaybolmaz', async () =>
+    (await next.call('GET', `/api/athletes/${joined.athlete.id}`)).athlete?.endsCompleted === 3);
   await driveHas(next, 'yeni');
   await saved(next);
   assert.strictEqual((await ids(main1, 'profiles')).length, 3);
