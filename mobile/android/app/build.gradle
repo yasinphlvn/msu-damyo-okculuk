@@ -27,6 +27,11 @@ android {
             ignoreAssetsPattern = '!.svn:!.git:!.ds_store:!*.scc:.*:!CVS:!thumbs.db:!picasa.ini:!*~'
         }
     }
+    lint {
+        // XML raporunu yazarken lint çöküyor (Index out of bounds); bulgular günlüğe ve HTML'e yazılır
+        xmlReport = false
+        textReport = true
+    }
     signingConfigs {
         if (uploadKey) {
             upload {

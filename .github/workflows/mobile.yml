@@ -75,8 +75,9 @@ jobs:
         working-directory: mobile
         run: |
           npm run sync
-          (cd android && ./gradlew --no-daemon lintRelease assembleRelease)
           mkdir -p ../out
+          (cd android && ./gradlew --no-daemon assembleRelease)
+          (cd android && ./gradlew --no-daemon lintRelease) || { cp android/app/build/reports/lint-results-release.* ../out/; exit 1; }
           cp android/app/build/outputs/apk/release/app-release.apk ../out/okzar.apk
       # Gizli ayarlar yoksa dosya yine derlenir ama deneme anahtarıyla imzalıdır, Play kabul etmez
       - name: Play'e yüklenecek dosyayı derle
