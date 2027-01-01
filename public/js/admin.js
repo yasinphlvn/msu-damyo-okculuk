@@ -1007,7 +1007,9 @@
       } else if (Admin.meta?.isSystem === false) {
         warning = data.driveConnected ? '' : 'Yedekleme kapalı. Yöneticine haber ver.';
       } else if (!data.driveConnected) {
-        warning = data.isCloudHost
+        warning = data.databaseConnected
+          ? 'Google Drive bağlı değil. Kayıtlar kalıcı veritabanında duruyor, ikinci yedek alınmıyor.'
+          : data.isCloudHost
           ? '⚠️ Google Drive bağlı değil. Render yeniden başladığında bu profiller silinir. Kalıcı olmaları için Drive bağlantısını kurun.'
           : 'Google Drive bağlı değil. Profiller yalnızca bu bilgisayarda saklanıyor.';
       } else if (data.isCloudHost && !data.driveUrlFromEnv) {
