@@ -59,6 +59,8 @@
 
   const code = pickCode();
   const isFirst = code === Site.firstCode;
+  const isSolo = code === Site.soloCode; // kulübü olmayan Bireysel Okçu
+  document.documentElement.classList.toggle('solo', isSolo);
   const prefix = isFirst || !code ? '' : `/k/${code}`;
 
   const api = (path) => (path.startsWith('/api/') ? prefix + path : path);
@@ -107,6 +109,14 @@
     }
   }
 
+  /** Başka kulübe (veya bireysel alana) bu oturumla geçer. */
+  function enterWithToken(nextCode, token) {
+    const name = keyOf(nextCode, PROFILE_KEY);
+    for (const s of stores()) s.removeItem(name);
+    window.localStorage.setItem(name, token);
+    enter(nextCode);
+  }
+
   function enter(nextCode) {
     remember(nextCode);
     const url = new URL(window.location.href);
@@ -126,7 +136,12 @@
     gate.innerHTML = `
       <div class="club-gate-card">
         <img src="/img/okzar-logo.svg" alt="OKZAR" width="548" height="108">
-        <h1 id="club-gate-title">Kulübüne gir</h1>
+        ${canSignIn && !isSolo ? `<section class="solo-start">
+          <h1 id="club-gate-title">Bireysel Okçu</h1>
+          <p>Kulüp kodu ve onay gerekmez. Puanını gir, atışlarını analiz et, arkadaşınla düello yap.</p>
+          <button type="button" class="btn-primary" data-solo>Hemen Başla</button>
+        </section>
+        <h2>Kulübün var mı?</h2>` : '<h1 id="club-gate-title">Kulübüne gir</h1>'}
         ${canSignIn ? `<div class="mode-switch-bar">
           <button type="button" class="mode-switch-btn active" data-way="code">Kulüp koduyla</button>
           <button type="button" class="mode-switch-btn" data-way="login">Kayıtlı sporcuyum</button>
@@ -146,7 +161,7 @@
       </form>
         <p class="club-gate-note" role="status"></p>
         <div class="club-gate-found"></div>
-        ${canCancel ? '<button type="button" class="btn-secondary">Vazgeç</button>' : ''}
+        ${canCancel ? '<button type="button" class="btn-secondary" data-cancel>Vazgeç</button>' : ''}
         <a href="/antrenor">Antrenör müsün? Giriş yap ya da kulübünü aç</a>
         <div data-lang-switch></div>
       </div>`;
@@ -156,7 +171,8 @@
     const forms = gate.querySelectorAll('form');
     const found = gate.querySelector('.club-gate-found');
     const note = gate.querySelector('.club-gate-note');
-    const submit = gate.querySelector('.btn-primary');
+    const submit = gate.querySelector('form .btn-primary');
+    gate.querySelector('[data-solo]')?.addEventListener('click', () => enter(Site.soloCode));
     const say = (text, bad = false) => {
       note.textContent = text;
       note.classList.toggle('bad', bad);
@@ -168,12 +184,14 @@
         else el.classList.toggle('active', el.dataset.way === way);
       }
       say(way === 'code' ? 'Kodu antrenöründen al ya da verdiği karekodu telefonunun kamerasıyla okut.' : 'Kulübün kendiliğinden bulunur, kod yazman gerekmez.');
-      gate.querySelector(`form[data-way="${way}"] input`).focus();
+      if (isOpen) gate.querySelector(`form[data-way="${way}"] input`).focus();
     };
+    let isOpen = false; // açılışta klavye "Hemen Başla" düğmesini örtmesin
     for (const btn of gate.querySelectorAll('.mode-switch-btn')) btn.addEventListener('click', () => showWay(btn.dataset.way));
     showWay('code');
+    isOpen = true;
     if (message) say(message, isError);
-    gate.querySelector('.btn-secondary')?.addEventListener('click', () => gate.remove());
+    gate.querySelector('[data-cancel]')?.addEventListener('click', () => gate.remove());
     forms[0].addEventListener('submit', async (e) => {
       e.preventDefault();
       const wanted = clean(input.value);
@@ -210,12 +228,7 @@
       return null;
     });
 
-    const enterSignedIn = (club) => {
-      const name = keyOf(club.code, PROFILE_KEY);
-      for (const s of stores()) s.removeItem(name);
-      window.localStorage.setItem(name, club.token);
-      enter(club.code);
-    };
+    const enterSignedIn = (club) => enterWithToken(club.code, club.token);
     forms[1].addEventListener('submit', async (e) => {
       e.preventDefault();
       const btn = forms[1].querySelector('.btn-primary');
@@ -225,7 +238,7 @@
       btn.disabled = false;
       if (!result.ok) return say(result.error, true);
       if (result.clubs.length === 1) return enterSignedIn(result.clubs[0]);
-      say('Birden çok kulüpte kaydın var. Hangisine gireceksin?');
+      say('Birden çok kaydın var. Hangisine gireceksin?');
       for (const club of result.clubs) {
         const pick = document.createElement('button');
         pick.type = 'button';
@@ -260,7 +273,7 @@
       document.getElementById('club-gate')?.remove();
     }
     remember(code);
-    for (const a of document.querySelectorAll('a[data-club-link]')) a.href = link(a.getAttribute('href'));
+    for (const a of document.querySelectorAll('a[data-club-link]')) if (!isSolo) a.href = link(a.getAttribute('href'));
     return true;
   }
 
@@ -282,6 +295,8 @@
   window.Club = {
     code,
     isFirst,
+    isSolo,
+    soloCode: Site.soloCode,
     isManager,
     api,
     key,
@@ -289,6 +304,8 @@
     link,
     ready,
     connect,
+    enter,
+    enterWithToken,
     change: () => openGate({ canCancel: true }),
   };
 })();

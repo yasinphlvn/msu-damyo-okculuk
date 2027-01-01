@@ -223,6 +223,45 @@ async function main() {
   await until(async () => (await drive()).files[BACKUP].backupState.erasures[ADA].doneAt, 'iş bitti işareti konmadı');
   await stop();
   console.log('✅ 6. Yarım kalan silme yeniden başlayınca tamamlanır');
+
+  // Kulübe katılan bireysel okçu iki yerde kayıtlıdır; hangisinden silerse silsin ikisi birlikte gider
+  const SOLO = '/k/BIREYSEL';
+  const signIn = (base) => call('POST', `${base}/api/profile/login`, { body: { username: 'cem', password: PASSWORD } });
+  for (const from of [SOLO, '']) {
+    await boot(driveFiles());
+    const made = await call('POST', `${SOLO}/api/profile/register`, { body: { username: 'cem', password: PASSWORD, name: 'Cem Bireysel' } });
+    await call('POST', `${SOLO}/api/profile/register`, { body: { username: 'derya', password: PASSWORD, name: 'Derya Kalan' } });
+    const { id } = made.profile;
+    const phone = io(BASE + SOLO, { transports: ['websocket'] });
+    const ask = (event, payload) => new Promise((r) => phone.emit(event, payload, r));
+    const { athlete } = await ask('athlete:join', { mode: 'training', disciplineId: 'recurve_indoor', profileToken: made.token });
+    assert.strictEqual((await ask('score:submitEnd', { athleteId: athlete.id, arrows: ['X', '9', '9'], profileToken: made.token })).ok, true);
+    assert.strictEqual((await call('POST', '/api/athlete/join-club', { token: made.token, body: { code: 'DAMYO' } })).joinedClub?.status, 'member');
+    const saved = async () => (await drive()).files[BACKUP].backupState;
+    await until(async () => (await saved()).profiles[id] && (await saved()).site.solo?.athletes[athlete.id], 'iki kayıt da yedeğe gitmeli');
+    const copy = (await drive()).files;
+    await stop();
+
+    await boot({ ...copy, 'Eski_yedek.json': { rows: [], backupState: copy[BACKUP].backupState } });
+    const session = (await signIn(from)).token;
+    const remove = () => call('POST', `${from}/api/profile/delete`, { token: session, body: { password: PASSWORD } });
+    await drive('?fault=down');
+    assert.strictEqual((await remove()).status, 503);
+    assert.deepStrictEqual([(await signIn(SOLO)).status, (await signIn('')).status], [200, 200], 'silinemeyen hesap iki yerde de durmalı');
+    await drive('?fault=');
+    assert.strictEqual((await remove()).status, 200);
+    assert.deepStrictEqual([(await signIn(SOLO)).status, (await signIn('')).status], [401, 401], 'hesap iki yerden de silinmeli');
+    const text = async () => JSON.stringify((await drive()).files);
+    await until(async () => !(await text()).includes('Cem Bireysel'), "bireysel kayıt Drive'da kaldı");
+    assert.ok((await text()).includes('Derya Kalan'), 'diğer bireysel okçu durmalı');
+    phone.close();
+    const clean = (await drive()).files;
+    await stop();
+    await boot({ ...clean, [BACKUP]: { ...clean[BACKUP], backupState: { ...clean[BACKUP].backupState, site: { ...copy[BACKUP].backupState.site, solo: { ...copy[BACKUP].backupState.site.solo, erasures: clean[BACKUP].backupState.site.solo.erasures } } } } });
+    assert.deepStrictEqual([(await signIn(SOLO)).status, (await signIn('')).status], [401, 401], 'yeniden başlayınca dönmemeli');
+    await stop();
+  }
+  console.log('✅ 7. Bireysel hesap ve kulüpteki kopyası birlikte silinir');
 }
 
 main()

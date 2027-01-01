@@ -32,9 +32,9 @@
         <thead><tr><th>Ne</th><th>Ne için</th><th>Ne kadar kalır</th></tr></thead>
         <tbody>
           <tr><td>Ad soyad, kullanıcı adı; yazarsan bölüm, branş ve sınıf</td><td>Hesabın ve skor kartların</td><td>Hesabını silene kadar</td></tr>
-          <tr><td>Şifre</td><td>Giriş. Şifrenin kendisi değil, geri çevrilemeyen özeti saklanır</td><td>Hesabını silene kadar</td></tr>
+          <tr><td>Şifre; bireysel hesapta kurtarma kodu</td><td>Giriş. Kendileri değil, geri çevrilemeyen özetleri saklanır</td><td>Hesabını silene kadar</td></tr>
           <tr><td>Profil fotoğrafı (isteğe bağlı)</td><td>Seni sıralamada ve düelloda göstermek. Uygulamayı açan herkes görebilir</td><td>Sen kaldırana veya hesabını silene kadar</td></tr>
-          <tr><td>Atışların: puan, ok yeri, rüzgâr notu, tarih ve saat</td><td>Sıralama, istatistik, analiz, düello ve kemer</td><td>Son atıştan 24 saat sonra arşive geçer, hesabını silene kadar durur</td></tr>
+          <tr><td>Atışların: puan, ok yeri, rüzgâr notu, tarih ve saat</td><td>Sıralama, istatistik, analiz, düello ve kemer</td><td>Kulüpte son atıştan 24 saat sonra arşive geçer, hesabını silene kadar durur. Bireysel kullanımda kart 24 saat sonra silinir, profilinde özeti kalır</td></tr>
           <tr><td>Yay ayarı, malzeme bakımı, antrenman planı, müsabaka tarihi, antrenör notları</td><td>Antrenman takibi</td><td>Hesabını silene kadar</td></tr>
           <tr><td>Yoklama, ceza puanı, duyuruları okuma bilgisi</td><td>Kulübün antrenman düzeni</td><td>Hesabını silene kadar; duyurular en çok 90 gün</td></tr>
           <tr><td>Nabız (isteğe bağlı, sağlık verisi)</td><td>Nabzınla puanını karşılaştırmak. Kayıtları yalnızca sen görürsün</td><td>İznini geri alana, kayıtları veya hesabını silene kadar</td></tr>
@@ -48,6 +48,7 @@
       <p>Giriş anahtarın, açık skor kartın, internet kesilince gönderilemeyen serilerin ve dil seçimin telefonunda saklanır. Bunlar uygulamanın çalışması için gereklidir, reklam için kullanılmaz.</p>
       <h2>Kimler görür</h2>
       <ul>
+        <li><strong>Bireysel okçuysan:</strong> adını, fotoğrafını ve puanlarını yalnızca düelloya davet ettiğin ya da düello yaptığın kişiler ve site yöneticisi görür. Kulübe katılırsan puan geçmişin, ok yükün ve yay ayarın kulüp kaydına kopyalanır; nabzın ve omuz kaydın antrenöre gösterilmez.</li>
         <li><strong>Kulüp kodunu bilen herkes:</strong> adın, sınıfın, fotoğrafın ve sıralamadaki puanların.</li>
         <li><strong>Kulübünün antrenörleri:</strong> atışların, analizlerin, planın, yoklaman ve cezaların.</li>
         <li><strong>Site yöneticisi:</strong> antrenörün gördükleri. Yedekleri de yönetir; nabız ve omuz kayıtların yedek dosyasında da bulunur.</li>
@@ -63,7 +64,7 @@
       <h2>Android ve saat uygulaması</h2>
       <p>Android uygulamasında bildirimlere izin verirsen telefonunun bildirim kimliği saklanır ve bildirimler Google Firebase Cloud Messaging ile gönderilir. Kamera yalnızca karekod okutmak ve profil fotoğrafı çekmek için kullanılır; karekod görüntüsü telefondan çıkmaz. Saat uygulaması nabız algılayıcısını yalnızca izin verirsen, atış sırasında kullanır.</p>
       <h2 id="silme">Hesabını ve bilgilerini silme</h2>
-      <p>Uygulamada <strong>Profilim &gt; Hesabımı sil</strong> bölümünden, uygulama yüklü değilse <a href="/hesap-sil">hesap silme sayfasından</a> silebilirsin. Profilin ve atışların uygulamadan ve güncel yedekten hemen silinir. Drive arşivindeki ve eski yedek kopyalarındaki kayıtların temizliği ayrıca sürer.</p>
+      <p>Uygulamada <strong>Profilim &gt; Hesabımı sil</strong> bölümünden, uygulama yüklü değilse <a href="/hesap-sil">hesap silme sayfasından</a> silebilirsin. Bireysel hesabın ve kulübündeki kaydın varsa ikisi birlikte silinir. Profilin ve atışların uygulamadan ve güncel yedekten hemen silinir. Drive arşivindeki ve eski yedek kopyalarındaki kayıtların temizliği ayrıca sürer.</p>
       <p>Silmeden sonra kalanlar:</p>
       <ul>
         <li>Hesabının ve skor kartlarının rastgele numaraları. Eski bir yedek geri yüklenirse hesabın geri gelmesin diye tutulur, adını içermez.</li>
@@ -89,9 +90,9 @@
         <thead><tr><th>What</th><th>Why</th><th>How long</th></tr></thead>
         <tbody>
           <tr><td>Name, username; department, branch and class if you enter them</td><td>Your account and scorecards</td><td>Until you delete your account</td></tr>
-          <tr><td>Password</td><td>Signing in. Only an irreversible hash is stored, never the password itself</td><td>Until you delete your account</td></tr>
+          <tr><td>Password; recovery code for individual accounts</td><td>Signing in. Only irreversible hashes are stored, never the password or code itself</td><td>Until you delete your account</td></tr>
           <tr><td>Profile photo (optional)</td><td>Showing you in rankings and duels. Anyone who opens the app can see it</td><td>Until you remove it or delete your account</td></tr>
-          <tr><td>Your shots: scores, arrow positions, wind notes, date and time</td><td>Rankings, statistics, analysis, duels and belts</td><td>Moved to the archive 24 hours after the last shot and kept until you delete your account</td></tr>
+          <tr><td>Your shots: scores, arrow positions, wind notes, date and time</td><td>Rankings, statistics, analysis, duels and belts</td><td>In a club, moved to the archive 24 hours after the last shot and kept until you delete your account. For individual archers the card is deleted after 24 hours and a summary stays in your profile</td></tr>
           <tr><td>Bow settings, equipment care, training plan, event date, coach notes</td><td>Training tracking</td><td>Until you delete your account</td></tr>
           <tr><td>Attendance, penalty points, which announcements you read</td><td>Running club training</td><td>Until you delete your account; announcements at most 90 days</td></tr>
           <tr><td>Heart rate (optional, health data)</td><td>Comparing your heart rate with your scores. Only you see the records</td><td>Until you withdraw consent, or delete the records or your account</td></tr>
@@ -105,6 +106,7 @@
       <p>Your sign-in key, open scorecard, ends that could not be sent while offline and your language choice are kept on your phone. The app needs them to work; they are not used for advertising.</p>
       <h2>Who can see it</h2>
       <ul>
+        <li><strong>If you are an individual archer:</strong> only people you invite to or play a duel with, and the site manager, see your name, photo and scores. If you join a club, your score history, arrow load and bow settings are copied to your club record; your heart rate and shoulder records are not shown to the coach.</li>
         <li><strong>Anyone who knows the club code:</strong> your name, class, photo and scores in the rankings.</li>
         <li><strong>Your club's coaches:</strong> your shots, analysis, plan, attendance and penalties.</li>
         <li><strong>The site manager:</strong> what coaches see. The manager also runs the backups, and the backup file includes heart rate and shoulder records.</li>
@@ -120,7 +122,7 @@
       <h2>Android and watch apps</h2>
       <p>If you allow notifications in the Android app, your phone's notification ID is stored and notifications are sent through Google Firebase Cloud Messaging. The camera is used only to scan QR codes and take a profile photo; the QR image never leaves the phone. The watch app uses the heart rate sensor only while shooting and only if you allow it.</p>
       <h2 id="deletion">Deleting your account and data</h2>
-      <p>Use <strong>My Profile &gt; Delete my account</strong> in the app or, if it is not installed, the <a href="/hesap-sil">account deletion page</a>. Your profile and shots are removed from the app and the current backup right away. Cleaning the records in the Drive archive and older backup copies continues separately.</p>
+      <p>Use <strong>My Profile &gt; Delete my account</strong> in the app or, if it is not installed, the <a href="/hesap-sil">account deletion page</a>. If you have both an individual account and a club record, both are deleted. Your profile and shots are removed from the app and the current backup right away. Cleaning the records in the Drive archive and older backup copies continues separately.</p>
       <p>What remains after deletion:</p>
       <ul>
         <li>The random numbers of your account and scorecards. They keep an old backup from bringing your account back and do not contain your name.</li>

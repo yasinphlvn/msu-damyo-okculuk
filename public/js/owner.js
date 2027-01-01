@@ -4,6 +4,7 @@
 
   const TOKEN_KEY = 'okzar_owner_token';
   const RETRY_MS = 3000;
+  const NEW_CLUB_MS = 7 * 24 * 60 * 60 * 1000;
   const $ = (id) => document.getElementById(id);
   const { escapeHtml } = window.UI;
   const S = { token: localStorage.getItem(TOKEN_KEY) || '', clubs: [], applications: [], athletes: [], inviteOf: '', activityOf: '' };
@@ -49,7 +50,7 @@
   function renderTotals() {
     const sum = (key) => S.clubs.reduce((total, c) => total + c[key], 0);
     const facts = [
-      ['Açık kulüp', S.clubs.filter((c) => !c.closed).length],
+      ['Açık kulüp', S.clubs.filter((c) => !c.closed && !c.isSolo).length],
       ['Kayıtlı sporcu', sum('profiles')],
       ['Şu an çevrimiçi', sum('online')],
       ['Atılan ok', sum('arrows')],
@@ -134,6 +135,15 @@
     renderAthletes();
     $('owner-list').innerHTML = S.clubs
       .map((c) => {
+        if (c.isSolo) {
+          return `
+        <li data-code="${c.code}">
+          <div class="owner-head"><div><strong>Bireysel Okçular</strong><small>${c.ready ? `${c.profiles} sporcu, ${c.online} çevrimiçi, ${number(c.arrows)} ok` : 'Kayıtlar yükleniyor'}</small></div></div>
+          <p>Kulübü olmayan okçular. Birbirlerini ve kulüpleri görmezler, hiçbir sıralamaya girmezler.</p>
+          <div class="owner-actions"><a class="btn-secondary" href="/yonetici/kulup?k=${c.code}" style="text-decoration:none;">Panelini Aç</a></div>
+        </li>`;
+        }
+        const isNew = c.coach && !c.closed && Date.now() - Date.parse(c.createdAt) < NEW_CLUB_MS;
         const name = escapeHtml(c.name || c.code);
         const facts = c.ready ? `${c.profiles} sporcu, ${c.online} çevrimiçi, ${number(c.arrows)} ok` : 'Kayıtlar yükleniyor';
         const backup = c.lastDriveSyncStatus && c.lastDriveSyncStatus !== 'Başarılı' ? `<p>Drive yedeği alınamadı. ${escapeHtml(c.lastDriveSyncStatus)}</p>` : '';
@@ -142,7 +152,7 @@
           <div class="owner-head">
             ${c.logo ? `<img class="club-logo" src="${base(c)}${escapeHtml(c.logo)}" alt="">` : ''}
             <div><strong>${name}</strong><small>Kod: ${c.code}. ${facts}</small></div>
-            <span class="owner-state ${c.closed ? 'closed' : ''}">${c.closed ? 'Kapatıldı' : 'Kullanımda'}</span>
+            <span class="owner-state ${c.closed ? 'closed' : ''}">${c.closed ? 'Kapatıldı' : isNew ? 'Yeni açıldı' : 'Kullanımda'}</span>
           </div>
           ${c.coach ? `<p>Antrenör: <span>${escapeHtml(c.coach.name)}</span>, <span>${escapeHtml(c.coach.contact)}</span></p>` : ''}
           ${c.pending ? `<p>Antrenörün onayını bekleyen: ${c.pending}</p>` : ''}
