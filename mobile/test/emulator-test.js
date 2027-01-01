@@ -44,6 +44,7 @@ async function until(label, check, timeoutMs = 40000) {
     await sleep(400);
   }
   screenshot('zaman-asimi');
+  if (page) console.log('Ekrandaki yazı:', await page.eval(() => document.body.innerText.slice(0, 600)).catch((err) => err.message));
   throw new Error(`Zaman aşımı: ${label} (son: ${last})`);
 }
 
@@ -120,6 +121,13 @@ const click = async (selector) => {
 const focused = () => shell('dumpsys', 'window').match(/mCurrentFocus=.*/g)?.join(' ') || '';
 const back = () => shell('input', 'keyevent', 'KEYCODE_BACK');
 
+/** Yavaş emülatörde menü, dokunuşu dinlemeye başlamadan görünebilir. */
+const openTraining = () => until('antrenman ayarları', async () => {
+  if (await visible('#step-setup')) return true;
+  await page.eval(() => document.querySelector('[data-menu="training"]').click());
+  return false;
+});
+
 async function enterEnd(values) {
   for (const v of values) await click(`[data-score="${v}"]`);
   await click('#submit-end-btn');
@@ -139,7 +147,7 @@ async function soloUse() {
   await click('[data-solo]');
   await until('bireysel menü', () => page.eval(() => document.documentElement.classList.contains('solo') && Boolean(document.querySelector('[data-menu="training"]')?.getClientRects().length)));
   await page.eval(() => document.getElementById('intro-skip-btn')?.click());
-  await click('[data-menu="training"]');
+  await openTraining();
   await sleep(800);
   await page.eval(() => {
     document.getElementById('athlete-name-input').value = 'Deniz Demir';
@@ -240,11 +248,11 @@ async function run() {
   screenshot('menu');
   console.log('✅ 1. Uygulama açıldı, kulübe girildi');
 
-  await click('[data-menu="training"]');
+  await openTraining();
   await sleep(800);
   back();
   await until('geri tuşu menüye döner', () => visible('#step-menu'));
-  await click('[data-menu="training"]');
+  await openTraining();
   await page.eval(() => {
     document.getElementById('athlete-name-input').value = 'Deniz Demir';
     document.getElementById('athlete-join-form').requestSubmit();

@@ -99,8 +99,10 @@
   };
 
   // Application State
+  const JOIN_TIMEOUT_MS = 10000;
   const App = {
     socket: null,
+    pendingJoin: null,
     config: null,
     leaderboards: null,
     selectedMode: 'competition',
@@ -1294,7 +1296,15 @@
         ...ownershipProof(),
         joinCode: payload.joinCode || App.joinCode || (els.athleteJoinCodeInput ? els.athleteJoinCodeInput.value.trim().toUpperCase() : ''),
       };
-      App.socket.emit('athlete:join', fullPayload, (res) => {
+      // Yanıt gelene kadar istek saklı kalır: yolda bağlantı koparsa yeniden gönderilir, sunucu aynı kartı açar
+      App.pendingJoin = sendJoin;
+      App.socket.timeout(JOIN_TIMEOUT_MS).emit('athlete:join', fullPayload, (err, res) => {
+        if (App.pendingJoin !== sendJoin) return;
+        if (err) {
+          if (App.socket.connected) sendJoin();
+          return;
+        }
+        App.pendingJoin = null;
         if (!res || !res.ok) {
           // Server restarted and is still loading profiles from Drive: keep the session and retry
           if (res?.notReady && silent) {
@@ -1869,10 +1879,8 @@
       autoReload: () => $('duel-arena').classList.contains('hidden') && !window.Pressure.isPlaying() && !document.activeElement?.matches('input, textarea, select'),
     });
     App.socket.on('connect', () => {
-      const waiting = App.pendingJoin;
-      App.pendingJoin = null;
-      if (waiting) {
-        waiting();
+      if (App.pendingJoin) {
+        App.pendingJoin();
         return;
       }
       // Auto-resume saved athlete session seamlessly on reload/reconnect
