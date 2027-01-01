@@ -1364,10 +1364,9 @@
 
     if (!App.socket || !App.socket.connected) {
       if (!silent) showToast('Sunucuya bağlanılıyor, lütfen bekleyin...');
-      if (App.socket) {
-        App.socket.once('connect', sendJoin);
-        App.socket.connect();
-      }
+      // Açılışta bağlantı henüz kurulmamış olabilir; istek saklanır, bağlanınca bir kez gönderilir
+      if (!silent || !App.pendingJoin) App.pendingJoin = sendJoin;
+      App.socket?.connect();
       return;
     }
     sendJoin();
@@ -1375,6 +1374,7 @@
 
   function leaveWorkspace() {
     safeStore.remove(STORAGE_KEY);
+    App.pendingJoin = null;
     App.athlete = null;
     window.RoundSummary.close();
     clearCurrentEnd();
@@ -1869,6 +1869,12 @@
       autoReload: () => $('duel-arena').classList.contains('hidden') && !window.Pressure.isPlaying() && !document.activeElement?.matches('input, textarea, select'),
     });
     App.socket.on('connect', () => {
+      const waiting = App.pendingJoin;
+      App.pendingJoin = null;
+      if (waiting) {
+        waiting();
+        return;
+      }
       // Auto-resume saved athlete session seamlessly on reload/reconnect
       const savedRaw = safeStore.get(STORAGE_KEY);
       if (savedRaw) {
