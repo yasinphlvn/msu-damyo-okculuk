@@ -67,7 +67,7 @@
         <p class="belt-kicker"><span>Altın Kemer</span> <span>${escapeHtml(disciplineName(disc))}</span></p>
         ${
           holder
-            ? `<div class="belt-holder"><span class="belt-avatar" aria-hidden="true">${avatarHtml(holder.name, holder.photo)}</span><h3 translate="no">${escapeHtml(holder.name)}</h3></div>
+            ? `<div class="belt-holder"><span class="belt-avatar" aria-hidden="true">${avatarHtml(holder.name, holder.photo)}</span><h3 translate="no">${escapeHtml(holder.name)}</h3>${window.Safety?.buttonHtml(holder) || ''}</div>
                <dl class="belt-stats"><div><dd>${heldFor(holder.wonAt)}</dd><dt>elinde</dt></div><div><dd>${holder.defences}</dd><dt>savunma</dt></div></dl>`
             : '<h3>Kemer sahibini bekliyor</h3><p>İki kayıtlı sporcunun oynadığı ilk düelloyu kazanan alır.</p>'
         }
@@ -84,6 +84,7 @@
       <span class="week-avatar" aria-hidden="true">${avatarHtml(r.name, r.photo)}</span>
       <span class="week-main"><small>${KINDS[kind].title}</small><strong translate="no">${escapeHtml(r.name)}</strong><span class="week-detail">${escapeHtml(KINDS[kind].detail(r))}</span></span>
       <b class="week-value">${KINDS[kind].value(r)}</b>
+      ${window.Safety?.buttonHtml(r) || ''}
     </li>`;
 
   function closedWeekHtml(disc, { canShare = true } = {}) {
@@ -283,7 +284,8 @@
 
   window.Honors = {
     init,
-    listen: (socket) => socket.on('honors:state', receive),
+    // Engelleme yalnızca sporcu ekranında var; panel ve projeksiyon herkesi görür
+    listen: (socket) => socket.on('honors:state', (data) => (window.Safety ? window.Safety.feed('honors', data, receive) : receive(data))),
     renderStrip,
     boardHtml,
     beltArt: beltSvg,

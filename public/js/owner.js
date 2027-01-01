@@ -146,6 +146,7 @@
           </div>
           ${c.coach ? `<p>Antrenör: <span>${escapeHtml(c.coach.name)}</span>, <span>${escapeHtml(c.coach.contact)}</span></p>` : ''}
           ${c.pending ? `<p>Antrenörün onayını bekleyen: ${c.pending}</p>` : ''}
+          ${c.reports ? `<p>İncelenmeyi bekleyen şikâyet: ${c.reports}</p>` : ''}
           <p>${c.coaches ? `Kendi hesabı olan antrenör: ${c.coaches}.` : 'Henüz kendi hesabı olan antrenör yok.'} ${c.sharedLogin ? 'Ortak kulüp şifresiyle giriş açık.' : 'Ortak kulüp şifresiyle giriş kapalı.'}</p>
           ${backup}
           <div class="owner-actions">
@@ -191,8 +192,10 @@
       const { hasOwner } = await api('GET', '/api/owner/status');
       if (!hasOwner) return show('owner-setup');
       if (!S.token) return show('owner-login');
-      const [{ clubs, applications }, { athletes }] = await Promise.all([api('GET', '/api/owner/clubs'), api('GET', '/api/owner/athletes')]);
+      const [{ clubs, applications, contact }, { athletes }] = await Promise.all([api('GET', '/api/owner/clubs'), api('GET', '/api/owner/athletes')]);
       Object.assign(S, { clubs, applications, athletes });
+      const email = $('owner-contact').querySelector('input');
+      if (document.activeElement !== email) email.value = contact;
       render();
       return show('owner-panel');
     } catch (err) {
@@ -354,6 +357,12 @@
     const { count } = await api('POST', '/api/owner/announcements', { title, text, days: Number(days) });
     form.reset();
     showToast(`Duyuru ${count} kulübe gönderildi.`);
+  });
+  onSubmit('owner-contact', async ({ email }, form) => {
+    const saved = await api('PUT', '/api/owner/contact', { email });
+    form.email.value = saved.contact;
+    showToast(saved.contact ? 'İletişim adresi yayında.' : 'İletişim adresi kaldırıldı.');
+    warnBackup(saved.backedUp);
   });
   onSubmit('owner-password', async (values, form) => {
     setToken((await api('PUT', '/api/owner/password', values)).token);

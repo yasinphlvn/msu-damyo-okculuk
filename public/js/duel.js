@@ -76,7 +76,7 @@
     const boards = D.opts.getLeaderboards()?.boards;
     if (!me || !boards) return [];
     return [...(boards.competition[me.disciplineId] || []), ...(boards.training[me.disciplineId] || [])].filter(
-      (r) => r.online && r.id !== me.id
+      (r) => r.online && r.id !== me.id && !r.blocked
     );
   }
 
@@ -125,6 +125,7 @@
               <small>${r.arrowsShot ? `Ok ortalaması ${r.averagePerArrow.toFixed(2)}` : 'Henüz atışı yok'} • ${r.mode === 'competition' ? 'Müsabaka' : 'Antrenman'}</small>
             </span>
             <button type="button" class="btn-primary duel-invite-btn" data-duel="invite" data-id="${escapeHtml(r.id)}" ${duel || invited || r.inDuel ? 'disabled' : ''}>${label}</button>
+            ${window.Safety.buttonHtml(r)}
           </li>`;
       })
       .join('');
@@ -198,6 +199,7 @@
           <button type="button" class="btn-secondary" data-duel="decline">Reddet</button>
           <button type="button" class="btn-primary btn-crimson" data-duel="accept">Kabul Et</button>
         </div>
+        ${window.Safety.canOpen(next) ? `<button type="button" class="duel-challenge-report" data-safety="person" data-ref="${escapeHtml(next.ref)}">Şikâyet et veya engelle</button>` : ''}
       </div>`;
     box.querySelector('[data-duel="accept"]').focus({ preventScroll: true });
     window.ArcherySound.playDuelChallenge();
@@ -586,7 +588,8 @@
     init,
     render: renderPane,
     listen(socket) {
-      socket.on('duel:state', (state) => {
+      socket.on('duel:state', (raw) => {
+        const state = window.Safety.mask(raw);
         if (state.athleteId !== D.opts.getAthlete()?.id) return;
         for (const item of [...state.incoming, state.outgoing].filter(Boolean)) item.expiresAt = Date.now() + item.leftMs;
         D.state = state;
@@ -594,12 +597,14 @@
         renderChallenge();
         sync();
       });
-      socket.on('ghost:state', (state) => {
-        if (state.athleteId !== D.opts.getAthlete()?.id) return;
-        Ghost.set(state);
-        renderPane();
-        sync();
-      });
+      socket.on('ghost:state', (raw) =>
+        window.Safety.feed('ghosts', raw, (state) => {
+          if (state.athleteId !== D.opts.getAthlete()?.id) return;
+          Ghost.set(state);
+          renderPane();
+          sync();
+        })
+      );
       socket.on('duel:notice', ({ message }) => D.opts.showToast(message));
     },
     /** Davet bağlantısıyla gelen sporcu katılınca bağlantı sahibine meydan okur. */
