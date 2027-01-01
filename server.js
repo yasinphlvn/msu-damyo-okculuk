@@ -6,6 +6,7 @@ const path = require('path');
 const { Server } = require('socket.io');
 const { normalizePublicUrl, getLocalLanIPs } = require('./lib/club');
 const { createClubs, CODE_PATTERN, SOLO_CODE } = require('./lib/clubs');
+const { createDatabase } = require('./lib/database');
 const { wordFilter } = require('./lib/word-filter');
 
 const PORT = Number(process.env.PORT) || 3000;
@@ -44,7 +45,9 @@ const io = new Server(server, {
 
 // publicUrl: tunnel / public address reported by the launcher or the environment
 const net = { publicUrl: normalizePublicUrl(process.env.PUBLIC_URL || process.env.RENDER_EXTERNAL_URL || '') };
-const clubs = createClubs({ firstCode: FIRST_CLUB_CODE, dataDir: DATA_DIR, io, appVersion: APP_VERSION, port: PORT, net });
+// Main store of every record. Without it: the local file and the Google Drive backup.
+const database = process.env.DATABASE_URL ? createDatabase(process.env.DATABASE_URL) : null;
+const clubs = createClubs({ firstCode: FIRST_CLUB_CODE, dataDir: DATA_DIR, io, appVersion: APP_VERSION, port: PORT, net, database });
 
 // Cross-device CORS & fresh API responses (prevents stale Safari/WebView caches)
 app.use((req, res, next) => {
