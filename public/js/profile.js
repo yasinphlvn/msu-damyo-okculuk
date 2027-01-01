@@ -704,6 +704,7 @@
         Profile.data.photoStatus = photoStatus;
         renderOwnPhoto();
         renderDetails();
+        return { photoStatus };
       },
     });
 

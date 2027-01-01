@@ -110,6 +110,8 @@ jobs:
           target: google_apis
           arch: x86_64
           profile: pixel_7
+          pre-emulator-launch-script: node mobile/test/qr-poster.js
+          emulator-options: -no-window -gpu swiftshader_indirect -no-snapshot -noaudio -no-boot-anim -camera-back virtualscene
           script: node mobile/test/emulator-test.js mobile/android/app/build/outputs/apk/debug/app-debug.apk out/okzar.apk out/ekranlar
 
       - uses: actions/upload-artifact@v6
