@@ -275,6 +275,7 @@ async function run() {
 
   shell('pm', 'grant', PKG, 'android.permission.CAMERA');
   await page.eval(() => {
+    window.beforeScan = true;
     const btn = document.createElement('button');
     btn.dataset.scanQr = '';
     document.body.append(btn);
@@ -282,10 +283,10 @@ async function run() {
     btn.remove();
   });
   const scanner = await until('karekod ekranı', () => focused().match(/\S*[Ss]can\S*/)?.[0]);
-  await sleep(2500);
   screenshot('karekod');
-  back();
-  await until('uygulamaya döner', () => focused().includes('.MainActivity'));
+  // Kamera duvardaki kulüp karekodunu kendiliğinden okur: sayfa kulübü yeniden açar, kart yerinde kalır
+  await until('okununca uygulamaya döner', () => focused().includes('.MainActivity'));
+  await until('kart yeniden açılır', () => page.eval(() => !window.beforeScan && Boolean(document.querySelector('[data-score="X"]')?.getClientRects().length)));
   console.log(`✅ 4. Kamera ve karekod ekranı (${scanner})`);
 
   await page.eval(() => {
