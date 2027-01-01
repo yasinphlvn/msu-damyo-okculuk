@@ -457,10 +457,10 @@
     const total = App.leaderboards.counts?.totalAthletes || 0;
     const online = App.leaderboards.counts?.onlineCount || 0;
     els.entryLiveCount.textContent =
-      total > 0 ? `${online} çevrimiçi, ${total} sporcu` : 'Canlı Sistem Hazır';
+      total > 0 && !window.Club.isSolo ? `${online} çevrimiçi, ${total} sporcu` : 'Canlı Sistem Hazır';
     for (const mode of ['competition', 'training']) {
       const count = App.leaderboards.counts?.[mode]?.total;
-      $(`menu-count-${mode}`).textContent = count ? `${count} sporcu` : '';
+      $(`menu-count-${mode}`).textContent = count && !window.Club.isSolo ? `${count} sporcu` : '';
     }
     renderDisciplineCards();
   }
@@ -1202,6 +1202,11 @@
     const club = App.config.club;
     const line = $('club-line');
     line.classList.remove('hidden');
+    if (club.isSolo) {
+      line.innerHTML = '<span><small>Kulüpsüz</small><strong>Bireysel Okçu</strong></span><button type="button" class="btn-secondary">Kulübe Gir</button>';
+      line.querySelector('button').addEventListener('click', () => (window.ArcheryProfile.getToken() ? window.ArcheryProfile.open() : window.Club.change()));
+      return;
+    }
     line.innerHTML = `
       ${club.logo ? `<img class="club-logo" src="${escapeHtml(window.Club.api(club.logo))}" alt="">` : ''}
       <span><small>Kulübün</small><strong translate="no">${escapeHtml(club.name || club.code)}</strong></span>
@@ -1665,7 +1670,7 @@
       showToast,
       getDisciplines: () => App.config?.disciplines || {},
       getName: () => window.ArcheryProfile.getProfile()?.name || App.athlete?.name || '',
-      getClubName: () => App.config?.club?.name || window.Club.code,
+      getClubName: () => (window.Club.isSolo ? '' : App.config?.club?.name || window.Club.code),
       isSignedIn: () => Boolean(window.ArcheryProfile.getToken()),
     });
     window.BowLab.init({
