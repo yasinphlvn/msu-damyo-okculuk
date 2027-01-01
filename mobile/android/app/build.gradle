@@ -28,8 +28,8 @@ android {
         }
     }
     lint {
-        // XML raporunu yazarken lint çöküyor (Index out of bounds); bulgular günlüğe ve HTML'e yazılır
-        xmlReport = false
+        // SARIF yazıcısı, 'apply from' ile bölünen bu dosyada satır sayısını karıştırıp çöküyor; bulgular günlüktedir
+        sarifReport = false
         textReport = true
     }
     signingConfigs {
