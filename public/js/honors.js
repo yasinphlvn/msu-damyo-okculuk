@@ -289,7 +289,7 @@
     renderStrip,
     boardHtml,
     beltArt: beltSvg,
-    beltHtml: (disc) => (S.data ? beltHtml(disc) : ''),
+    beltHtml: (disc) => (S.data && !window.Club.isSolo ? beltHtml(disc) : ''),
     /** Kemer sahibinin adının yanındaki simge */
     badge: (r) => (r.belt ? `<span class="belt-badge" role="img" aria-label="Altın Kemer sahibi" title="Altın Kemer sahibi">${icon('belt')}</span>` : ''),
   };

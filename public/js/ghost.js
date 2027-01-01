@@ -35,7 +35,7 @@
 
   function consentHtml() {
     const { consent, belt } = G.state;
-    if (consent === null) return '';
+    if (consent === null || window.Club.isSolo) return '';
     return `
       <div class="ghost-consent${belt.status === 'mine' && !consent ? ' asks' : ''}">
         <span id="ghost-consent-text"><strong>Serime karşı yarışılabilir</strong>
@@ -67,7 +67,7 @@
         ${running ? `<button type="button" class="btn-primary ghost-resume" data-duel="ghost-open">Hayalet düelloya dön</button>` : ''}
         <ul class="duel-list">
           ${rivalHtml({ kind: 'own', avatar: avatarHtml(me.name, photo), title: 'Kendi rekorun', run: own, text: 'Aynı skor kartında art arda 15 ok atınca açılır.', disabled })}
-          ${rivalHtml({ kind: 'belt', avatar: belt.name ? avatarHtml(belt.name, belt.photo) : icon('belt'), title: 'Altın Kemer sahibi', name: belt.name, run: belt.run, text: BELT_TEXT[belt.status], disabled })}
+          ${window.Club.isSolo ? '' : rivalHtml({ kind: 'belt', avatar: belt.name ? avatarHtml(belt.name, belt.photo) : icon('belt'), title: 'Altın Kemer sahibi', name: belt.name, run: belt.run, text: BELT_TEXT[belt.status], disabled })}
         </ul>
         ${consentHtml()}
         ${past ? `<h4>Son 24 saatin hayalet düelloları</h4><ul class="duel-list">${past}</ul>` : ''}

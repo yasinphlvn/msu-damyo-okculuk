@@ -15,15 +15,22 @@
   // ---- Profil ekranındaki kutu --------------------------------------------
   function render({ profile, photoStatus }) {
     const { pending, rejected, review } = photoStatus;
+    const { isSolo } = window.Club;
     const text = pending
-      ? 'Antrenör onayı bekleniyor. Onaylanana kadar bu fotoğrafı yalnızca sen görürsün.'
+      ? isSolo
+        ? 'Fotoğrafın inceleniyor. Onaylanana kadar yalnızca sen görürsün.'
+        : 'Antrenör onayı bekleniyor. Onaylanana kadar bu fotoğrafı yalnızca sen görürsün.'
       : rejected
         ? 'Son gönderdiğin fotoğraf onaylanmadı. Başka bir fotoğraf gönderebilirsin.'
         : profile.photo
           ? 'Fotoğrafın yayında.'
           : review
-            ? 'Önceki fotoğrafın kaldırıldı. Yeni fotoğrafın antrenörün onaylayınca görünür.'
-            : 'Sıralamada, düelloda ve projeksiyonda hemen görünür. Uygunsuz fotoğraf kaldırılır.';
+            ? isSolo
+              ? 'Önceki fotoğrafın kaldırıldı. Yeni fotoğrafın incelendikten sonra görünür.'
+              : 'Önceki fotoğrafın kaldırıldı. Yeni fotoğrafın antrenörün onaylayınca görünür.'
+            : isSolo
+              ? 'Düello yaptığın kişilere hemen görünür. Uygunsuz fotoğraf kaldırılır.'
+              : 'Sıralamada, düelloda ve projeksiyonda hemen görünür. Uygunsuz fotoğraf kaldırılır.';
     $('profile-photo').innerHTML = `
       <span class="photo-thumb${pending ? ' waiting' : ''}">${window.UI.avatarHtml(profile.name, pending || profile.photo)}</span>
       <div class="photo-text">
@@ -145,7 +152,7 @@
 
     $('photo-cancel').addEventListener('click', closeCrop);
     $('photo-send').addEventListener('click', async () => {
-      if (await run($('photo-send'), 'PUT', 'photo', { image: toJpeg() }, (saved) => (saved.photoStatus.pending ? 'Fotoğrafın antrenör onayına gönderildi.' : 'Fotoğrafın yayında.'))) closeCrop();
+      if (await run($('photo-send'), 'PUT', 'photo', { image: toJpeg() }, (saved) => (saved.photoStatus.pending ? (window.Club.isSolo ? 'Fotoğrafın incelemeye gönderildi.' : 'Fotoğrafın antrenör onayına gönderildi.') : 'Fotoğrafın yayında.'))) closeCrop();
     });
     // Esc önce kırpmayı kapatsın, altındaki profil penceresini değil
     document.addEventListener('keydown', (e) => {

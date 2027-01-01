@@ -61,7 +61,7 @@
       <section class="panel-card">
         <h3>Kurallar</h3>
         <p>Küfür, hakaret, nefret sözü, cinsel içerik ve başkasının fotoğrafını kullanmak yasaktır. Şikâyet edilen içerik incelenir ve uygunsuzsa kaldırılır.</p>
-        <p>Bir sporcuyu şikâyet etmek veya engellemek için sıralamada ya da düello listesinde adının yanındaki ${icon('more')} düğmesine bas.</p>
+        <p>${window.Club.isSolo ? 'Bir sporcuyu şikâyet etmek veya engellemek için düello listesinde adının yanındaki' : 'Bir sporcuyu şikâyet etmek veya engellemek için sıralamada ya da düello listesinde adının yanındaki'} ${icon('more')} düğmesine bas.</p>
       </section>
       <section class="panel-card">
         <h3>Engellediklerin</h3>
@@ -97,7 +97,7 @@
         <label class="form-section-label" for="safety-note">Açıklama (isteğe bağlı)</label>
         <textarea id="safety-note" name="note" class="input-field" rows="3" maxlength="300"></textarea>
         <label class="safety-choice"><input type="checkbox" name="block" checked><span>Bu sporcuyu engelle</span></label>
-        <p class="safety-hint">Şikâyetini antrenör ve yönetici görür. Şikâyet ettiğin kişiye adın söylenmez.</p>
+        <p class="safety-hint">${window.Club.isSolo ? 'Şikâyetini yönetici görür. Şikâyet ettiğin kişiye adın söylenmez.' : 'Şikâyetini antrenör ve yönetici görür. Şikâyet ettiğin kişiye adın söylenmez.'}</p>
         <button type="submit" class="btn-primary">Şikâyeti Gönder</button>
       </form>
       <section class="panel-card">

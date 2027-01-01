@@ -50,11 +50,13 @@
   }
 
   async function apply(values) {
-    const { code } = await post('/api/coach/apply', values);
+    const { code, opened } = await post('/api/coach/apply', values);
+    if (opened) return signIn({ code, password: values.password });
     $('gate-apply').reset();
     show('login');
     $('gate-login').elements.code.value = code;
-    say($('gate-login'), 'Başvurun yöneticiye ulaştı. Onaylanınca bu kod ve şifrenle buradan girersin.');
+    say($('gate-login'), 'Kulübün şu an kendiliğinden açılamadı, başvurun yöneticiye ulaştı. Onaylanınca bu kod ve şifrenle buradan girersin.');
+    return null;
   }
 
   async function forgot() {
@@ -90,7 +92,7 @@
       $('gate-login').querySelector('[data-forgot]').addEventListener('click', forgot);
       onSubmit($('gate-apply'), apply);
     }
-    $('gate-login').elements.code.value = window.Club.code;
+    $('gate-login').elements.code.value = window.Club.isSolo ? '' : window.Club.code;
     show(wantsApply() ? 'apply' : 'login');
   }
 

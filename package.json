@@ -30,6 +30,7 @@
     "test:ghost": "node scripts/ghost-test.js",
     "test:season": "node scripts/season-test.js",
     "test:clubs": "node scripts/clubs-test.js",
+    "test:solo": "node scripts/solo-test.js",
     "test:coaches": "node scripts/coaches-test.js",
     "test:pressure": "node scripts/pressure-test.js",
     "test:phones": "node scripts/old-phone-test.js",

@@ -112,7 +112,7 @@
     const pane = $('pane-duel');
     const duel = active();
     $('nav-duel-dot').classList.toggle('hidden', !duel && !Ghost.active() && !D.state.incoming.length);
-    if (pane.classList.contains('hidden')) return;
+    if (pane.classList.contains('hidden') || !D.opts.getAthlete()) return;
 
     const list = rivals()
       .map((r) => {
@@ -139,6 +139,7 @@
             <span>${escapeHtml(d.opponent.name)}</span>
             <span class="mono">${d.score.me} - ${d.score.opponent}</span>
             <span>${d.forfeit ? 'Çekilme' : d.result === 'win' ? 'Galibiyet' : 'Mağlubiyet'}</span>
+            ${window.Safety.buttonHtml(d.opponent)}
           </li>`
       )
       .join('');
@@ -146,13 +147,13 @@
     pane.innerHTML = `
       <div class="panel-card duel-hero">
         <h2>${icon('swords')} Düello Arenası</h2>
-        <p>Kendi kategorinden bir rakip seç, meydan oku. Oklarınız iki telefonda aynı anda açılır. Düello puanları skor kartını ve sıralamayı etkilemez.</p>
+        ${window.Club.isSolo ? '<p>Arkadaşını bağlantıyla çağır. Oklarınız iki telefonda aynı anda açılır. Düello puanları skor kartını etkilemez.</p>' : '<p>Kendi kategorinden bir rakip seç, meydan oku. Oklarınız iki telefonda aynı anda açılır. Düello puanları skor kartını ve sıralamayı etkilemez.</p>'}
         ${duel ? `<button type="button" class="btn-primary btn-crimson" data-duel="open">${escapeHtml(duel.opponent.name)} ile düelloya dön</button>` : outgoingHtml()}
       </div>
       ${window.Honors.beltHtml(D.opts.getAthlete().disciplineId)}
       <div class="panel-card">
-        <h3 class="form-section-label">Çevrimiçi Rakipler</h3>
-        ${list ? `<ul class="duel-list">${list}</ul>` : '<div class="empty-state">Kategorinde şu an çevrimiçi rakip yok. Aşağıdan bağlantı göndererek rakibini çağırabilirsin.</div>'}
+        <h3 class="form-section-label">${window.Club.isSolo ? 'Arkadaşınla düello' : 'Çevrimiçi Rakipler'}</h3>
+        ${window.Club.isSolo && !list ? '<p class="lab-lead">Bağlantıyı arkadaşına gönder. Açınca adını yazar, sen de daveti kabul edersin. Üyelik gerekmez.</p>' : list ? `<ul class="duel-list">${list}</ul>` : '<div class="empty-state">Kategorinde şu an çevrimiçi rakip yok. Aşağıdan bağlantı göndererek rakibini çağırabilirsin.</div>'}
         <button type="button" class="btn-secondary duel-share" data-duel="share">${icon('share')} Bağlantıyla Rakip Çağır</button>
       </div>
       ${Ghost.cardHtml({ me: D.opts.getAthlete(), photo: myPhoto(), isDueling: Boolean(duel) })}

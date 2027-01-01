@@ -56,8 +56,8 @@ async function call(method, url, { body, token, admin } = {}) {
 }
 
 /** Bağlanıp kart açan sporcu. proof: { profileToken } veya { deviceKey } */
-async function join(name, proof) {
-  const socket = io(BASE, { transports: ['websocket'] });
+async function join(name, proof, club = '') {
+  const socket = io(BASE + club, { transports: ['websocket'] });
   sockets.push(socket);
   const me = { proof, duel: null, mine: null, notices: [], edited: [] };
   socket.on('duel:state', (s) => (me.duel = s));
@@ -185,10 +185,38 @@ async function run() {
   assert.strictEqual((await call('GET', '/api/owner/clubs', { token: owner })).clubs[0].reports, 1);
   console.log('✅ 5. Sınırlar ve iletişim adresi');
 
-  // 8. Disk silinse de şikâyet, engel ve adres Drive yedeğinden döner
+  // 8. Bireysel Okçu alanı: şikâyeti yönetici görür, engellenen kişi düelloya çağıramaz
+  const SOLO = '/k/BIREYSEL';
+  const soloReg = (username, name) => call('POST', `${SOLO}/api/profile/register`, { body: { username, password: 'okcu-123', name } });
+  assert.strictEqual((await soloReg('kotu', 'Siktir Git')).badWords, true);
+  const can = await soloReg('can', 'Can Yay');
+  const ece = await soloReg('ece', 'Ece Ok');
+  const c = await join('', { profileToken: can.token }, SOLO);
+  const e = await join('', { profileToken: ece.token }, SOLO);
+  const photo = () => call('PUT', `${SOLO}/api/profile/photo`, { token: ece.token, body: { image: jpeg() } });
+  assert.ok((await photo()).profile?.photo !== null);
+  const soloInvite = () => e.send('duel:invite', { athleteId: e.id, opponentId: c.id, viaLink: true });
+  assert.ok((await soloInvite()).ok);
+  await until('bireysel davet', async () => c.duel.incoming.length === 1);
+  const soloRef = c.duel.incoming[0].ref;
+  assert.ok((await c.send('safety:report', { ref: soloRef, kind: 'photo', block: true })).ok);
+  await until('bireysel davetin düşmesi', async () => c.duel.incoming.length === 0);
+  assert.ok(!(await soloInvite()).ok);
+  const soloQueue = async () => call('GET', `${SOLO}/api/admin/reports`, { admin: owner });
+  const [sr] = (await soloQueue()).reports;
+  assert.strictEqual(sr.name, 'Ece Ok');
+  assert.strictEqual((await call('GET', `${SOLO}/api/admin/reports`, { admin })).status, 401, 'kulüp antrenörü göremez');
+  assert.strictEqual((await call('GET', '/api/owner/clubs', { token: owner })).clubs.find((x) => x.isSolo).reports, 1);
+  assert.strictEqual((await call('POST', `${SOLO}/api/admin/reports/${sr.id}/remove-photo`, { admin: owner, body: { photoId: sr.photo.split('/').pop() } })).status, 200);
+  assert.ok((await photo()).photoStatus.pending);
+  await e.send('safety:report', { ref: c.mine.me, kind: 'behavior' });
+  assert.strictEqual((await soloQueue()).reports.length, 1);
+  console.log('✅ 6. Bireysel Okçu alanında şikâyeti yönetici görüyor, engelleme çalışıyor');
+
+  // 9. Disk silinse de şikâyet, engel ve adres Drive yedeğinden döner
   await until('Drive yedeği', async () => {
     const { backupState: b } = JSON.parse(fs.readFileSync(DRIVE, 'utf8'));
-    return Object.values(b.reports).some((x) => x.status === 'open') && Object.values(b.blocks).some((x) => !x.removed) && b.site.contact.email;
+    return Object.values(b.reports).some((x) => x.status === 'open') && Object.values(b.blocks).some((x) => !x.removed) && b.site.contact.email && Object.values(b.site.solo.reports).some((x) => x.status === 'open') && Object.keys(b.site.solo.blocks).length;
   });
   for (const s of sockets.splice(0)) s.disconnect();
   const exited = new Promise((done) => server.once('exit', done));
@@ -201,14 +229,19 @@ async function run() {
   const again = await join('', { profileToken: ali.token });
   assert.strictEqual(again.mine.blocked.length, 1);
 
-  // 9. Hesap silinince şikâyet ve engel kayıtları da gider
+  const soloAgain = await join('', { profileToken: can.token }, SOLO);
+  assert.strictEqual(soloAgain.mine.blocked.length, 1);
+  const owner2 = (await call('POST', '/api/owner/login', { body: { password: 'yonetici-sifresi' } })).token;
+  assert.strictEqual((await call('GET', `${SOLO}/api/admin/reports`, { admin: owner2 })).reports.length, 1);
+
+  // 10. Hesap silinince şikâyet ve engel kayıtları da gider
   await call('DELETE', `/api/admin/profiles/${ali.profile.id}`, { admin });
   assert.strictEqual((await queue()).length, 0);
   await until('silinen hesabın izi', async () => {
     const { reports, blocks } = JSON.parse(fs.readFileSync(DRIVE, 'utf8')).backupState;
     return !JSON.stringify({ reports, blocks }).includes(ali.profile.id);
   });
-  console.log('✅ 6. Yeniden başlatma ve hesap silme');
+  console.log('✅ 7. Yeniden başlatma ve hesap silme');
 }
 
 run()
