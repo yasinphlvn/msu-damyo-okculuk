@@ -14,7 +14,7 @@ const PUBLIC = path.join(ROOT, '../public');
 const WWW = path.join(ROOT, 'www');
 const ORIGIN = (process.env.OKZAR_ORIGIN || 'https://okzar.onrender.com').replace(/\/$/, '');
 const BUILD = Number(process.env.OKZAR_BUILD || 1);
-const FIRST_CLUB = 'DAMYO'; // sunucudaki FIRST_CLUB_CODE ile aynı
+const SITE = { firstCode: 'DAMYO', soloCode: 'BIREYSEL', origin: ORIGIN }; // kodlar lib/clubs.js ile aynı
 const push = fs.existsSync(path.join(ROOT, 'android/app/google-services.json'));
 
 // Tarayıcıda açılan sayfalar ve yalnızca onların dosyaları
@@ -45,7 +45,7 @@ await build({
   define: { ORIGIN: JSON.stringify(ORIGIN), BUILD: String(BUILD), PUSH: String(push) },
 });
 fs.copyFileSync(path.join(ROOT, '../node_modules/socket.io/client-dist/socket.io.min.js'), path.join(WWW, 'js/socket.io.js'));
-fs.writeFileSync(path.join(WWW, 'js/site.js'), `window.OKZAR_SITE = ${JSON.stringify({ firstCode: FIRST_CLUB, origin: ORIGIN })};`);
+fs.writeFileSync(path.join(WWW, 'js/site.js'), `window.OKZAR_SITE = ${JSON.stringify(SITE)};`);
 
 /** Beklenen satır yoksa durur: sayfa değişmiş demektir ve eksik uygulama çıkmamalı. */
 let html = fs.readFileSync(path.join(WWW, 'index.html'), 'utf8');

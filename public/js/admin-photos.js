@@ -103,14 +103,15 @@
   }
 
   /** Canlı panel bilgisiyle gelen bekleyen sayıları */
-  function setCount(photos, athletes, resets) {
+  function setCount(photos, athletes, resets, reports) {
     const before = S.counts;
-    S.counts = { photos, athletes, resets };
-    const count = photos + athletes + resets;
+    S.counts = { photos, athletes, resets, reports };
+    const count = photos + athletes + resets + reports;
     $('adm-kpi-waiting').textContent = count;
     $('photo-count').textContent = count;
     $('photo-count').classList.toggle('hidden', !count);
-    if (!before || (before.photos === photos && before.athletes === athletes && before.resets === resets)) return;
+    if (!before || (before.photos === photos && before.athletes === athletes && before.resets === resets && before.reports === reports)) return;
+    if (reports > before.reports) S.opts.showToast('Yeni bir şikâyet geldi.');
     if (athletes > before.athletes) S.opts.showToast('Yeni bir sporcu onayını bekliyor.');
     if (resets > before.resets) S.opts.showToast('Bir sporcu şifresini unuttu.');
     if (photos > before.photos) S.opts.showToast('Yeni bir profil fotoğrafı onayını bekliyor.');

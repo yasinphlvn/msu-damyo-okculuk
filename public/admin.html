@@ -20,6 +20,7 @@
   <link rel="stylesheet" href="/css/bow-lab.css" />
   <link rel="stylesheet" href="/css/penalty.css" />
   <link rel="stylesheet" href="/css/profile-photo.css" />
+  <link rel="stylesheet" href="/css/safety.css" />
   <link rel="stylesheet" href="/css/announcements.css" />
   <link rel="stylesheet" href="/css/attendance.css" />
   <link rel="stylesheet" href="/css/honors.css" />
@@ -53,14 +54,14 @@
     </form>
 
     <form id="gate-apply" class="panel-card club-form hidden">
-      <p>Başvurun yöneticiye gider. Onaylanınca burada yazdığın kod ve şifreyle girersin.</p>
+      <p>Kulübün hemen açılır, onay beklemezsin. Sporcuların kulüp koduyla girer, kimin katılacağına sen karar verirsin.</p>
       <label class="form-section-label">Kulüp adı<input name="name" class="input-field" type="text" minlength="2" maxlength="40" required /></label>
       <label class="form-section-label">Kulüp kodu (sporcuların yazacağı kısa ad, sonradan değişmez)<input name="code" lang="en" class="input-field club-code-input" type="text" pattern="[A-Za-zİı0-9]{3,12}" title="3-12 İngilizce harf veya rakam" maxlength="12" placeholder="Örn. KARTAL" autocapitalize="characters" autocomplete="off" spellcheck="false" required /></label>
       <label class="form-section-label">Adın ve soyadın<input name="coachName" class="input-field" type="text" minlength="3" maxlength="60" autocomplete="name" required /></label>
       <label class="form-section-label">Telefonun veya e-postan (yalnızca yönetici görür)<input name="contact" class="input-field" type="text" minlength="5" maxlength="80" required /></label>
       <label class="form-section-label">Kulüp şifresi (6-16 karakter)<input name="password" class="input-field" type="password" minlength="6" maxlength="16" autocomplete="new-password" required /></label>
       <p class="gate-note hidden" role="status"></p>
-      <button type="submit" class="btn-primary">Başvuruyu Gönder</button>
+      <button type="submit" class="btn-primary">Kulübümü Aç</button>
     </form>
 
     <footer>
@@ -373,6 +374,7 @@
         <button type="button" id="profiles-refresh-btn" class="btn-secondary">🔄 Yenile</button>
       </div>
       <div id="profiles-drive-warning" class="wa-rule-note hidden" role="status" style="margin-bottom:12px;"></div>
+      <div id="report-queue" class="photo-queue report-queue hidden"></div>
       <div id="athlete-queue" class="photo-queue hidden"></div>
       <div id="reset-queue" class="photo-queue hidden"></div>
       <div id="photo-queue" class="photo-queue hidden"></div>
@@ -1119,6 +1121,7 @@
   <script src="/js/coach-view.js"></script>
   <script src="/js/coach.js"></script>
   <script src="/js/admin-photos.js"></script>
+  <script src="/js/admin-reports.js"></script>
   <script src="/js/admin-identity.js"></script>
   <script src="/js/admin-announcements.js"></script>
   <script src="/js/admin-attendance.js"></script>

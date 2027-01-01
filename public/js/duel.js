@@ -76,7 +76,7 @@
     const boards = D.opts.getLeaderboards()?.boards;
     if (!me || !boards) return [];
     return [...(boards.competition[me.disciplineId] || []), ...(boards.training[me.disciplineId] || [])].filter(
-      (r) => r.online && r.id !== me.id
+      (r) => r.online && r.id !== me.id && !r.blocked
     );
   }
 
@@ -112,7 +112,7 @@
     const pane = $('pane-duel');
     const duel = active();
     $('nav-duel-dot').classList.toggle('hidden', !duel && !Ghost.active() && !D.state.incoming.length);
-    if (pane.classList.contains('hidden')) return;
+    if (pane.classList.contains('hidden') || !D.opts.getAthlete()) return;
 
     const list = rivals()
       .map((r) => {
@@ -125,6 +125,7 @@
               <small>${r.arrowsShot ? `Ok ortalaması ${r.averagePerArrow.toFixed(2)}` : 'Henüz atışı yok'} • ${r.mode === 'competition' ? 'Müsabaka' : 'Antrenman'}</small>
             </span>
             <button type="button" class="btn-primary duel-invite-btn" data-duel="invite" data-id="${escapeHtml(r.id)}" ${duel || invited || r.inDuel ? 'disabled' : ''}>${label}</button>
+            ${window.Safety.buttonHtml(r)}
           </li>`;
       })
       .join('');
@@ -138,6 +139,7 @@
             <span>${escapeHtml(d.opponent.name)}</span>
             <span class="mono">${d.score.me} - ${d.score.opponent}</span>
             <span>${d.forfeit ? 'Çekilme' : d.result === 'win' ? 'Galibiyet' : 'Mağlubiyet'}</span>
+            ${window.Safety.buttonHtml(d.opponent)}
           </li>`
       )
       .join('');
@@ -145,13 +147,13 @@
     pane.innerHTML = `
       <div class="panel-card duel-hero">
         <h2>${icon('swords')} Düello Arenası</h2>
-        <p>Kendi kategorinden bir rakip seç, meydan oku. Oklarınız iki telefonda aynı anda açılır. Düello puanları skor kartını ve sıralamayı etkilemez.</p>
+        ${window.Club.isSolo ? '<p>Arkadaşını bağlantıyla çağır. Oklarınız iki telefonda aynı anda açılır. Düello puanları skor kartını etkilemez.</p>' : '<p>Kendi kategorinden bir rakip seç, meydan oku. Oklarınız iki telefonda aynı anda açılır. Düello puanları skor kartını ve sıralamayı etkilemez.</p>'}
         ${duel ? `<button type="button" class="btn-primary btn-crimson" data-duel="open">${escapeHtml(duel.opponent.name)} ile düelloya dön</button>` : outgoingHtml()}
       </div>
       ${window.Honors.beltHtml(D.opts.getAthlete().disciplineId)}
       <div class="panel-card">
-        <h3 class="form-section-label">Çevrimiçi Rakipler</h3>
-        ${list ? `<ul class="duel-list">${list}</ul>` : '<div class="empty-state">Kategorinde şu an çevrimiçi rakip yok. Aşağıdan bağlantı göndererek rakibini çağırabilirsin.</div>'}
+        <h3 class="form-section-label">${window.Club.isSolo ? 'Arkadaşınla düello' : 'Çevrimiçi Rakipler'}</h3>
+        ${window.Club.isSolo && !list ? '<p class="lab-lead">Bağlantıyı arkadaşına gönder. Açınca adını yazar, sen de daveti kabul edersin. Üyelik gerekmez.</p>' : list ? `<ul class="duel-list">${list}</ul>` : '<div class="empty-state">Kategorinde şu an çevrimiçi rakip yok. Aşağıdan bağlantı göndererek rakibini çağırabilirsin.</div>'}
         <button type="button" class="btn-secondary duel-share" data-duel="share">${icon('share')} Bağlantıyla Rakip Çağır</button>
       </div>
       ${Ghost.cardHtml({ me: D.opts.getAthlete(), photo: myPhoto(), isDueling: Boolean(duel) })}
@@ -198,6 +200,7 @@
           <button type="button" class="btn-secondary" data-duel="decline">Reddet</button>
           <button type="button" class="btn-primary btn-crimson" data-duel="accept">Kabul Et</button>
         </div>
+        ${window.Safety.canOpen(next) ? `<button type="button" class="duel-challenge-report" data-safety="person" data-ref="${escapeHtml(next.ref)}">Şikâyet et veya engelle</button>` : ''}
       </div>`;
     box.querySelector('[data-duel="accept"]').focus({ preventScroll: true });
     window.ArcherySound.playDuelChallenge();
@@ -586,7 +589,8 @@
     init,
     render: renderPane,
     listen(socket) {
-      socket.on('duel:state', (state) => {
+      socket.on('duel:state', (raw) => {
+        const state = window.Safety.mask(raw);
         if (state.athleteId !== D.opts.getAthlete()?.id) return;
         for (const item of [...state.incoming, state.outgoing].filter(Boolean)) item.expiresAt = Date.now() + item.leftMs;
         D.state = state;
@@ -594,12 +598,14 @@
         renderChallenge();
         sync();
       });
-      socket.on('ghost:state', (state) => {
-        if (state.athleteId !== D.opts.getAthlete()?.id) return;
-        Ghost.set(state);
-        renderPane();
-        sync();
-      });
+      socket.on('ghost:state', (raw) =>
+        window.Safety.feed('ghosts', raw, (state) => {
+          if (state.athleteId !== D.opts.getAthlete()?.id) return;
+          Ghost.set(state);
+          renderPane();
+          sync();
+        })
+      );
       socket.on('duel:notice', ({ message }) => D.opts.showToast(message));
     },
     /** Davet bağlantısıyla gelen sporcu katılınca bağlantı sahibine meydan okur. */

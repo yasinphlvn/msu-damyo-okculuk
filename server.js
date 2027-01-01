@@ -5,8 +5,8 @@ const http = require('http');
 const path = require('path');
 const { Server } = require('socket.io');
 const { normalizePublicUrl, getLocalLanIPs } = require('./lib/club');
-const { createClubs, CODE_PATTERN } = require('./lib/clubs');
-const { mountStoreApp } = require('./lib/store-app');
+const { createClubs, CODE_PATTERN, SOLO_CODE } = require('./lib/clubs');
+const { wordFilter } = require('./lib/word-filter');
 
 const PORT = Number(process.env.PORT) || 3000;
 const DATA_DIR = process.env.DATA_DIR || path.join(__dirname, 'data');
@@ -15,7 +15,7 @@ const SHUTDOWN_FLUSH_MS = 25000; // Render kills the process 30 s after SIGTERM
 
 // Owner of everything recorded before clubs were separated. Changing it breaks shared links.
 const FIRST_CLUB_CODE = String(process.env.FIRST_CLUB_CODE || 'DAMYO').trim().toUpperCase();
-if (!CODE_PATTERN.test(FIRST_CLUB_CODE)) throw new Error('FIRST_CLUB_CODE must be 3-12 letters or digits');
+if (!CODE_PATTERN.test(FIRST_CLUB_CODE) || FIRST_CLUB_CODE === SOLO_CODE) throw new Error('FIRST_CLUB_CODE must be 3-12 letters or digits');
 
 // Changes with every interface release; open pages compare it on reconnect and refresh themselves
 const APP_VERSION = (() => {
@@ -59,7 +59,6 @@ app.use((req, res, next) => {
 });
 
 clubs.mountPublicRoutes(app);
-mountStoreApp(app);
 // Phones must ask for the current file every time (unchanged files still answer 304)
 app.use(express.static(PUBLIC_DIR, { setHeaders: (res) => res.setHeader('Cache-Control', 'no-cache') }));
 app.get('/favicon.ico', (req, res) => res.sendFile(path.join(PUBLIC_DIR, 'img', 'okzar-icon.svg')));
@@ -76,7 +75,7 @@ for (const [url, file] of Object.entries(PAGES)) app.get(url, (req, res) => res.
 app.get('/admin', (req, res) => res.redirect(req.query.k ? `/antrenor?k=${encodeURIComponent(req.query.k)}` : '/antrenor'));
 app.get('/kulupler', (req, res) => res.redirect('/yonetici'));
 
-app.use(['/api/owner', '/api/coach', '/api/athlete'], express.json());
+app.use(['/api/owner', '/api/coach', '/api/athlete'], express.json(), wordFilter);
 clubs.mountOwnerRoutes(app);
 clubs.mountClubRoutes(app);
 

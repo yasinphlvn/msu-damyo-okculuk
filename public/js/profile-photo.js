@@ -1,5 +1,5 @@
 /* ==========================================================================
-   Profilim > Profil fotoğrafı: seçme, kırpma ve onaya gönderme.
+   Profilim > Profil fotoğrafı: seçme, kırpma ve yayınlama.
    Fotoğraf telefonda 256x256 JPEG'e çevrilir; konum gibi gizli bilgiler
    dosyayla birlikte gitmez.
    ========================================================================== */
@@ -14,14 +14,23 @@
 
   // ---- Profil ekranındaki kutu --------------------------------------------
   function render({ profile, photoStatus }) {
-    const { pending, rejected } = photoStatus;
+    const { pending, rejected, review } = photoStatus;
+    const { isSolo } = window.Club;
     const text = pending
-      ? 'Antrenör onayı bekleniyor. Onaylanana kadar bu fotoğrafı yalnızca sen görürsün.'
+      ? isSolo
+        ? 'Fotoğrafın inceleniyor. Onaylanana kadar yalnızca sen görürsün.'
+        : 'Antrenör onayı bekleniyor. Onaylanana kadar bu fotoğrafı yalnızca sen görürsün.'
       : rejected
         ? 'Son gönderdiğin fotoğraf onaylanmadı. Başka bir fotoğraf gönderebilirsin.'
         : profile.photo
           ? 'Fotoğrafın yayında.'
-          : 'Antrenörün onaylayınca sıralamada, düelloda ve projeksiyonda görünür.';
+          : review
+            ? isSolo
+              ? 'Önceki fotoğrafın kaldırıldı. Yeni fotoğrafın incelendikten sonra görünür.'
+              : 'Önceki fotoğrafın kaldırıldı. Yeni fotoğrafın antrenörün onaylayınca görünür.'
+            : isSolo
+              ? 'Düello yaptığın kişilere hemen görünür. Uygunsuz fotoğraf kaldırılır.'
+              : 'Sıralamada, düelloda ve projeksiyonda hemen görünür. Uygunsuz fotoğraf kaldırılır.';
     $('profile-photo').innerHTML = `
       <span class="photo-thumb${pending ? ' waiting' : ''}">${window.UI.avatarHtml(profile.name, pending || profile.photo)}</span>
       <div class="photo-text">
@@ -95,8 +104,8 @@
   async function run(btn, method, path, body, message) {
     btn.disabled = true;
     try {
-      await S.opts.save(method, path, body);
-      S.opts.showToast(message, 'success');
+      const saved = await S.opts.save(method, path, body);
+      S.opts.showToast(typeof message === 'function' ? message(saved) : message, 'success');
       return true;
     } catch (err) {
       S.opts.showToast(err.message, 'error');
@@ -147,7 +156,7 @@
 
     $('photo-cancel').addEventListener('click', closeCrop);
     $('photo-send').addEventListener('click', async () => {
-      if (await run($('photo-send'), 'PUT', 'photo', { image: toJpeg() }, 'Fotoğrafın antrenör onayına gönderildi.')) closeCrop();
+      if (await run($('photo-send'), 'PUT', 'photo', { image: toJpeg() }, (saved) => (saved.photoStatus.pending ? (window.Club.isSolo ? 'Fotoğrafın incelemeye gönderildi.' : 'Fotoğrafın antrenör onayına gönderildi.') : 'Fotoğrafın yayında.'))) closeCrop();
     });
     // Esc önce kırpmayı kapatsın, altındaki profil penceresini değil
     document.addEventListener('keydown', (e) => {

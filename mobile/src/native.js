@@ -31,7 +31,7 @@ document.documentElement.classList.add('native-app');
 // ---- Sunucu adresi ve bağlantısız açılış -------------------------------------
 const webFetch = window.fetch.bind(window);
 // Uygulamanın açılması için gerekenler: kulüp ayarları ve kulüp kodu
-const keepsCopy = (path) => /^(\/k\/[^/]+)?\/api\/(config|clubs\/[^/]+)$/.test(path);
+const keepsCopy = (path) => /^(\/k\/[^/]+)?\/api\/(app|config|clubs\/[^/]+)$/.test(path);
 
 async function fetchWithCopy(url, init, key) {
   const load = async () => {
@@ -190,9 +190,10 @@ window.OkzarApp = {
 // Arayüz uygulamayla geldiği için sunucudaki yeni arayüz sürümü sayfayı yenilemez
 window.AppUpdate = { watch() {} };
 
-webFetch(`${ORIGIN}/api/app`)
+fetch('/api/app')
   .then((resp) => resp.json())
-  .then(({ minBuild }) => {
+  .then(({ minBuild, site }) => {
+    window.OKZAR_SITE.contact = site.contact;
     if (BUILD >= minBuild) return;
     const box = document.createElement('div');
     box.className = 'club-gate';

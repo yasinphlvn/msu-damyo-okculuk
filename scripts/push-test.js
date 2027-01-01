@@ -122,7 +122,7 @@ async function main() {
     assert.deepStrictEqual(sent, []);
     await until(() => savedDevices().length === 0, 'eski adresler silinir');
 
-    assert.deepStrictEqual(await call('GET', '/api/app'), { status: 200, ok: true, minBuild: 1 });
+    assert.strictEqual((await call('GET', '/api/app')).site.firstCode, 'DAMYO');
     console.log('✅ Bildirimler doğru kişiye, kendi dilinde gidiyor; çıkış yapan ve uygulamayı silen telefona gitmiyor');
   } finally {
     sockets.forEach((s) => s.close());

@@ -223,7 +223,7 @@ async function main() {
   assert.strictEqual((await call('GET', '/api/watch/state', { token: watchTokens.B })).name, 'Ayşe Kartal');
   assert.strictEqual((await call('GET', `${B}/api/admin/overview`, { admin: adminB })).status, 200, 'açık yönetici oturumu sürer');
   assert.ok(await login('', FIRST_PIN));
-  assert.strictEqual((await call('GET', '/api/owner/clubs', { token: owner })).clubs.length, 2);
+  assert.strictEqual((await call('GET', '/api/owner/clubs', { token: owner })).clubs.filter((c) => !c.isSolo).length, 2);
   console.log("✅ 6. Yedekler ayrı klasörlerde; disk silinince iki kulüp de Drive'dan döner.");
 
   // ---- 7. Kapatma, yeniden açma, PIN yenileme ------------------------------
@@ -253,7 +253,11 @@ async function main() {
   const coachLogin = (code, password) => call('POST', '/api/coach/login', { body: { code, password } });
   assert.strictEqual((await applyFor({ code: 'KARTAL' })).status, 409, 'açık kulübün kodu alınamaz');
   assert.strictEqual((await applyFor({ password: 'kisa' })).status, 400);
-  assert.strictEqual((await applyFor()).ok, true);
+  // Yedeklenemeyen kulüp kendiliğinden açılmaz, yöneticinin onayına düşer (açılan kulüp: solo-test.js)
+  for (const x of sockets.splice(0)) x.disconnect();
+  process.env.FAKE_DRIVE_FAULT = 'no_clubs';
+  await restart();
+  assert.strictEqual((await applyFor()).opened, false);
   assert.strictEqual((await applyFor({ name: 'Başka' })).status, 409, 'bekleyen başvurunun üzerine yazılamaz');
   assert.strictEqual((await call('GET', '/k/SAHIN/api/config')).status, 404, 'onaysız kulüp açılmaz');
   assert.match((await coachLogin('sahin', 'sahin-26')).error, /onayını bekliyor/);
@@ -262,13 +266,15 @@ async function main() {
   assert.deepStrictEqual(listed.applications.map((x) => [x.code, x.coach.name]), [['SAHIN', 'Can Demir']]);
   assert.ok(!JSON.stringify(listed).includes('salt'), 'şifre özeti yöneticiye de gitmez');
   const decideAs = (token, verb) => call('POST', `/api/owner/applications/SAHIN/${verb}`, { token });
-  assert.strictEqual((await decideAs(await login(B, '998877'), 'approve')).status, 401, 'antrenör başvuru onaylayamaz');
+  await until('başvurunun yedeği', async () => (await drive()).files['okzar_latest_backup.json'].backupState.site.applications.SAHIN);
+  delete process.env.FAKE_DRIVE_FAULT;
   await restart();
+  await until('B kulübü geri geldi', async () => (await call('GET', `${B}/api/health`)).driveBootRestoreDone);
+  assert.strictEqual((await decideAs(await login(B, '998877'), 'approve')).status, 401, 'antrenör başvuru onaylayamaz');
   assert.strictEqual((await decideAs(owner, 'reject')).ok, true, 'başvuru yeniden başlatmada kaybolmaz');
   assert.match((await coachLogin('SAHIN', 'sahin-26')).error, /onaylanmadı/);
-  assert.strictEqual((await applyFor()).ok, true, 'reddedilen yeniden başvurabilir');
-  const approved = await decideAs(owner, 'approve');
-  assert.deepStrictEqual([approved.club.code, approved.club.coach.name], ['SAHIN', 'Can Demir']);
+  assert.strictEqual((await applyFor()).opened, true, 'reddedilen yeniden başvurabilir');
+  assert.strictEqual((await call('GET', '/api/owner/clubs', { token: owner })).clubs.find((c) => c.code === 'SAHIN').coach.name, 'Can Demir');
   assert.strictEqual((await decideAs(owner, 'approve')).status, 404);
   const S = '/k/SAHIN';
   await until('Şahin hazır', async () => (await call('GET', `${S}/api/health`)).driveBootRestoreDone);

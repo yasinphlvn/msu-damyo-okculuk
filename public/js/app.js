@@ -458,10 +458,10 @@
     const total = App.leaderboards.counts?.totalAthletes || 0;
     const online = App.leaderboards.counts?.onlineCount || 0;
     els.entryLiveCount.textContent =
-      total > 0 ? `${online} çevrimiçi, ${total} sporcu` : 'Canlı Sistem Hazır';
+      total > 0 && !window.Club.isSolo ? `${online} çevrimiçi, ${total} sporcu` : 'Canlı Sistem Hazır';
     for (const mode of ['competition', 'training']) {
       const count = App.leaderboards.counts?.[mode]?.total;
-      $(`menu-count-${mode}`).textContent = count ? `${count} sporcu` : '';
+      $(`menu-count-${mode}`).textContent = count && !window.Club.isSolo ? `${count} sporcu` : '';
     }
     renderDisciplineCards();
   }
@@ -942,8 +942,9 @@
     if (!compact && r.arrowsShot) details.push(new Date(r.updatedAt).toLocaleString('tr-TR', { day: '2-digit', month: '2-digit', hour: '2-digit', minute: '2-digit' }));
     const pills =
       !compact && r.lastEnd ? r.lastEnd.arrows.map((a) => `<span class="arrow-pill ${arrowColorClass(a)}">${a}</span>`).join('') : '';
+    const more = compact || r.id === App.athlete?.id ? '' : window.Safety.buttonHtml(r);
     return `
-      <li class="row ${r.id === App.athlete?.id ? 'is-me' : ''} ${window.Penalty.rowClass(r)}" data-id="${escapeHtml(r.id)}">
+      <li class="row ${r.id === App.athlete?.id ? 'is-me' : ''} ${more ? 'has-more' : ''} ${window.Penalty.rowClass(r)}" data-id="${escapeHtml(r.id)}">
         <span class="row-rank">${window.Penalty.rank(r)}</span>
         <span class="row-main">
           <strong><i class="online-dot ${r.online ? 'on' : ''}" title="${r.online ? 'Çevrimiçi' : 'Çevrimdışı'}"></i>${window.UI.rowPhotoHtml(r)}${escapeHtml(r.name)}${r.rankTitle && !compact ? ` <em>${escapeHtml(r.rankTitle)}</em>` : ''}${window.Honors.badge(r)}${window.Penalty.badge(r.penalty)}</strong>
@@ -951,6 +952,7 @@
           ${pills ? `<span class="row-pills">${pills}</span>` : ''}
         </span>
         <span class="row-score">${window.Penalty.score(r)}</span>
+        ${more}
       </li>`;
   }
 
@@ -1204,6 +1206,11 @@
     const club = App.config.club;
     const line = $('club-line');
     line.classList.remove('hidden');
+    if (club.isSolo) {
+      line.innerHTML = '<span><small>Kulüpsüz</small><strong>Bireysel Okçu</strong></span><button type="button" class="btn-secondary">Kulübe Gir</button>';
+      line.querySelector('button').addEventListener('click', () => (window.ArcheryProfile.getToken() ? window.ArcheryProfile.open() : window.Club.change()));
+      return;
+    }
     line.innerHTML = `
       ${club.logo ? `<img class="club-logo" src="${escapeHtml(window.Club.api(club.logo))}" alt="">` : ''}
       <span><small>Kulübün</small><strong translate="no">${escapeHtml(club.name || club.code)}</strong></span>
@@ -1350,6 +1357,7 @@
         window.ArcheryDuel.onJoined(res.athlete);
         window.Announcements.sync();
         window.OkzarApp?.askForPush();
+        window.Safety.sync();
         flushPending();
       });
     };
@@ -1392,6 +1400,7 @@
   function onProfileChanged() {
     rejoinWithProfile();
     window.Announcements.sync();
+    window.Safety.sync();
     window.Attendance.sync();
   }
 
@@ -1674,11 +1683,13 @@
         els.athleteRankInput.value = '';
         leaveWorkspace();
         window.Announcements.sync();
+        window.Safety.sync();
         window.Attendance.sync();
       },
     });
 
     window.Announcements.init({ ownershipProof });
+    window.Safety.init({ showToast, ownershipProof });
     window.Attendance.init();
     window.Honors.init({
       showToast,
@@ -1695,7 +1706,7 @@
       showToast,
       getDisciplines: () => App.config?.disciplines || {},
       getName: () => window.ArcheryProfile.getProfile()?.name || App.athlete?.name || '',
-      getClubName: () => App.config?.club?.name || window.Club.code,
+      getClubName: () => (window.Club.isSolo ? '' : App.config?.club?.name || window.Club.code),
       isSignedIn: () => Boolean(window.ArcheryProfile.getToken()),
     });
     window.BowLab.init({
@@ -1884,7 +1895,7 @@
       renderClubLine();
     });
 
-    App.socket.on('leaderboards:update', (data) => {
+    const receiveBoards = (data) => {
       App.leaderboards = data;
       updateEntryLiveHeader();
       window.ArcheryProfile.refreshWaitingPhoto();
@@ -1898,7 +1909,8 @@
         }
         renderAthleteWorkspace();
       }
-    });
+    };
+    App.socket.on('leaderboards:update', (data) => window.Safety.feed('boards', data, receiveBoards));
 
     // An end entered on the paired watch
     App.socket.on('athlete:sync', ({ athlete, rankInfo }) => {
@@ -1917,12 +1929,12 @@
     });
 
     // Antrenör bilgileri düzeltti; atışlar değişmediği için kart olduğu gibi kalır
-    App.socket.on('profile:edited', ({ athleteId, name, rankTitle }) => {
+    App.socket.on('profile:edited', ({ athleteId, name, rankTitle, message = 'Antrenörün bilgilerini güncelledi.' }) => {
       if (App.athlete?.id !== athleteId) return;
       App.athlete = { ...App.athlete, name, rankTitle };
       renderAthleteWorkspace();
       window.ArcheryProfile.refresh();
-      showToast('Antrenörün bilgilerini güncelledi.');
+      showToast(message);
     });
 
     App.socket.on('profile:photo', ({ message }) => {
@@ -1938,6 +1950,7 @@
     window.ArcheryDuel.listen(App.socket);
     window.AthleteClock.listen(App.socket);
     window.Announcements.listen(App.socket);
+    window.Safety.listen(App.socket);
     window.Attendance.listen(App.socket);
     setInterval(flushPending, 5000);
 
