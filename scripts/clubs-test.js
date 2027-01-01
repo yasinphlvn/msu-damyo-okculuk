@@ -379,7 +379,7 @@ async function main() {
   assert.strictEqual((await drive()).mails.length, 1, 'geçerli kod varken yenisi gönderilmez');
   assert.strictEqual((await recover('00000000')).status, 401);
   assert.strictEqual((await recover(ownerCode, 'kisa')).status, 400);
-  const recovered = await recover(ownerCode);
+  const recovered = await recover(mail.body.replace(/\n/g, ' ')); // satırın tamamı yapıştırılırsa da kod bulunur
   assert.ok(recovered.token);
   assert.strictEqual((await recover(ownerCode)).status, 401, 'kod bir kez kullanılır');
   assert.strictEqual((await call('GET', '/api/owner/clubs', { token: owner })).status, 401, 'eski oturumlar düşer');
