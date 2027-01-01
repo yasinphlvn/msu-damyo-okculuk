@@ -99,7 +99,7 @@ document.addEventListener(
     const a = e.target.closest('a[href]');
     if (!a || a.hasAttribute('download') || a.origin !== window.location.origin || a.pathname === '/') return;
     e.preventDefault();
-    Browser.open({ url: ORIGIN + a.pathname + a.search });
+    Browser.open({ url: ORIGIN + a.pathname + a.search + a.hash });
   },
   true
 );

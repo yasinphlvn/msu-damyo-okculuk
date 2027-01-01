@@ -18,7 +18,7 @@ const SITE = { firstCode: 'DAMYO', soloCode: 'BIREYSEL', origin: ORIGIN }; // ko
 const push = fs.existsSync(path.join(ROOT, 'android/app/google-services.json'));
 
 // Tarayıcıda açılan sayfalar ve yalnızca onların dosyaları
-const WEB_ONLY = [/^(admin|kulupler|sure)\.html$/, /^manifest\.json$/, /^js\/(admin.*|owner|coach-gate|coach|clock-remote|sure|final-night|app-update)\.js$/];
+const WEB_ONLY = [/^(admin|kulupler|sure|hesap-sil)\.html$/, /^manifest\.json$/, /^yasal(\/|$)/, /^js\/(admin.*|owner|erase|legal|coach-gate|coach|clock-remote|sure|final-night|app-update)\.js$/];
 
 fs.rmSync(WWW, { recursive: true, force: true });
 fs.cpSync(PUBLIC, WWW, {

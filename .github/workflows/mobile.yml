@@ -112,11 +112,6 @@ jobs:
           profile: pixel_7
           script: node mobile/test/emulator-test.js mobile/android/app/build/outputs/apk/debug/app-debug.apk out/okzar.apk out/ekranlar
 
-      - name: Görüntüleri günlüğe yaz (geçici)
-        if: always()
-        run: |
-          command -v montage >/dev/null || sudo apt-get install -qq -y imagemagick >/dev/null
-          montage out/ekranlar/*.png -resize 360x -tile 4x -geometry +6+6 /tmp/s.jpg && echo SHEET_START && base64 -w 1000 /tmp/s.jpg && echo SHEET_END
       - uses: actions/upload-artifact@v6
         if: always()
         with:

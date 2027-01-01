@@ -68,6 +68,7 @@ Sporcuların kendi telefonlarından anlık bağlanarak seri puanlarını girebil
   - **Gelişimim** son 120 günün oturumlarından en çok puan kazandıracak adımları, eğilimi, ısınma ve yorulma etkisini, müsabaka farkını çıkarır (`public/js/insights.js`). Rastgele dalgalanma bulgu sayılmaz; çıkan adımlar haftalık plana girer.
   - **Tahminim** son 60 günün oturumlarından beklenen yarışma puanı aralığını, hesabın geçmiş turlarda ne kadar tuttuğunu ve puanın hangi halkada, turun hangi bölümünde, hedefin hangi yanında kaybedildiğini gösterir (`public/js/score-forecast.js`). Aynı bölüm antrenör ekranında da vardır.
 - **🧑‍🏫 Antrenör Ekranı:** Yönetici panelinde **Sporcu Profilleri > Sporcuyu Aç**; değerlendirme, ayar geçmişi, yük, müsabaka, numaralı oklar ve plan onayı.
+- **🗑️ Hesap Silme ve Gizlilik:** Sporcu hesabını **Profilim > Hesabımı sil** bölümünden ya da uygulama yüklü değilse `/hesap-sil` sayfasından şifresiyle siler. Silme emri önce Drive yedeğine yazılır; yazılamazsa hesap silinmez. Ardından atış arşivi ve eski yedek kopyaları temizlenir, eski bir yedek hesabı geri getiremez. Yeni bir kişisel kayıt türü eklenince `lib/erasure.js` içindeki `forget` da güncellenmelidir. Eski kopyaların temizliği için Apps Script kodunun güncel sürümü gerekir. Metinler: `/gizlilik`, `/kvkk`, `/acik-riza`.
 - **✅ Karekodla Yoklama:** Antrenör panelin **Yoklama** sekmesinden **Karekodu Göster**'e basar; sporcu telefonunun kamerasıyla okutur (ya da ekrandaki 6 haneli kodu menüdeki yoklama satırına yazar) ve profiliyle geldi sayılır. Kod 30 saniyede bir değişir, en çok 3 dakika geçerlidir; daha eski bir fotoğraf geçmez. Antrenör gelenleri ve gelmeyenleri tek listede görür, elle **Geldi / İzinli / Gelmedi** işaretler, son 30 günü düzeltebilir. Yalnızca onaylı profiller listelenir (`lib/attendance.js`, test: `npm run test:attendance`).
 - **🔔 Duyurular:** Yönetici **Duyurular** sekmesinden herkese veya seçtiği sporculara duyuru gönderir, kimin okuduğunu görür ve duyuruyu silebilir. Uygulaması açık olan sporcu anında, diğerleri uygulamayı açınca görür. Bireysel duyuru yalnızca alıcısına gönderilir (`lib/announcements.js`). Uygulama kapalıyken telefona bildirim gitmez.
 - **☁️ Google Drive Otomatik Bulut Hafıza:**
@@ -167,6 +168,7 @@ npm start
 - **Malzeme Bakımı Testi (kendi sunucusunu açar):** `npm run test:gear`
 - **Antrenman ve Antrenör Ekranı Testi (kendi sunucusunu açar):** `npm run test:training`
 - **Profil Fotoğrafı Testi (kendi sunucusunu açar):** `npm run test:photos`
+- **Hesap Silme Testi (kendi sunucusunu açar):** `npm run test:erasure`
 - **Kulüp Ayrımı Testi (kendi sunucusunu açar):** `npm run test:clubs`
 - **Antrenör Hesapları Testi (kendi sunucusunu açar):** `npm run test:coaches`
 - **Duyuru Testi (kendi sunucusunu açar):** `npm run test:announcements`

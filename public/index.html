@@ -156,6 +156,7 @@
             </div>
           </div>
 
+          <p class="profile-hint legal-hint">Bilgilerinin nasıl kullanıldığını <a href="/kvkk" target="_blank">KVKK aydınlatma metninde</a> okuyabilirsin.</p>
           <button type="button" id="setup-care" class="care-strip open-bow-lab hidden" data-lab="care"></button>
           <div class="form-section-label">Oturum türü</div>
           <div class="mode-switch-bar" id="setup-mode">
@@ -525,6 +526,7 @@
             <input id="reg-code" class="input-field" type="text" maxlength="24" />
           </div>
           <div id="reg-error" class="profile-error hidden" role="alert"></div>
+          <p class="profile-hint">Bilgilerinin nasıl kullanıldığını <a href="/kvkk" target="_blank">KVKK aydınlatma metninde</a> okuyabilirsin.</p>
           <button type="submit" class="btn-primary">Profilimi Oluştur</button>
         </form>
       </div>
@@ -590,7 +592,7 @@
             </div>
             <label class="watch-consent">
               <input id="watch-consent" type="checkbox" />
-              <span>Atış sırasındaki nabzımın profilime kaydedilmesine açık rıza veriyorum. <small>İsteğe bağlıdır; vermezsen yalnızca puan kaydedilir. Nabız sağlık verisidir: sıralamada ve antrenör ekranında görünmez, kayıtlarını yalnızca sen görürsün. Final Gecesi perdesindeki canlı nabız için ayrıca izin istenir. Profilinle birlikte sunucuda ve yöneticinin Google Drive yedeğinde saklanır. İznini istediğin an geri alıp kayıtları silebilirsin.</small></span>
+              <span>Atış sırasındaki nabzımın profilime kaydedilmesine açık rıza veriyorum. <small>İsteğe bağlıdır; vermezsen yalnızca puan kaydedilir. Nabız sağlık verisidir: sıralamada ve antrenör ekranında görünmez, kayıtlarını yalnızca sen görürsün. Final Gecesi perdesindeki canlı nabız için ayrıca izin istenir. Profilinle birlikte sunucuda ve yöneticinin Google Drive yedeğinde saklanır. İznini istediğin an geri alabilirsin, o zaman kayıtların silinir.</small> <a href="/acik-riza#nabiz" target="_blank">Açık rıza metni</a></span>
             </label>
             <div id="watch-error" class="profile-error hidden" role="alert"></div>
             <button type="submit" class="btn-primary">Saati Bağla</button>
@@ -664,6 +666,20 @@
         </details>
         <button type="button" id="recovery-new-btn" class="btn-secondary solo-only" style="width:100%; margin-bottom:10px;">Yeni Kurtarma Kodu Al</button>
         <button type="button" id="profile-logout-btn" class="btn-secondary" style="width:100%;">Profilden Çıkış Yap</button>
+        <details id="profile-delete" class="profile-settings">
+          <summary>Hesabımı sil</summary>
+          <form id="profile-delete-form" class="profile-form">
+            <p class="profile-hint">Profilin, fotoğrafın, bütün atışların, nabız ve omuz kayıtların kalıcı olarak silinir. Geri alınamaz. Bireysel hesabın ve kulübündeki kaydın varsa ikisi birlikte silinir. Eleme tablolarında adının yerine "Silinen sporcu" yazar.</p>
+            <div>
+              <label for="delete-password" class="form-section-label">Onaylamak için şifreni yaz</label>
+              <input id="delete-password" class="input-field" type="password" maxlength="72" autocomplete="current-password" required />
+              <button type="button" class="forgot-btn" id="delete-forgot">Şifremi unuttum</button>
+            </div>
+            <div id="delete-error" class="profile-error hidden" role="alert"></div>
+            <button type="submit" class="btn-danger">Hesabımı Kalıcı Olarak Sil</button>
+          </form>
+        </details>
+        <nav class="legal-links" aria-label="Yasal metinler"><a href="/gizlilik" target="_blank">Gizlilik</a> <a href="/kvkk" target="_blank">KVKK</a> <a href="/acik-riza" target="_blank">Açık rıza metinleri</a></nav>
       </div>
     </div>
   </div>
