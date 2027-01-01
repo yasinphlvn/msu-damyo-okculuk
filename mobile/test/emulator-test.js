@@ -200,16 +200,18 @@ async function run() {
   console.log('✅ 5. Paylaşma penceresi');
   page.close();
 
-  // Mağaza sürümü: küçültülmüş kod açılışta kapanmamalı ve dışarıdan incelenememeli
+  // Mağaza sürümü: kodu deneme sürümünden daha çok küçültülür, bu yüzden ayrıca açılıp bakılır.
+  // (Emülatörün sistemi, hata ayıklaması kapalı uygulamanın sayfasına da bağlanmaya izin verir.)
   adb('uninstall', PKG);
   adb('install', releaseApk);
   adb('logcat', '-c');
   launch();
-  await sleep(8000);
+  page = await connect();
+  await until('mağaza sürümünde kulüp ekranı', () => visible('#club-code'), 90000);
+  assert.ok(await page.eval(async () => (await window.Capacitor.Plugins.App.getInfo()).id === 'app.okzar'), 'Telefon eklentileri çalışmalı');
+  await sleep(1500);
   screenshot('magaza-surumu');
-  const pid = shell('pidof', PKG).trim();
-  assert.ok(pid, 'Mağaza sürümü açılışta kapandı');
-  assert.ok(!shell('cat', '/proc/net/unix').includes(`webview_devtools_remote_${pid}`), 'Mağaza sürümünde hata ayıklama kapalı olmalı');
+  assert.ok(!/pkgFlags=\[[^\]]*DEBUGGABLE/.test(shell('dumpsys', 'package', PKG)), 'Mağaza sürümünde hata ayıklama kapalı olmalı');
   console.log('✅ 6. Mağaza sürümü açılıyor');
 }
 
@@ -219,7 +221,7 @@ try {
   console.error(err);
   try {
     screenshot('hata');
-    console.error(adb('logcat', '-d', '-t', '400', '*:W').toString());
+    console.error(adb('logcat', '-d', 'Capacitor:V', 'Capacitor/Console:V', 'chromium:V', 'AndroidRuntime:V', 'cr_LibraryLoader:V', '*:S').toString());
   } catch {
     // emülatör kapanmış olabilir
   }
