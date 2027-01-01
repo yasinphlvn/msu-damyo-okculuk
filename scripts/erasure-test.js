@@ -114,6 +114,7 @@ function fullBackup() {
       by: { id: 'by', status: 'open', target: `p:${BORA}`, name: 'Bora Kalan', kind: 'behavior', photoId: null, reporters: [{ key: `p:${ADA}`, name: NAME, note: 'rahatsız etti', at: ago(3) }], createdAt: ago(3), updatedAt: ago(3) },
     },
     blocks: { [`p:${BORA}>p:${ADA}`]: { from: `p:${BORA}`, to: `p:${ADA}`, name: NAME, removed: false, updatedAt: ago(3) } },
+    pushDevices: { telefon: { key: `p:${ADA}`, lang: 'tr', at: ago(3) } },
     activity: [{ id: 'ac', at: ago(3), by: 'coach', action: 'Ceza verdi', subject: NAME }],
   };
 }

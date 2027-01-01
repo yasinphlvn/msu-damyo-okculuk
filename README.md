@@ -124,6 +124,30 @@ Saat uygulaması `wear/` klasöründedir (Wear OS 3+). Antrenman, müsabaka, dü
 
 ---
 
+## 📲 Android Uygulaması (Google Play)
+
+`mobile/` klasörü, sporcu arayüzünü (`public/`) gerçek bir telefon uygulamasına çevirir. Arayüz uygulamanın içindedir, kayıtlar sunucuda durur. Altyapı Capacitor'dır; aynı klasörden sonra iPhone uygulaması da çıkarılabilir (`npx cap add ios`, Mac gerekir).
+
+- **İnternetsiz:** Uygulama bağlantı yokken açılır, açık skor kartına puan girilir, seriler bağlantı gelince gönderilir.
+- **Karekod ve kamera:** Kulüp, düello ve yoklama karekodları uygulamanın içinden okunur; profil fotoğrafı kamerayla çekilir.
+- **Bildirim:** Duyuru ve düello daveti uygulama kapalıyken de gelir (Firebase kurulumu gerekir).
+- Antrenör ve yönetici sayfaları tarayıcıda açılır.
+
+**Deneme sürümü:** [okzar.apk](https://github.com/yasinphlvn/msu-damyo-okculuk/releases/download/mobil-deneme/okzar.apk) dosyasını telefonda indirip açın, "bilinmeyen uygulama" iznini verin. Google Play sürümüne geçerken önce bunu kaldırın; imzaları farklıdır.
+
+**Arayüz değişince:** Site hemen güncellenir, uygulama ise mağazaya yeni sürüm yüklenince. Sunucu eski uygulamayla çalışamayacak biçimde değişirse `lib/store-app.js` içindeki `MIN_BUILD` artırılır; eski sürüm kullanıcıyı mağazaya yönlendirir.
+
+Ayarlar (hiçbiri depoya yazılmaz):
+
+| Nerede | Ad | Ne işe yarar |
+| --- | --- | --- |
+| GitHub → Settings → Secrets → Actions | `PLAY_UPLOAD_KEYSTORE`, `PLAY_UPLOAD_PASSWORD` | Play'e yüklenecek `okzar-play.aab` dosyasını imzalar (PKCS12, base64; anahtar adı `okzar`) |
+| GitHub → aynı yer | `GOOGLE_SERVICES_JSON` | Uygulamada bildirimi açar (Firebase'deki Android uygulamasının dosyası) |
+| Render → Environment | `FIREBASE_SERVICE_ACCOUNT` | Sunucunun bildirim göndermesi (Firebase hizmet hesabı JSON'u) |
+| Render → Environment | `ANDROID_CERT_SHA256` | okzar bağlantılarının doğrudan uygulamada açılması (Play Console → Uygulama imzalama) |
+
+Derleme ve emülatör denemesi GitHub Actions'taki "Mağaza uygulaması" iş akışındadır. Yerelde Node 24 ve Android SDK gerekir: `cd mobile && npm ci && npm run sync && npx cap open android`.
+
 ## 💻 Yerel Çalıştırma & Test
 
 ```bash

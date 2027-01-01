@@ -63,7 +63,9 @@
   document.documentElement.classList.toggle('solo', isSolo);
   const prefix = isFirst || !code ? '' : `/k/${code}`;
 
-  const api = (path) => (path.startsWith('/api/') ? prefix + path : path);
+  // Mağaza uygulamasında sayfa telefonun içinden açılır; sunucunun adresi ayrıca verilir
+  const origin = Site.origin || '';
+  const api = (path) => (path.startsWith('/api/') ? origin + prefix + path : path);
   /** Telefonda saklanan kaydın adı; ilk kulübünkiler eskisi gibi kalır. */
   const keyOf = (clubCode, name) => (clubCode === Site.firstCode || !clubCode ? name : `${name}@${clubCode}`);
   const key = (name) => keyOf(code, name);
@@ -150,6 +152,7 @@
         <label for="club-code">Kulüp kodu</label>
         <input id="club-code" lang="en" class="input-field" type="text" maxlength="12" placeholder="Örn. KARTAL" autocapitalize="characters" spellcheck="false" required>
         <button type="submit" class="btn-primary">Kulübe Gir</button>
+        <button type="button" class="btn-secondary app-only" data-scan-qr>Karekod Okut</button>
       </form>
       <form data-way="login" class="hidden">
         <label for="club-username">Kullanıcı adı</label>
@@ -294,6 +297,7 @@
 
   window.Club = {
     code,
+    origin: origin || window.location.origin,
     isFirst,
     isSolo,
     soloCode: Site.soloCode,

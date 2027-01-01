@@ -13,6 +13,7 @@
   const DRAFT_KEY = window.Club.key('msu_damyo_draft_arrows_v1');
   const PLOT_KEY = 'msu_damyo_plot_mode_v1';
   const NUMBERS_KEY = 'okzar_arrow_numbers_v1'; // son seride atılan ok numaraları, sırayla
+  const CARD_KEY = window.Club.key('okzar_last_card_v1'); // mağaza uygulaması bağlantısız açılınca gösterilen kart
   const WIND_KEY = 'okzar_wind_v1';
   const WIND_MS = 3 * 60 * 60 * 1000; // eski rüzgâr yeni antrenmana taşınmasın
 
@@ -477,6 +478,7 @@
     const ath = App.athlete;
     const disc = getCurrentDiscipline();
     if (!ath || !disc) return;
+    if (window.OkzarApp) safeStore.set(CARD_KEY, JSON.stringify({ athlete: ath, rankInfo: App.rankInfo }));
 
     els.athNameDisplay.textContent = ath.rankTitle ? `${ath.name} (${ath.rankTitle})` : ath.name;
     els.athModeBadge.textContent = ath.mode === 'competition' ? 'Müsabaka' : 'Antrenman';
@@ -1248,6 +1250,43 @@
     }
   }
 
+  function restoreDraft(athlete, discipline) {
+    const draft = readJson(DRAFT_KEY, {});
+    App.currentArrows =
+      draft.athleteId === athlete.id && Array.isArray(draft.arrows) ? draft.arrows.slice(0, discipline.arrowsPerEnd) : [];
+    App.currentHits = App.currentArrows.map((_, i) => draft.hits?.[i] || null);
+    App.currentNums = App.currentArrows.map((_, i) => draft.nums?.[i] || null);
+  }
+
+  function showWorkspace() {
+    els.entryView.classList.add('hidden');
+    els.athleteView.classList.remove('hidden');
+    els.athleteBottomNav.classList.remove('hidden');
+    loadStage();
+  }
+
+  /**
+   * Mağaza uygulaması: kart bağlantı beklemeden telefondaki haliyle açılır, seriler
+   * telefonda birikir. Bağlanınca joinAsAthlete aynı kartı sunucudan tazeler.
+   */
+  function openSavedCard() {
+    if (!window.OkzarApp || !App.config) return;
+    const session = readJson(STORAGE_KEY, {});
+    const { athlete, rankInfo } = readJson(CARD_KEY, {});
+    const discipline = App.config.disciplines[athlete?.disciplineId];
+    if (!discipline || athlete.id !== session.athleteId) return;
+    App.athlete = athlete;
+    App.rankInfo = rankInfo;
+    App.lbMode = athlete.mode;
+    App.lbDiscipline = athlete.disciplineId;
+    restoreDraft(athlete, discipline);
+    showWorkspace();
+    switchAthleteTab('scoring');
+    renderAthleteWorkspace();
+    renderTargetMarkers();
+    renderPendingBar();
+  }
+
   function joinAsAthlete(payload, silent = false) {
     const sendJoin = () => {
       const fullPayload = {
@@ -1295,13 +1334,7 @@
         App.rankInfo = res.rankInfo;
         // A dropped connection must not lose the arrows being entered
         if (!sameCard) {
-          const draft = readJson(DRAFT_KEY, {});
-          App.currentArrows =
-            draft.athleteId === res.athlete.id && Array.isArray(draft.arrows)
-              ? draft.arrows.slice(0, res.discipline.arrowsPerEnd)
-              : [];
-          App.currentHits = App.currentArrows.map((_, i) => draft.hits?.[i] || null);
-          App.currentNums = App.currentArrows.map((_, i) => draft.nums?.[i] || null);
+          restoreDraft(res.athlete, res.discipline);
           App.editingEndNumber = null;
         }
         App.lbMode = res.athlete.mode;
@@ -1310,11 +1343,8 @@
 
         const enter = () => {
           if (!App.athlete) return;
-          els.entryView.classList.add('hidden');
-          els.athleteView.classList.remove('hidden');
-          els.athleteBottomNav.classList.remove('hidden');
+          showWorkspace();
           if (!silent) window.scrollTo(0, 0);
-          loadStage();
         };
         if (silent) enter();
         else wipe(enter, res.athlete.name, `${res.athlete.mode === 'competition' ? 'Müsabaka' : 'Antrenman'}, ${res.discipline.name}`);
@@ -1326,9 +1356,9 @@
         window.ArcheryMatch.render();
         window.ArcheryDuel.onJoined(res.athlete);
         window.Announcements.sync();
+        window.OkzarApp?.askForPush();
         window.Safety.sync();
         flushPending();
-
       });
     };
 
@@ -1821,6 +1851,8 @@
     } else if (App.joinCode && App.config?.requireJoinCode) {
       await verifyJoinCodeWithServer(App.joinCode, false);
     }
+
+    openSavedCard();
 
     // Connect real-time Socket.IO (polling first -> seamless upgrade to websocket for all firewalls/tunnels/mobile networks)
     App.socket = window.Club.connect({

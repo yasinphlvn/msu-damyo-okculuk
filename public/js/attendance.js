@@ -58,6 +58,7 @@
         <label for="att-code">Yoklama kodu</label>
         <input id="att-code" class="input-field mono" type="text" inputmode="numeric" pattern="[0-9 ]{6,7}" maxlength="7" required>
         <button type="submit" class="btn-primary">Geldiğimi Bildir</button>
+        <button type="button" class="btn-secondary app-only" data-scan-qr>${icon('qr')} Karekod Okut</button>
       </form>`;
   }
 

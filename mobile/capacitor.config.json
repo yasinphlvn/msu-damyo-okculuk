@@ -1,0 +1,9 @@
+{
+  "appId": "app.okzar",
+  "appName": "OKZAR",
+  "webDir": "www",
+  "backgroundColor": "#050914",
+  "plugins": {
+    "SystemBars": { "style": "DARK" }
+  }
+}

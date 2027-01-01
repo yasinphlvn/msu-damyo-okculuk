@@ -10,6 +10,7 @@
   function loadImage(src) {
     return new Promise((resolve, reject) => {
       const img = new Image();
+      if (/^https?:/.test(src)) img.crossOrigin = 'anonymous'; // yoksa görsel tuvalden dışarı alınamaz
       img.onload = () => resolve(img);
       img.onerror = reject;
       img.src = src;

@@ -101,7 +101,7 @@
 
   /** Kart açılınca veya profil değişince kimlik yenilenir; sunucu doğru listeyi yollar. */
   function sync() {
-    if (S.socket?.connected) S.socket.emit('announcements:subscribe', S.opts.ownershipProof());
+    if (S.socket?.connected) S.socket.emit('announcements:subscribe', { ...S.opts.ownershipProof(), push: window.OkzarApp?.pushDevice() });
   }
 
   function init(opts) {
