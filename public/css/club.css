@@ -101,3 +101,36 @@ body.no-system [data-system] { display: none !important; }
 .forgot-btn { justify-self: start; min-height: 44px; padding: 0; border: 0; background: none; font: inherit; font-size: 0.95rem; font-weight: 600; text-decoration: underline; text-underline-offset: 3px; color: var(--gold-400); cursor: pointer; }
 .forgot-btn:disabled { opacity: 0.5; cursor: default; }
 .owner form.hidden { display: none; }
+
+/* Antrenör hesapları */
+.coach-admin { display: grid; gap: 22px; align-content: start; }
+.coach-admin h2 { margin: 0 0 8px; font-family: var(--font-display); font-size: 1.3rem; }
+.coach-admin p { margin: 0 0 10px; color: var(--text-secondary); line-height: 1.45; }
+.coach-admin form h2, .coach-admin form p { margin: 0; }
+.coach-admin > .hidden { display: none; }
+.coach-admin .btn-primary { width: auto; justify-self: start; padding: 11px 22px; }
+.coach-admin label .input-field { margin-top: 6px; }
+.coach-admin .owner-activity ul { max-height: 640px; }
+.coach-notice { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 10px; margin-bottom: 12px; }
+.coach-notice.hidden { display: none; }
+#panel-coach { color: #fff; }
+
+/* Bireysel Okçu: kulüp, sıralama ve antrenör bölümleri görünmez */
+.solo .club-only { display: none !important; }
+html:not(.solo) .solo-only { display: none !important; }
+.solo .bottom-nav-inner { grid-template-columns: repeat(4, 1fr); }
+.solo .hud-board { grid-template-columns: 1fr auto; }
+.solo-start { display: grid; gap: 12px; padding-bottom: 20px; border-bottom: 1px solid var(--border-slate); }
+.solo-start p { margin: 0; line-height: 1.45; color: var(--text-secondary); }
+.club-gate-card h1 { margin: 0; }
+.club-gate-card h2 { margin: 8px 0 0; font-family: var(--font-display); font-size: 1.4rem; font-weight: 700; }
+.club-gate-card img { margin-bottom: 8px; }
+.club-wait { display: grid; gap: 10px; margin-top: 2px; padding: 12px; line-height: 1.4; background: rgba(4, 6, 12, 0.72); }
+.club-wait.hidden { display: none; }
+.club-wait p { margin: 0; }
+.join-club, .recovery-box { display: grid; gap: 10px; margin-bottom: 14px; padding: 14px; background: var(--navy-800); }
+.join-club.hidden, .recovery-box.hidden { display: none; }
+.join-club form { display: grid; gap: 10px; }
+.join-club h3, .recovery-box h3 { margin: 0; font-family: var(--font-display); font-size: 1.2rem; }
+.join-club p, .recovery-box p { margin: 0; line-height: 1.45; color: var(--text-secondary); }
+.recovery-box strong { font-size: 1.35rem; letter-spacing: 0.06em; color: var(--gold-300); user-select: all; }

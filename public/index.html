@@ -24,8 +24,10 @@
   <link rel="stylesheet" href="/css/penalty.css" />
   <link rel="stylesheet" href="/css/profile-photo.css" />
   <link rel="stylesheet" href="/css/announcements.css" />
+  <link rel="stylesheet" href="/css/attendance.css" />
   <link rel="stylesheet" href="/css/honors.css" />
   <link rel="stylesheet" href="/css/season-story.css" />
+  <link rel="stylesheet" href="/css/story-share.css" />
   <link rel="stylesheet" href="/css/club.css" />
   <link rel="stylesheet" href="/css/pressure.css" />
   <link rel="apple-touch-icon" href="/img/icon-192.png" />
@@ -83,13 +85,14 @@
         <div class="menu-head">
           <h1><img class="menu-logo" src="/img/okzar-logo.svg" alt="OKZAR" width="548" height="108" /></h1>
           <div id="club-line" class="club-line hidden"></div>
+          <div id="club-wait" class="club-wait hidden"></div>
           <p id="entry-session-title" class="menu-session"></p>
         </div>
 
         <div class="menu-tiles">
           <button type="button" class="tile tile-comp" data-menu="competition">
             <svg class="tile-ico" aria-hidden="true"><use href="/img/icons.svg#trophy"/></svg>
-            <span class="tile-text"><strong>Müsabaka</strong><small>Resmî World Archery serisi ve sıralama</small></span>
+            <span class="tile-text"><strong>Müsabaka</strong><small class="club-only">Resmî World Archery serisi ve sıralama</small><small class="solo-only">Resmî World Archery turu</small></span>
             <span id="menu-count-competition" class="tile-count"></span>
           </button>
           <button type="button" class="tile tile-train" data-menu="training">
@@ -103,7 +106,9 @@
           </button>
         </div>
 
-        <button type="button" id="menu-honors" class="menu-honors hidden" data-honors="open"></button>
+        <button type="button" id="menu-attendance" class="menu-attendance hidden"></button>
+
+        <button type="button" id="menu-honors" class="menu-honors club-only hidden" data-honors="open"></button>
 
         <div id="profile-guest-box" class="menu-profile">
           <span class="menu-avatar"><svg class="ico" aria-hidden="true"><use href="/img/icons.svg#user"/></svg></span>
@@ -149,6 +154,7 @@
             </div>
           </div>
 
+          <button type="button" id="setup-care" class="care-strip open-bow-lab hidden" data-lab="care"></button>
           <div class="form-section-label">Oturum türü</div>
           <div class="mode-switch-bar" id="setup-mode">
             <button type="button" class="mode-switch-btn active" data-mode="competition">Müsabaka</button>
@@ -206,7 +212,7 @@
         </div>
         <div id="athlete-clock" class="hidden"></div>
         <div class="hud-board">
-          <div class="hud-rank"><small id="ath-rank-title">Sıra</small><strong id="ath-rank">—</strong><small id="ath-rank-of"></small></div>
+          <div class="hud-rank club-only"><small id="ath-rank-title">Sıra</small><strong id="ath-rank">—</strong><small id="ath-rank-of"></small></div>
           <div class="hud-total"><strong id="kpi-total">0</strong><small id="kpi-total-label">Puan</small></div>
           <dl class="hud-stats">
             <div><dt>Ok ort.</dt><dd id="kpi-avg">0.00</dd></div>
@@ -289,7 +295,7 @@
             </div>
           </div>
 
-          <div class="panel-card">
+          <div class="panel-card club-only">
             <div class="form-section-label">Kategorinde ilk 3</div>
             <ol id="mini-top3-list" class="rows"></ol>
           </div>
@@ -372,7 +378,7 @@
         <span class="nav-ico"><svg class="ico" aria-hidden="true"><use href="/img/icons.svg#target"/></svg></span>
         <span>Atış</span>
       </button>
-      <button type="button" class="nav-tab-btn" data-tab="leaderboard">
+      <button type="button" class="nav-tab-btn club-only" data-tab="leaderboard">
         <span class="nav-ico"><svg class="ico" aria-hidden="true"><use href="/img/icons.svg#trophy"/></svg></span>
         <span>Sıralama</span>
       </button>
@@ -464,20 +470,39 @@
           <button type="submit" class="btn-primary">Giriş Yap</button>
         </form>
 
+        <form id="profile-recover-form" class="profile-form hidden">
+          <p class="profile-hint">Kayıt olurken verilen 12 haneli kurtarma kodunla yeni şifre belirlersin.</p>
+          <div>
+            <label for="rec-username" class="form-section-label">Kullanıcı Adı</label>
+            <input id="rec-username" class="input-field" type="text" maxlength="40" autocomplete="username" autocapitalize="none" spellcheck="false" required />
+          </div>
+          <div>
+            <label for="rec-code" class="form-section-label">Kurtarma kodu</label>
+            <input id="rec-code" class="input-field mono" type="text" maxlength="20" autocomplete="off" autocapitalize="characters" spellcheck="false" placeholder="XXXX-XXXX-XXXX" required />
+          </div>
+          <div>
+            <label for="rec-password" class="form-section-label">Yeni Şifre</label>
+            <input id="rec-password" class="input-field" type="password" minlength="6" maxlength="72" autocomplete="new-password" required />
+          </div>
+          <div id="rec-error" class="profile-error hidden" role="alert"></div>
+          <button type="submit" class="btn-primary">Şifremi Yenile</button>
+          <button type="button" id="rec-back" class="btn-secondary">Vazgeç</button>
+        </form>
+
         <form id="profile-register-form" class="profile-form hidden">
           <div>
             <label for="reg-name" class="form-section-label">Ad Soyad *</label>
             <input id="reg-name" class="input-field" type="text" maxlength="60" autocomplete="name" required />
           </div>
-          <div>
+          <div class="club-only">
             <label for="reg-department" class="form-section-label">Bölüm (İsteğe Bağlı)</label>
             <input id="reg-department" class="input-field" type="text" maxlength="40" />
           </div>
-          <div>
+          <div class="club-only">
             <label for="reg-branch" class="form-section-label">Branş (İsteğe Bağlı)</label>
             <input id="reg-branch" class="input-field" type="text" maxlength="40" />
           </div>
-          <div>
+          <div class="club-only">
             <label for="reg-rank" class="form-section-label">Sınıf / Bölük (İsteğe Bağlı)</label>
             <input id="reg-rank" class="input-field" type="text" maxlength="40" />
           </div>
@@ -506,6 +531,8 @@
         <div id="profile-detail-name" class="profile-name">Profil yükleniyor...</div>
         <div id="profile-detail-sub" class="profile-hint" style="margin-bottom:12px;"></div>
         <button type="button" id="profile-edit-btn" class="btn-secondary" style="width:100%; margin-bottom:12px;">Bilgilerimi Düzenle</button>
+        <section id="recovery-box" class="recovery-box hidden" role="status"></section>
+        <section id="join-club" class="join-club hidden"></section>
         <div id="profile-photo" class="photo-box"></div>
         <input id="photo-file" type="file" accept="image/*" class="hidden" aria-label="Fotoğraf seç" />
         <button type="button" class="btn-primary open-season-story" data-ss="open">Sezon Hikâyem</button>
@@ -517,6 +544,7 @@
           <button type="button" class="btn-secondary open-bow-lab" data-lab="card">Yay Kartım</button>
           <button type="button" class="btn-secondary open-bow-lab" data-lab="tests">Ayar Testleri</button>
           <button type="button" class="btn-secondary open-bow-lab" data-lab="arrows">Oklarım</button>
+          <button type="button" class="btn-secondary open-bow-lab" data-lab="care">Malzeme Bakımı</button>
           <button type="button" class="btn-secondary open-training-lab" data-tl="plan">Haftalık Planım</button>
           <button type="button" class="btn-secondary open-training-lab" data-tl="growth">Gelişim Analizi</button>
           <button type="button" class="btn-secondary open-training-lab" data-tl="load">Yük ve Yorgunluk</button>
@@ -632,6 +660,7 @@
             <button type="submit" class="btn-primary">Değişiklikleri Kaydet</button>
           </form>
         </details>
+        <button type="button" id="recovery-new-btn" class="btn-secondary solo-only" style="width:100%; margin-bottom:10px;">Yeni Kurtarma Kodu Al</button>
         <button type="button" id="profile-logout-btn" class="btn-secondary" style="width:100%;">Profilden Çıkış Yap</button>
       </div>
     </div>
@@ -688,6 +717,7 @@
         <button type="button" class="filter-tab" data-lab="card">Yay Kartım</button>
         <button type="button" class="filter-tab" data-lab="tests">Ayar Testleri</button>
         <button type="button" class="filter-tab" data-lab="arrows">Oklarım</button>
+        <button type="button" class="filter-tab" data-lab="care">Bakım</button>
       </div>
       <div id="bow-lab-pane"></div>
     </div>
@@ -739,6 +769,16 @@
     </div>
   </div>
 
+  <div id="attendance" class="bow-lab hidden" role="dialog" aria-modal="true" aria-labelledby="attendance-title">
+    <div class="lab-body">
+      <div class="lab-head">
+        <h2 id="attendance-title">Yoklama</h2>
+        <button type="button" id="attendance-close" class="icon-btn" data-att="close" aria-label="Kapat">✕</button>
+      </div>
+      <div id="attendance-body"></div>
+    </div>
+  </div>
+
   <div id="honors-view" class="bow-lab hidden" role="dialog" aria-modal="true" aria-labelledby="honors-title">
     <div class="lab-body">
       <div class="lab-head">
@@ -759,6 +799,14 @@
       <button type="button" id="ss-prev" class="btn-secondary" data-ss="prev">Geri</button>
       <button type="button" id="ss-next" class="btn-primary" data-ss="next">Devam</button>
     </div>
+  </div>
+
+  <div id="card-moment" class="card-moment hidden" role="dialog" aria-modal="true" aria-labelledby="card-moment-title">
+    <div class="ss-top">
+      <h2 id="card-moment-title"></h2>
+      <button type="button" id="card-moment-close" class="icon-btn" aria-label="Kapat">✕</button>
+    </div>
+    <div id="card-moment-body" class="ss-cards"></div>
   </div>
 
   <div id="clock-full" class="sc-full hidden" role="dialog" aria-modal="true" aria-label="Resmî atış süresi">
@@ -786,9 +834,14 @@
   <script src="/js/duel.js"></script>
   <script src="/js/poster.js"></script>
   <script src="/js/round-summary.js"></script>
+  <script src="/js/story-cards.js"></script>
+  <script src="/js/card-video.js"></script>
+  <script src="/js/story-share.js"></script>
   <script src="/js/season-story.js"></script>
   <script src="/js/tuning.js"></script>
   <script src="/js/training-rules.js"></script>
+  <script src="/js/gear-rules.js"></script>
+  <script src="/js/gear-care.js"></script>
   <script src="/js/insights.js"></script>
   <script src="/js/pressure-rules.js"></script>
   <script src="/js/score-forecast.js"></script>
@@ -798,6 +851,7 @@
   <script src="/js/training-lab.js"></script>
   <script src="/js/pressure.js"></script>
   <script src="/js/announcements.js"></script>
+  <script src="/js/attendance.js"></script>
   <script src="/js/app.js"></script>
 </body>
 </html>

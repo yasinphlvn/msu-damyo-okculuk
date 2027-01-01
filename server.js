@@ -5,17 +5,17 @@ const http = require('http');
 const path = require('path');
 const { Server } = require('socket.io');
 const { normalizePublicUrl, getLocalLanIPs } = require('./lib/club');
-const { createClubs, CODE_PATTERN } = require('./lib/clubs');
+const { createClubs, CODE_PATTERN, SOLO_CODE } = require('./lib/clubs');
 const { createDatabase } = require('./lib/database');
 
 const PORT = Number(process.env.PORT) || 3000;
 const DATA_DIR = process.env.DATA_DIR || path.join(__dirname, 'data');
 const PUBLIC_DIR = path.join(__dirname, 'public');
-const SHUTDOWN_FLUSH_MS = 8000;
+const SHUTDOWN_FLUSH_MS = 25000; // Render kills the process 30 s after SIGTERM
 
 // Owner of everything recorded before clubs were separated. Changing it breaks shared links.
 const FIRST_CLUB_CODE = String(process.env.FIRST_CLUB_CODE || 'DAMYO').trim().toUpperCase();
-if (!CODE_PATTERN.test(FIRST_CLUB_CODE)) throw new Error('FIRST_CLUB_CODE must be 3-12 letters or digits');
+if (!CODE_PATTERN.test(FIRST_CLUB_CODE) || FIRST_CLUB_CODE === SOLO_CODE) throw new Error('FIRST_CLUB_CODE must be 3-12 letters or digits');
 
 // Changes with every interface release; open pages compare it on reconnect and refresh themselves
 const APP_VERSION = (() => {

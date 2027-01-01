@@ -49,11 +49,11 @@
 
     <section id="owner-recover" class="panel-card hidden">
       <h2>Yönetici şifreni yenile</h2>
-      <p>Google Drive'ına 8 haneli bir kod yazılır. Drive'ını açıp <strong translate="no">OKZAR_Yonetici_Kodu</strong> dosyasındaki kodu buraya gir.</p>
-      <button type="button" id="owner-send-code" class="btn-primary">Kodu Drive'ıma Gönder</button>
+      <p>Drive yedeğinin tutulduğu Google hesabının e-postasına 8 haneli bir kod gönderilir. Kodu buraya yazıp yeni şifreni belirlersin.</p>
+      <button type="button" id="owner-send-code" class="btn-primary">Kodu E-postama Gönder</button>
       <form class="hidden">
-        <p>Kod Drive'ına yazıldı. 15 dakika geçerli. <a href="https://drive.google.com/drive/search?q=OKZAR_Yonetici_Kodu" target="_blank" rel="noopener">Drive'ı aç</a></p>
-        <label class="form-section-label">Drive'daki kod<input name="code" class="input-field" type="text" inputmode="numeric" maxlength="12" autocomplete="one-time-code" required></label>
+        <p>Kod e-postana gönderildi. 15 dakika geçerli. Göremezsen Spam klasörüne bak.</p>
+        <label class="form-section-label">E-postadaki kod<input name="code" class="input-field" type="text" inputmode="numeric" maxlength="12" autocomplete="one-time-code" required></label>
         <label class="form-section-label">Yeni yönetici şifren (en az 8 karakter)<input name="newPassword" class="input-field" type="password" minlength="8" autocomplete="new-password" required></label>
         <button type="submit" class="btn-primary">Şifreyi Kaydet</button>
       </form>
@@ -132,6 +132,7 @@
     <footer class="owner-foot"><span class="yg-mark" role="img" aria-label="Dr. Yasin Gökşin"><svg aria-hidden="true"><use href="/img/icons.svg#yg"/></svg><span lang="tr" aria-hidden="true">YASİN GÖKŞİN</span></span></footer>
   </main>
   <script src="/js/ui.js"></script>
+  <script src="/js/admin-coaches.js"></script>
   <script src="/js/owner.js"></script>
 </body>
 </html>

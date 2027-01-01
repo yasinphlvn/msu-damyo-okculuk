@@ -1,5 +1,5 @@
 /* ==========================================================================
-   Altın Kemer ve Haftanın Okçusu: klasik ve makaralı yay ayrı gösterilir.
+   Altın Kemer ve Haftanın Okçusu: dört kategori ayrı gösterilir.
    Sporcu ekranı, antrenör paneli ve projeksiyon bu dosyayı ortak kullanır.
    Kuralları ve hesabı sunucu yürütür (lib/honors.js).
    ========================================================================== */
@@ -11,19 +11,16 @@
   const $ = (id) => document.getElementById(id);
   const DAY_MS = 24 * 60 * 60 * 1000;
   const SEEN_KEY = 'honors_seen';
-  const BOWS = { R: 'Klasik Yay', C: 'Makaralı Yay' };
   const KINDS = {
     bestEnd: {
       title: 'En iyi seri',
       value: (r) => r.total,
       detail: (r) => `${r.arrows} okta ${r.total} puan${r.xs ? `, ${r.xs} X` : ''}`,
-      category: true,
     },
     improved: {
       title: 'En çok gelişen',
       value: (r) => `+${r.gain.toFixed(2)}`,
       detail: (r) => `Ok ortalaması ${r.before.toFixed(2)} → ${r.average.toFixed(2)}`,
-      category: true,
     },
     duels: {
       title: 'En çok düello kazanan',
@@ -32,11 +29,11 @@
     },
   };
 
-  const S = { opts: null, data: null, bow: 'R', returnFocus: null };
+  const S = { opts: null, data: null, disc: 'recurve_indoor', returnFocus: null };
 
+  const disciplineIds = () => Object.keys(S.data.belts);
   const disciplineName = (id) => S.opts.getDisciplines()[id]?.shortName || '';
-  const detailOf = (kind, r) => [KINDS[kind].detail(r), KINDS[kind].category ? disciplineName(r.disciplineId) : ''].filter(Boolean);
-  const hasWinners = (week, bow) => Boolean(week) && Object.keys(KINDS).some((kind) => week[bow][kind].length);
+  const hasWinners = (week, disc) => Boolean(week) && Object.keys(KINDS).some((kind) => week[disc][kind].length);
   const isOpen = () => Boolean($('honors-view')) && !$('honors-view').classList.contains('hidden');
 
   const shortDate = (ms) => new Date(ms).toLocaleDateString('tr-TR', { day: 'numeric', month: 'long', timeZone: 'Europe/Istanbul' });
@@ -50,8 +47,8 @@
   // ==========================================================================
   // KEMER
   // ==========================================================================
-  const beltSvg = (bow) => `
-    <svg class="belt-art bow-${bow}" viewBox="0 0 320 112" aria-hidden="true">
+  const beltSvg = (disc) => `
+    <svg class="belt-art bow-${S.opts.getDisciplines()[disc]?.bowCode}" viewBox="0 0 320 112" aria-hidden="true">
       <path class="belt-strap" d="M4 40Q80 26 160 26T316 40V76Q240 90 160 90T4 76Z"/>
       <path class="belt-stitch" d="M8 46Q82 32 160 32T312 46M8 70Q82 84 160 84T312 70"/>
       <path class="belt-gold" d="M44 38 82 30V86L44 78ZM276 38 238 30V86L276 78Z"/>
@@ -61,13 +58,13 @@
       <circle cx="160" cy="55" r="32" fill="#2563eb"/><circle cx="160" cy="55" r="24" fill="#dc2626"/><circle cx="160" cy="55" r="15" fill="#facc15"/><circle cx="160" cy="55" r="4" fill="#0f172a"/>
     </svg>`;
 
-  function beltHtml(bow, { canVacate = false } = {}) {
-    const { holder, past } = S.data.belts[bow];
+  function beltHtml(disc, { canVacate = false } = {}) {
+    const { holder, past } = S.data.belts[disc];
     const history = past.map((h) => `<li><span translate="no">${escapeHtml(h.name)}</span> <small>${heldFor(h.wonAt, h.lostAt)}</small></li>`).join('');
     return `
-      <section class="belt-card bow-${bow}">
-        ${beltSvg(bow)}
-        <p class="belt-kicker">Altın Kemer</p>
+      <section class="belt-card">
+        ${beltSvg(disc)}
+        <p class="belt-kicker"><span>Altın Kemer</span> <span>${escapeHtml(disciplineName(disc))}</span></p>
         ${
           holder
             ? `<div class="belt-holder"><span class="belt-avatar" aria-hidden="true">${avatarHtml(holder.name, holder.photo)}</span><h3 translate="no">${escapeHtml(holder.name)}</h3></div>
@@ -75,7 +72,7 @@
             : '<h3>Kemer sahibini bekliyor</h3><p>İki kayıtlı sporcunun oynadığı ilk düelloyu kazanan alır.</p>'
         }
         ${history ? `<div class="belt-past"><b>Önceki sahipleri</b><ul>${history}</ul></div>` : ''}
-        ${canVacate && holder ? `<button type="button" class="btn-secondary" data-honors="vacate" data-bow="${bow}">Kemeri Boşa Çıkar</button>` : ''}
+        ${canVacate && holder ? `<button type="button" class="btn-secondary" data-honors="vacate" data-disc="${disc}">Kemeri Boşa Çıkar</button>` : ''}
       </section>`;
   }
 
@@ -85,23 +82,23 @@
   const winnerHtml = (kind, r) => `
     <li class="week-winner">
       <span class="week-avatar" aria-hidden="true">${avatarHtml(r.name, r.photo)}</span>
-      <span class="week-main"><small>${KINDS[kind].title}</small><strong translate="no">${escapeHtml(r.name)}</strong><span class="week-detail">${detailOf(kind, r).map((d) => `<span>${escapeHtml(d)}</span>`).join('')}</span></span>
+      <span class="week-main"><small>${KINDS[kind].title}</small><strong translate="no">${escapeHtml(r.name)}</strong><span class="week-detail">${escapeHtml(KINDS[kind].detail(r))}</span></span>
       <b class="week-value">${KINDS[kind].value(r)}</b>
     </li>`;
 
-  function closedWeekHtml(bow, { canShare = true } = {}) {
+  function closedWeekHtml(disc, { canShare = true } = {}) {
     const week = S.data.awards;
-    if (!hasWinners(week, bow)) return '<h3>Haftanın Okçuları</h3><div class="empty-state">Geçen hafta bu yayda sonuç çıkmadı. Yeni sonuçlar pazar 20.00\'de açıklanır.</div>';
-    const winners = Object.keys(KINDS).filter((kind) => week[bow][kind].length);
+    if (!hasWinners(week, disc)) return '<h3>Haftanın Okçuları</h3><div class="empty-state">Geçen hafta bu kategoride sonuç çıkmadı. Yeni sonuçlar pazar 20.00\'de açıklanır.</div>';
+    const winners = Object.keys(KINDS).filter((kind) => week[disc][kind].length);
     return `
       <h3>Haftanın Okçuları</h3>
       <p class="week-dates">${weekLabel(week)}</p>
-      <ul class="week-winners">${winners.map((kind) => winnerHtml(kind, week[bow][kind][0])).join('')}</ul>
-      ${canShare ? `<button type="button" class="btn-primary" data-honors="share" data-bow="${bow}">${icon('share')} Kartı Paylaş</button>` : ''}`;
+      <ul class="week-winners">${winners.map((kind) => winnerHtml(kind, week[disc][kind][0])).join('')}</ul>
+      ${canShare ? `<button type="button" class="btn-primary" data-honors="share" data-disc="${disc}">${icon('share')} Kartı Paylaş</button>` : ''}`;
   }
 
-  function liveWeekHtml(bow) {
-    const week = S.data.week[bow];
+  function liveWeekHtml(disc) {
+    const week = S.data.week[disc];
     const table = (kind) => `
       <div class="week-live">
         <h4>${KINDS[kind].title}</h4>
@@ -111,7 +108,7 @@
                 .map(
                   (r, i) => `
               <li class="row"><span class="row-rank">${i + 1}</span>
-                <span class="row-main"><strong translate="no">${escapeHtml(r.name)}</strong><small>${detailOf(kind, r).map((d) => `<span>${escapeHtml(d)}</span>`).join('')}</small></span>
+                <span class="row-main"><strong translate="no">${escapeHtml(r.name)}</strong><small>${escapeHtml(KINDS[kind].detail(r))}</small></span>
                 <span class="row-score">${KINDS[kind].value(r)}</span></li>`
                 )
                 .join('')}</ol>`
@@ -123,10 +120,10 @@
 
   const RULES = `
     <details class="honors-rules"><summary>Nasıl kazanılır?</summary><ul>
-      <li>Klasik ve makaralı yay ayrı yarışır. Her yayın kendi kemeri ve kendi birincileri vardır.</li>
+      <li>Klasik ve makaralı yay, salon ve açık hava ayrı yarışır. Dört kategorinin her birinin kendi kemeri ve kendi birincileri vardır.</li>
       <li>Kemeri almak için sahibini düelloda yenmen gerekir. Kemer sahibi düellodan çekilirse kemeri kaybeder.</li>
-      <li>En iyi seride ok başına puana bakılır. Eşitlikte uzun seri, sonra X sayısı öne geçer.</li>
-      <li>Gelişim, bu haftaki ok ortalamanın önceki dört haftayla farkıdır. İki dönemde de aynı kategoride en az 30 ok gerekir.</li>
+      <li>En iyi seride ok başına puana bakılır. Eşitlikte X sayısı fazla olan öne geçer.</li>
+      <li>Gelişim, bu haftaki ok ortalamanın önceki dört haftayla farkıdır. İki dönemde de o kategoride en az 30 ok gerekir.</li>
       <li>Aynı rakibe karşı haftada en çok 3 galibiyet sayılır. Çekilmeyle biten düello sayılmaz.</li>
       <li>Yalnızca kayıtlı sporcular yarışır. Süren cezası olan sporcu listeye giremez.</li>
     </ul></details>`;
@@ -135,12 +132,12 @@
   // EKRANLAR
   // ==========================================================================
   /** Sıralama sekmesindeki iki kısa kutu */
-  function renderStrip(bow) {
+  function renderStrip(disc) {
     if (!S.data) return;
-    const { holder } = S.data.belts[bow];
-    const best = S.data.awards?.[bow].bestEnd[0];
+    const { holder } = S.data.belts[disc];
+    const best = S.data.awards?.[disc].bestEnd[0];
     const tile = (cls, ico, title, main) => `
-      <button type="button" class="honor-tile ${cls}" data-honors="open" data-bow="${bow}">${ico}<span><small>${title}</small>${main}</span></button>`;
+      <button type="button" class="honor-tile ${cls}" data-honors="open" data-disc="${disc}">${ico}<span><small>${title}</small>${main}</span></button>`;
     const name = (n) => `<strong translate="no">${escapeHtml(n)}</strong>`;
     $('lb-honors').innerHTML =
       tile('is-belt', icon('belt'), 'Altın Kemer', holder ? name(holder.name) : '<strong>Sahibini bekliyor</strong>') +
@@ -150,7 +147,7 @@
   function renderMenu() {
     const button = $('menu-honors');
     if (!button || !S.data) return;
-    const isNew = Object.keys(BOWS).some((bow) => hasWinners(S.data.awards, bow)) && readSeen() !== String(S.data.awards.start);
+    const isNew = disciplineIds().some((id) => hasWinners(S.data.awards, id)) && readSeen() !== String(S.data.awards.start);
     button.innerHTML = `${icon('belt')}<span><strong>Altın Kemer ve Haftanın Okçusu</strong></span>${isNew ? '<b>Yeni</b>' : icon('next')}`;
     button.classList.remove('hidden');
   }
@@ -175,16 +172,16 @@
   function renderView() {
     const isRulesOpen = Boolean($('honors-body').querySelector('.honors-rules[open]'));
     $('honors-body').innerHTML = `
-      <div class="mode-switch-bar">${Object.entries(BOWS)
-        .map(([bow, name]) => `<button type="button" class="mode-switch-btn ${bow === S.bow ? 'active' : ''}" aria-pressed="${bow === S.bow}" data-honors="bow" data-bow="${bow}">${name}</button>`)
+      <div class="mode-switch-bar honors-switch">${disciplineIds()
+        .map((id) => `<button type="button" class="mode-switch-btn ${id === S.disc ? 'active' : ''}" aria-pressed="${id === S.disc}" data-honors="disc" data-disc="${id}">${escapeHtml(disciplineName(id))}</button>`)
         .join('')}</div>
-      ${beltHtml(S.bow)}${closedWeekHtml(S.bow)}${liveWeekHtml(S.bow)}${RULES}`;
+      ${beltHtml(S.disc)}${closedWeekHtml(S.disc)}${liveWeekHtml(S.disc)}${RULES}`;
     $('honors-body').querySelector('.honors-rules').open = isRulesOpen;
   }
 
-  function open(bow) {
+  function open(disc) {
     if (!S.data) return;
-    S.bow = BOWS[bow] ? bow : S.bow;
+    S.disc = S.data.belts[disc] ? disc : S.disc;
     S.returnFocus = document.activeElement;
     renderView();
     $('honors-view').classList.remove('hidden');
@@ -198,26 +195,28 @@
     S.returnFocus?.focus?.({ preventScroll: true });
   }
 
-  /** Antrenör paneli (yan yana iki yay) ve projeksiyon */
+  /** Antrenör paneli dört kategoriyi gösterir; projeksiyon, kemeri veya birincisi olanları. */
   function boardHtml({ admin = false } = {}) {
     if (!S.data) return '';
-    return `<div class="honors-board">${Object.entries(BOWS)
-      .map(([bow, name]) => `<section><h2>${name}</h2>${beltHtml(bow, { canVacate: admin })}${closedWeekHtml(bow, { canShare: admin })}${admin ? liveWeekHtml(bow) : ''}</section>`)
+    const active = disciplineIds().filter((id) => admin || S.data.belts[id].holder || hasWinners(S.data.awards, id));
+    const shown = active.length ? active : disciplineIds();
+    return `<div class="honors-board count-${shown.length}">${shown
+      .map((id) => `<section><h2>${escapeHtml(disciplineName(id))}</h2>${beltHtml(id, { canVacate: admin })}${closedWeekHtml(id, { canShare: admin })}${admin ? liveWeekHtml(id) : ''}</section>`)
       .join('')}</div>${admin ? RULES : ''}`;
   }
 
   // ==========================================================================
   // PAYLAŞIM KARTI
   // ==========================================================================
-  async function drawPoster(bow) {
+  async function drawPoster(disc) {
     const week = S.data.awards;
     const { g, text, finish } = await window.Poster.create({ shadeFrom: 0, shadeTo: 520 });
     text('HAFTANIN OKÇULARI', 64, 330, 'italic 800', 128, '#fff', { max: 952 });
-    text(BOWS[bow], 66, 398, '700', 58, '#ffc928');
+    text(disciplineName(disc), 66, 398, '700', 58, '#ffc928');
     text(weekLabel(week), 1016, 398, '600', 42, '#c4d0e4', { align: 'right' });
-    const winners = Object.keys(KINDS).filter((kind) => week[bow][kind].length);
+    const winners = Object.keys(KINDS).filter((kind) => week[disc][kind].length);
     for (const [i, kind] of winners.entries()) {
-      const r = week[bow][kind][0];
+      const r = week[disc][kind][0];
       const y = 450 + i * 272;
       g.fillStyle = 'rgba(30,47,77,0.92)';
       g.fillRect(64, y, 952, 248);
@@ -233,7 +232,7 @@
       const max = 986 - width - 30 - 300;
       text(KINDS[kind].title, 300, y + 58, '700', 40, '#ffdf7a', { max });
       text(r.name.toLocaleUpperCase('tr-TR'), 300, y + 144, 'italic 800', 78, '#fff', { max });
-      text(detailOf(kind, r).join(', '), 300, y + 206, '600', 38, '#c4d0e4', { max: 686 });
+      text(KINDS[kind].detail(r), 300, y + 206, '600', 38, '#c4d0e4', { max: 686 });
     }
     return finish();
   }
@@ -242,7 +241,7 @@
   // OLAYLAR
   // ==========================================================================
   function receive(data) {
-    const isFresh = S.data && data.awards && data.awards.start !== S.data.awards?.start && Object.keys(BOWS).some((bow) => hasWinners(data.awards, bow));
+    const isFresh = S.data && data.awards && data.awards.start !== S.data.awards?.start && Object.keys(data.belts).some((id) => hasWinners(data.awards, id));
     S.data = data;
     renderMenu();
     if (isOpen()) renderView();
@@ -251,23 +250,23 @@
   }
 
   const ACTIONS = {
-    open: (btn) => open(btn.dataset.bow || S.opts.getBow()),
+    open: (btn) => open(btn.dataset.disc || S.opts.getDiscipline()),
     close,
-    bow: (btn) => {
-      S.bow = btn.dataset.bow;
+    disc: (btn) => {
+      S.disc = btn.dataset.disc;
       renderView();
-      $('honors-body').querySelector(`[data-honors="bow"][data-bow="${S.bow}"]`).focus({ preventScroll: true });
+      $('honors-body').querySelector(`[data-honors="disc"][data-disc="${S.disc}"]`).focus({ preventScroll: true });
     },
-    share: (btn) => window.Poster.share(btn, () => drawPoster(btn.dataset.bow), 'okzar-haftanin-okculari.jpg', S.opts.showToast),
-    vacate: (btn) => S.opts.vacate(btn.dataset.bow, BOWS[btn.dataset.bow]),
+    share: (btn) => window.Poster.share(btn, () => drawPoster(btn.dataset.disc), 'okzar-haftanin-okculari.jpg', S.opts.showToast),
+    vacate: (btn) => S.opts.vacate(btn.dataset.disc, disciplineName(btn.dataset.disc)),
   };
 
   /**
    * @param {object} opts
    * @param {() => Record<string, object>} opts.getDisciplines
    * @param {() => void} opts.onChange          yeni veri gelince çağrılır
-   * @param {() => string} [opts.getBow]        sporcunun yayı (R veya C)
-   * @param {(bow: string, name: string) => void} [opts.vacate]  yalnızca panelde
+   * @param {() => string} [opts.getDiscipline]  sporcunun kategorisi
+   * @param {(disciplineId: string, name: string) => void} [opts.vacate]  yalnızca panelde
    */
   function init(opts) {
     S.opts = opts;
@@ -284,11 +283,11 @@
 
   window.Honors = {
     init,
-    listen: (socket) => socket.on('honors:update', receive),
+    listen: (socket) => socket.on('honors:state', receive),
     renderStrip,
     boardHtml,
     beltArt: beltSvg,
-    beltHtml: (bow) => (S.data ? beltHtml(bow) : ''),
+    beltHtml: (disc) => (S.data && !window.Club.isSolo ? beltHtml(disc) : ''),
     /** Kemer sahibinin adının yanındaki simge */
     badge: (r) => (r.belt ? `<span class="belt-badge" role="img" aria-label="Altın Kemer sahibi" title="Altın Kemer sahibi">${icon('belt')}</span>` : ''),
   };

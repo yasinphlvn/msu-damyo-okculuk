@@ -136,6 +136,9 @@ const driveHas = (app, username) => until(`Drive yedeğinde ${username}`, async 
 
 const card = { mode: 'training', disciplineId: 'recurve_indoor' };
 const PIN = 'ilk-kulup-7';
+const SOLO = '/k/BIREYSEL';
+const COACH = { username: 'hoca', name: 'Hoca Deneme', password: 'hoca1234' };
+const coachEnters = async (app) => (await app.call('POST', '/api/admin/login', { body: { username: COACH.username, pin: COACH.password } })).ok === true;
 
 async function main() {
   await db.connect();
@@ -151,6 +154,9 @@ async function main() {
   await until('kulüp', async () => (await app.call('GET', '/k/KARTAL/api/health')).driveBootRestoreDone);
   await app.register('kartalli', '/k/KARTAL');
   const ayse = await app.register('ayse');
+  await app.register('kulupsuz', SOLO);
+  const coach = await app.call('POST', '/api/admin/coaches/me', { admin, body: COACH });
+  assert.strictEqual(coach.ok, true, coach.error);
   let ask = await app.socket();
   const joined = await ask('athlete:join', { ...card, profileToken: ayse });
   assert.strictEqual((await ask('score:submitEnd', { arrows: ['X', '10', '9'] })).ok, true);
@@ -168,6 +174,8 @@ async function main() {
   assert.strictEqual((await app.health()).database, 'ok');
   assert.strictEqual((await ids(main1, 'profiles')).length, 1);
   assert.strictEqual((await ids(main1, 'profiles', 'KARTAL')).length, 1);
+  assert.strictEqual((await ids(main1, 'profiles', 'BIREYSEL')).length, 1, 'kulüpsüz okçu kendi alanına taşınır');
+  assert.strictEqual((await ids(main1, 'coaches')).length, 1);
   assert.deepStrictEqual(await ids(main1, 'athletes'), [joined.athlete.id]);
   assert.ok((await app.drive()).files[`Atis_Arsivi_${month}.json`].records['eski-1'], 'Drive arşivi yerinde kalır');
   console.log('✅ 1. Drive yedeği boş veritabanına kendiliğinden taşınır; Drive dosyaları yerinde kalır.');
@@ -192,6 +200,8 @@ async function main() {
   assert.deepStrictEqual(await app.names(admin), ['ayse']);
   assert.strictEqual(await app.signIn('ayse'), true);
   assert.strictEqual(await app.signIn('kartalli', '/k/KARTAL'), true);
+  await until('bireysel alan Drive olmadan açılır', () => app.signIn('kulupsuz', SOLO));
+  assert.strictEqual(await coachEnters(app), true, 'antrenörün kendi hesabı durur');
   assert.strictEqual((await app.call('GET', '/api/config')).sessionTitle, 'Kış Kupası');
   let athlete = (await app.call('GET', `/api/athletes/${joined.athlete.id}`)).athlete;
   assert.deepStrictEqual([athlete.endsCompleted, athlete.totalScore], [2, 59]);
@@ -238,13 +248,17 @@ async function main() {
   // ---- 6. Veritabanı kesilir, uygulama Drive ile sürer ---------------------
   setGate(false);
   assert.ok(await next.register('kesintide'), 'kayıt almaya devam eder');
+  assert.ok(await next.register('solo-kesintide', SOLO));
   await until('hata görünür', async () => (await next.health()).database === 'error');
-  files = await driveHas(next, 'kesintide');
+  await driveHas(next, 'kesintide');
+  await new Promise((r) => setTimeout(r, 3000));
+  ({ files } = await next.drive());
   await next.kill();
   setGate(true);
   app = await start({ files, schema: main1 }); // veritabanı geri geldi ama Drive daha yeni
   admin = await app.login(PIN);
   assert.deepStrictEqual(await app.names(admin), ['ayse', 'gecis', 'kesintide', 'yeni']);
+  assert.strictEqual(await app.signIn('solo-kesintide', SOLO), true);
   await saved(app);
   assert.strictEqual((await ids(main1, 'profiles')).length, 4);
   console.log('✅ 6. Veritabanı kesintisinde alınan kayıt Drive yedeğinden veritabanına geçer.');
@@ -276,13 +290,27 @@ async function main() {
   assert.strictEqual((await app.names(admin)).length, 6, 'boş veritabanı Drive yedeğini geçersiz saymaz');
   await saved(app);
   assert.strictEqual((await ids(main2, 'profiles')).length, 6);
+  assert.strictEqual((await ids(main2, 'profiles', 'BIREYSEL')).length, 2);
+  assert.strictEqual(await coachEnters(app), true);
   console.log('✅ 8. Yeni ve boş veritabanı bağlanınca kayıtlar Drive yedeğinden dolar.');
 
-  // ---- 9. Normal kapanış ----------------------------------------------------
+  // ---- 9. Eski Apps Script kulüp açmayı engellemez --------------------------
+  await app.drive('?fault=no_clubs');
+  const applied = await app.call('POST', '/api/coach/apply', { body: { code: 'SAHIN', name: 'Şahin', coachName: 'Şahin Hoca', contact: '0500 000 00 00', password: 'sahin1234' } });
+  assert.deepStrictEqual([applied.ok, applied.opened], [true, true], applied.error);
+  await app.register('sahinli', '/k/SAHIN');
+  await saved(app);
+  await app.kill();
+  app = await start({ files, schema: main2, fault: 'no_clubs' });
+  await until('yeni kulüp veritabanından döner', () => app.signIn('sahinli', '/k/SAHIN'));
+  await until('kulüp hazır', async () => (await app.call('GET', '/k/SAHIN/api/health')).driveBootRestoreDone);
+  console.log('✅ 9. Apps Script eskiyse de kulüp açılır ve veritabanından geri gelir.');
+
+  // ---- 10. Normal kapanış ----------------------------------------------------
   await app.register('kapanista');
   await app.kill('SIGTERM');
   assert.strictEqual((await ids(main2, 'profiles')).length, 7);
-  console.log('✅ 9. Normal kapanışta bekleyen kayıt veritabanına yazılır.');
+  console.log('✅ 10. Normal kapanışta bekleyen kayıt veritabanına yazılır.');
 }
 
 main()

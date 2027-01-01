@@ -1,4 +1,4 @@
-/* Antrenör girişi (kulüp kodu ve şifresi) ile yeni kulüp başvurusu */
+/* Antrenör girişi (kulüp kodu ile kendi hesabı veya ortak kulüp şifresi) ile yeni kulüp başvurusu */
 (function () {
   'use strict';
 
@@ -50,11 +50,13 @@
   }
 
   async function apply(values) {
-    const { code } = await post('/api/coach/apply', values);
+    const { code, opened } = await post('/api/coach/apply', values);
+    if (opened) return signIn({ code, password: values.password });
     $('gate-apply').reset();
     show('login');
     $('gate-login').elements.code.value = code;
-    say($('gate-login'), 'Başvurun yöneticiye ulaştı. Onaylanınca bu kod ve şifrenle buradan girersin.');
+    say($('gate-login'), 'Kulübün şu an kendiliğinden açılamadı, başvurun yöneticiye ulaştı. Onaylanınca bu kod ve şifrenle buradan girersin.');
+    return null;
   }
 
   async function forgot() {
@@ -64,12 +66,16 @@
       say(form, 'Önce kulüp kodunu yaz, sonra "Şifremi unuttum" düğmesine bas.', true);
       return form.elements.code.focus();
     }
-    if (!window.confirm(`${code} kulübünün şifresini yenilemesi için yöneticiye haber verilsin mi?`)) return null;
+    const username = form.elements.username.value.trim();
+    const question = username
+      ? `${username} hesabının şifresini yenilemesi için baş antrenöre ve yöneticiye haber verilsin mi?`
+      : `${code} kulübünün ortak şifresini yenilemesi için yöneticiye haber verilsin mi? Kendi hesabın varsa önce kullanıcı adını yaz.`;
+    if (!window.confirm(question)) return null;
     const button = form.querySelector('[data-forgot]');
     button.disabled = true;
     try {
-      await post('/api/coach/forgot', { code });
-      say(form, 'Yöneticiye haber verildi. Yeni şifreni sana o iletecek.');
+      await post('/api/coach/forgot', { code, username });
+      say(form, username ? 'Baş antrenöre ve yöneticiye haber verildi. Yeni şifreni onlardan alacaksın.' : 'Yöneticiye haber verildi. Yeni şifreni sana o iletecek.');
     } catch (err) {
       say(form, err.message, true);
     } finally {
@@ -86,7 +92,7 @@
       $('gate-login').querySelector('[data-forgot]').addEventListener('click', forgot);
       onSubmit($('gate-apply'), apply);
     }
-    $('gate-login').elements.code.value = window.Club.code;
+    $('gate-login').elements.code.value = window.Club.isSolo ? '' : window.Club.code;
     show(wantsApply() ? 'apply' : 'login');
   }
 

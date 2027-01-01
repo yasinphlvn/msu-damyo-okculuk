@@ -4,6 +4,7 @@
 
   const TOKEN_KEY = 'okzar_owner_token';
   const RETRY_MS = 3000;
+  const NEW_CLUB_MS = 7 * 24 * 60 * 60 * 1000;
   const $ = (id) => document.getElementById(id);
   const { escapeHtml } = window.UI;
   const S = { token: localStorage.getItem(TOKEN_KEY) || '', clubs: [], applications: [], athletes: [], inviteOf: '', activityOf: '' };
@@ -49,7 +50,7 @@
   function renderTotals() {
     const sum = (key) => S.clubs.reduce((total, c) => total + c[key], 0);
     const facts = [
-      ['Açık kulüp', S.clubs.filter((c) => !c.closed).length],
+      ['Açık kulüp', S.clubs.filter((c) => !c.closed && !c.isSolo).length],
       ['Kayıtlı sporcu', sum('profiles')],
       ['Şu an çevrimiçi', sum('online')],
       ['Atılan ok', sum('arrows')],
@@ -76,7 +77,8 @@
 
   function renderResets() {
     const asked = S.clubs.filter((c) => c.resetAskedAt);
-    $('owner-resets').classList.toggle('hidden', asked.length === 0);
+    const personal = S.clubs.flatMap((c) => c.coachResets.map((name) => ({ ...c, coachName: name })));
+    $('owner-resets').classList.toggle('hidden', asked.length + personal.length === 0);
     $('owner-resets').querySelector('ul').innerHTML = asked
       .map(
         (c) => `
@@ -89,6 +91,13 @@
           </div>
         </li>`
       )
+      .concat(personal.map(
+        (c) => `
+        <li>
+          <div class="owner-head"><div><strong translate="no">${escapeHtml(c.coachName)}</strong><small translate="no">${escapeHtml(c.name || c.code)}</small></div></div>
+          <div class="owner-actions"><a class="btn-primary" href="/yonetici/kulup?k=${c.code}&antrenorler=1" style="text-decoration:none;">Şifresini Yenile</a></div>
+        </li>`
+      ))
       .join('');
   }
 
@@ -126,6 +135,15 @@
     renderAthletes();
     $('owner-list').innerHTML = S.clubs
       .map((c) => {
+        if (c.isSolo) {
+          return `
+        <li data-code="${c.code}">
+          <div class="owner-head"><div><strong>Bireysel Okçular</strong><small>${c.ready ? `${c.profiles} sporcu, ${c.online} çevrimiçi, ${number(c.arrows)} ok` : 'Kayıtlar yükleniyor'}</small></div></div>
+          <p>Kulübü olmayan okçular. Birbirlerini ve kulüpleri görmezler, hiçbir sıralamaya girmezler.</p>
+          <div class="owner-actions"><a class="btn-secondary" href="/yonetici/kulup?k=${c.code}" style="text-decoration:none;">Panelini Aç</a></div>
+        </li>`;
+        }
+        const isNew = c.coach && !c.closed && Date.now() - Date.parse(c.createdAt) < NEW_CLUB_MS;
         const name = escapeHtml(c.name || c.code);
         const facts = c.ready ? `${c.profiles} sporcu, ${c.online} çevrimiçi, ${number(c.arrows)} ok` : 'Kayıtlar yükleniyor';
         const backup = c.lastDriveSyncStatus && c.lastDriveSyncStatus !== 'Başarılı' ? `<p>Drive yedeği alınamadı. ${escapeHtml(c.lastDriveSyncStatus)}</p>` : '';
@@ -135,15 +153,17 @@
           <div class="owner-head">
             ${c.logo ? `<img class="club-logo" src="${base(c)}${escapeHtml(c.logo)}" alt="">` : ''}
             <div><strong>${name}</strong><small>Kod: ${c.code}. ${facts}</small></div>
-            <span class="owner-state ${c.closed ? 'closed' : ''}">${c.closed ? 'Kapatıldı' : 'Kullanımda'}</span>
+            <span class="owner-state ${c.closed ? 'closed' : ''}">${c.closed ? 'Kapatıldı' : isNew ? 'Yeni açıldı' : 'Kullanımda'}</span>
           </div>
           ${c.coach ? `<p>Antrenör: <span>${escapeHtml(c.coach.name)}</span>, <span>${escapeHtml(c.coach.contact)}</span></p>` : ''}
           ${c.pending ? `<p>Antrenörün onayını bekleyen: ${c.pending}</p>` : ''}
           ${database}
+          <p>${c.coaches ? `Kendi hesabı olan antrenör: ${c.coaches}.` : 'Henüz kendi hesabı olan antrenör yok.'} ${c.sharedLogin ? 'Ortak kulüp şifresiyle giriş açık.' : 'Ortak kulüp şifresiyle giriş kapalı.'}</p>
           ${backup}
           <div class="owner-actions">
             ${c.closed ? '' : `<a class="btn-primary" href="/yonetici/kulup?k=${c.code}" style="text-decoration:none;">Kulübe Gir</a>`}
             ${c.closed ? '' : '<button type="button" class="btn-secondary" data-act="invite">Karekod ve Bağlantı</button>'}
+            ${c.closed ? '' : `<a class="btn-secondary" href="/yonetici/kulup?k=${c.code}&antrenorler=1" style="text-decoration:none;">Antrenör Hesapları</a>`}
             <button type="button" class="btn-secondary" data-act="pin">Kulüp Şifresini Yenile</button>
             <button type="button" class="btn-secondary" data-act="signout">Antrenör Oturumlarını Kapat</button>
             <button type="button" class="btn-secondary" data-act="activity">İşlem Geçmişi</button>
@@ -162,10 +182,7 @@
     const box = $('owner-list').querySelector(`[data-code="${code}"] .owner-activity`);
     try {
       const { activity } = await api('GET', `/api/owner/clubs/${code}/activity`);
-      const timeOf = (iso) => new Date(iso).toLocaleString('tr-TR', { day: 'numeric', month: 'short', hour: '2-digit', minute: '2-digit' });
-      box.innerHTML = activity.length
-        ? `<ul>${activity.map((e) => `<li><small>${timeOf(e.at)}</small> <b>${e.by === 'owner' ? 'Yönetici' : 'Antrenör'}</b> <span>${escapeHtml(e.action)}</span>${e.subject ? ` <span>(${escapeHtml(e.subject)})</span>` : ''}</li>`).join('')}</ul>`
-        : '<p>Henüz işlem yok.</p>';
+      box.innerHTML = window.CoachActivity.html(activity);
     } catch (err) {
       box.textContent = err.message;
     }
@@ -174,8 +191,7 @@
   async function renderInvite(club) {
     const box = document.querySelector(`[data-code="${club.code}"] .owner-invite`);
     try {
-      const qr = await (await fetch(`${base(club)}/api/qr`)).json();
-      if (!qr.ok) throw new Error(qr.error);
+      const qr = await api('GET', `${base(club)}/api/qr`);
       box.innerHTML = `<img src="${qr.qrDataUrl}" alt="${escapeHtml(club.name || club.code)} karekodu"><p>${escapeHtml(qr.url)}<br><br>Sporcu karekodu okutur ya da OKZAR'ı açıp <strong>${club.code}</strong> kodunu yazar.</p>`;
     } catch {
       box.textContent = 'Karekod alınamadı. Lütfen tekrar deneyin.';
@@ -236,7 +252,7 @@
     },
     pin(club) {
       const pin = newPin();
-      if (!window.confirm(`${club.name || club.code} için yeni kulüp şifresi: ${pin}\nEski şifre çalışmayacak. Yeni şifreyi not alıp antrenöre ilet.`)) return null;
+      if (!window.confirm(`${club.name || club.code} için yeni kulüp şifresi: ${pin}\nEski şifre çalışmayacak. Yeni şifreyi not alıp antrenöre ilet.${club.sharedLogin ? '' : '\nOrtak şifreyle giriş yeniden açılacak.'}`)) return null;
       return change(club.code, { pin }, `${club.name || club.code} yeni şifresi: ${pin}`);
     },
     async dismiss(club) {

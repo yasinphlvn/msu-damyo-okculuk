@@ -24,11 +24,14 @@
   const escapeHtml = (s) => Profile.opts.escapeHtml(s);
   const toast = (msg, type) => Profile.opts.showToast(msg, type);
 
-  async function api(method, path, body) {
+  const api = (method, path, body) => siteApi(method, window.Club.api(path), body);
+
+  /** Kulüpler arası işlemlerin adresi kulübe bağlı değildir. */
+  async function siteApi(method, path, body) {
     let resp;
     let data;
     try {
-      resp = await fetch(window.Club.api(path), {
+      resp = await fetch(path, {
         method,
         headers: {
           'Content-Type': 'application/json',
@@ -75,9 +78,12 @@
       latestPulse: data.latestPulse,
       bows: data.bows,
       training: data.training,
+      hasRecovery: data.hasRecovery,
+      joinedClub: data.joinedClub || null,
     };
+    if (data.recoveryCode) Profile.recoveryCode = data.recoveryCode; // yalnızca bu açılışta gösterilir, telefona yazılmaz
     renderEntryBox();
-    if (data.profile.pending) {
+    if (data.profile.pending || ['pending', 'loading'].includes(data.joinedClub?.status)) {
       clearTimeout(Profile.retryTimer);
       Profile.retryTimer = setTimeout(refresh, APPROVAL_CHECK_MS);
     }
@@ -86,6 +92,7 @@
   function clear() {
     Profile.token = '';
     Profile.data = null;
+    Profile.recoveryCode = '';
     Profile.opts.store.remove(Profile.opts.tokenKey);
     renderEntryBox();
   }
@@ -99,7 +106,9 @@
       const data = await api('GET', '/api/profile/me');
       if (token !== Profile.token) return false; // bu arada çıkış yapıldı ya da başka profile geçildi
       const wasPending = Profile.data?.profile.pending;
+      const wasJoining = Profile.data?.joinedClub?.status === 'pending';
       apply(data);
+      if (wasJoining && data.joinedClub?.status === 'member') toast(`${data.joinedClub.name} seni kabul etti. Kulübüne ana ekrandan geçebilirsin.`, 'success');
       if (!$('profile-modal').classList.contains('hidden')) renderModal();
       if (wasPending && !data.profile.pending) toast('Antrenörün kaydını onayladı. Atışa başlayabilirsin.', 'success');
       return true;
@@ -119,7 +128,9 @@
 
   // ---- Giriş ekranındaki kutu ---------------------------------------------
   function renderEntryBox() {
+    window.BowLab?.showReminder();
     renderOwnPhoto();
+    renderClubWait();
     const signedIn = Boolean(Profile.token);
     const p = Profile.data?.profile;
     $('profile-guest-box').classList.toggle('hidden', signedIn);
@@ -137,6 +148,124 @@
             .filter(Boolean)
             .join(' • ')
         : 'Sunucu uyanıyor, profilin silinmedi.';
+    }
+  }
+
+  // ---- Bireysel Okçu ile kulüp arasında geçiş ---------------------------------
+  /** Ana ekranda: onay beklerken bireysel atış, onaylanınca kulübe geçiş */
+  function renderClubWait() {
+    const box = $('club-wait');
+    const { profile, joinedClub } = Profile.data || {};
+    let html = '';
+    if (!window.Club.isSolo && profile?.pending) {
+      html = '<p>Antrenörün onaylayana kadar beklemen gerekmez. Bireysel atışların, onaylanınca kulüp profiline geçer.</p><button type="button" class="btn-primary" data-club="shoot">Beklerken Atışa Başla</button>';
+    } else if (joinedClub?.status === 'member') {
+      html = `<p><span translate="no">${escapeHtml(joinedClub.name)}</span> <span>seni kabul etti. Geçmişin kulüp profilinde.</span></p><button type="button" class="btn-primary" data-club="enter">Kulübüme Geç</button>`;
+    } else if (joinedClub?.status === 'pending') {
+      html = `<p><span translate="no">${escapeHtml(joinedClub.name)}</span> <span>onayı bekleniyor. Bu arada atışa devam edebilirsin.</span></p>`;
+    }
+    box.innerHTML = html;
+    box.classList.toggle('hidden', !html);
+  }
+
+  const JOIN_TEXT = {
+    pending: 'Antrenörün onayı bekleniyor. Onaylanınca geçmişin kulüp profiline kopyalanır.',
+    loading: 'Kulübün kayıtları yükleniyor.',
+    member: 'Kulübe kabul edildin. Geçmişin kulüp profilinde.',
+    refused: 'Kulüp kaydın onaylanmadı ya da silindi. Bireysel kayıtların duruyor.',
+    closed: 'Bu kulüp şu an kapalı. Bireysel kayıtların duruyor.',
+  };
+
+  /** Profilim penceresinde: kulübe katılma */
+  function renderJoinClub() {
+    const box = $('join-club');
+    box.classList.toggle('hidden', !window.Club.isSolo);
+    if (!window.Club.isSolo || box.contains(document.activeElement)) return;
+    const { joinedClub, profile } = Profile.data;
+    const status = joinedClub?.status;
+    const isOpen = !joinedClub || ['refused', 'closed'].includes(status);
+    box.innerHTML = `
+      ${joinedClub ? `<h3 translate="no">${escapeHtml(joinedClub.name)}</h3><p>${JOIN_TEXT[status]}</p>` : '<h3>Kulübe katıl</h3>'}
+      ${joinedClub?.username && joinedClub.username !== profile.username ? `<p>Kulüpteki kullanıcı adın: <span translate="no">${escapeHtml(joinedClub.username)}</span></p>` : ''}
+      ${status === 'member' ? '<button type="button" class="btn-primary" data-club="enter">Kulübüme Geç</button>' : ''}
+      ${status === 'pending' ? '<button type="button" class="btn-secondary" data-club="cancel">Başvurumu Geri Çek</button>' : ''}
+      ${isOpen ? `
+        <p>Antrenörünün verdiği kodu yaz. O onaylayınca puan geçmişin kulübe de kopyalanır; antrenörün puanlarını, ok yükünü ve yay ayarını görür. Nabzını ve omuz kaydını görmez.</p>
+        <form>
+          <label class="form-section-label" for="join-club-code">Kulüp kodu</label>
+          <input id="join-club-code" class="input-field mono" lang="en" type="text" maxlength="12" autocapitalize="characters" autocomplete="off" spellcheck="false" placeholder="Örn. KARTAL" required>
+          <input id="join-club-pass" class="input-field hidden" type="text" maxlength="24" autocomplete="off" placeholder="Katılım şifresi" aria-label="Katılım şifresi">
+          <div id="join-club-error" class="profile-error hidden" role="alert"></div>
+          <button type="submit" class="btn-primary">Katılma İsteği Gönder</button>
+        </form>` : ''}`;
+  }
+
+  function renderRecovery() {
+    const box = $('recovery-box');
+    const code = Profile.recoveryCode;
+    const isMissing = window.Club.isSolo && !code && !Profile.data.hasRecovery;
+    box.classList.toggle('hidden', !code && !isMissing);
+    box.innerHTML = code
+      ? `<h3>Kurtarma kodun</h3><strong class="mono" translate="no">${escapeHtml(code)}</strong><p>Şifreni unutursan hesabını yalnızca bu kod açar. Ekran görüntüsünü al; bir daha gösterilmez.</p><button type="button" class="btn-primary" data-club="saved">Kaydettim</button>`
+      : isMissing ? '<h3>Kurtarma kodun yok</h3><p>Şifreni unutursan hesabını açabilmek için şimdi bir kod al.</p><button type="button" class="btn-secondary" data-club="code">Kurtarma Kodu Al</button>' : '';
+  }
+
+  const CLUB_ACTIONS = {
+    async shoot() {
+      const { code, token } = await siteApi('POST', '/api/athlete/solo', { code: window.Club.code });
+      window.Club.enterWithToken(code, token);
+    },
+    async enter() {
+      const { code, token } = await siteApi('POST', '/api/athlete/enter-club');
+      window.Club.enterWithToken(code, token);
+    },
+    async cancel() {
+      if (!window.confirm('Kulübe katılma isteğin geri çekilsin mi?')) return;
+      await siteApi('DELETE', '/api/athlete/join-club');
+      await refresh();
+    },
+    async code() {
+      if (Profile.data.hasRecovery && !window.confirm('Yeni kod alınca eskisi geçersiz olur. Devam edilsin mi?')) return;
+      Profile.recoveryCode = (await api('POST', '/api/profile/recovery-code')).recoveryCode;
+      Profile.data.hasRecovery = true;
+      renderRecovery();
+      $('recovery-box').scrollIntoView({ block: 'center' });
+    },
+    saved() {
+      Profile.recoveryCode = '';
+      renderRecovery();
+    },
+  };
+
+  async function onClubAction(e) {
+    const btn = e.target.closest('[data-club]');
+    if (!btn) return;
+    btn.disabled = true;
+    try {
+      await CLUB_ACTIONS[btn.dataset.club]();
+    } catch (err) {
+      toast(err.message, 'error');
+    } finally {
+      btn.disabled = false;
+    }
+  }
+
+  async function onJoinClub(e) {
+    e.preventDefault();
+    const btn = e.target.querySelector('[type="submit"]');
+    btn.disabled = true;
+    showError('join-club-error', '');
+    try {
+      const { joinedClub } = await siteApi('POST', '/api/athlete/join-club', { code: $('join-club-code').value, joinCode: $('join-club-pass').value });
+      document.activeElement?.blur();
+      Profile.data.joinedClub = joinedClub;
+      renderJoinClub();
+      await refresh();
+      toast(joinedClub.status === 'member' ? 'Kulübe katıldın.' : 'İsteğin antrenöre ulaştı.', 'success');
+    } catch (err) {
+      if (err.data?.codeRequired) $('join-club-pass').classList.remove('hidden');
+      showError('join-club-error', err.message);
+      btn.disabled = false;
     }
   }
 
@@ -161,7 +290,7 @@
     if (Profile.token) {
       refresh();
     } else {
-      $(Profile.view === 'register' ? 'reg-name' : 'login-username').focus();
+      $({ register: 'reg-name', recover: 'rec-username' }[Profile.view] || 'login-username').focus();
     }
   }
 
@@ -185,11 +314,14 @@
     $('profile-modal-title').textContent = signedIn ? 'Profilim' : 'Sporcu Profili';
     if (!signedIn) {
       const isReg = Profile.view === 'register';
+      const isRecover = Profile.view === 'recover';
       $('profile-tab-login').classList.toggle('active', !isReg);
+      $('profile-recover-form').classList.toggle('hidden', !isRecover);
+      showError('rec-error', '');
       $('profile-tab-register').classList.toggle('active', isReg);
       $('profile-tab-login').setAttribute('aria-selected', String(!isReg));
       $('profile-tab-register').setAttribute('aria-selected', String(isReg));
-      $('profile-login-form').classList.toggle('hidden', isReg);
+      $('profile-login-form').classList.toggle('hidden', isReg || isRecover);
       $('profile-register-form').classList.toggle('hidden', !isReg);
       showError('login-error', '');
       showError('reg-error', '');
@@ -227,6 +359,8 @@
 
     const pct = (...keys) => `%${Math.round((keys.reduce((acc, k) => acc + (stats.hits[k] || 0), 0) / Math.max(1, totals.arrows)) * 100)}`;
     window.ProfilePhoto.render(Profile.data);
+    renderRecovery();
+    renderJoinClub();
     $('profile-player-card').innerHTML = window.UI.playerCardHtml({
       name: profile.name,
       photo: profile.photo,
@@ -400,6 +534,12 @@
   /** Şifresini unutan sporcuyu antrenörüne bildirir. */
   async function askReset(btn, username, errorId) {
     showError(errorId, '');
+    if (window.Club.isSolo) {
+      if (Profile.token) return showError(errorId, 'Kurtarma kodun varsa profilinden çıkıp "Şifremi unuttum" ile yeni şifre belirle. Kodun yoksa önce aşağıdan yeni kod al.');
+      openModal('recover');
+      $('rec-username').value = username;
+      return null;
+    }
     if (!username.trim()) {
       showError(errorId, 'Önce kullanıcı adını yaz, sonra "Şifremi unuttum" düğmesine bas.');
       return $('login-username').focus();
@@ -422,7 +562,9 @@
     toast(message, 'success');
     $('profile-login-form').reset();
     $('profile-register-form').reset();
-    closeModal();
+    $('profile-recover-form').reset();
+    if (data.recoveryCode) renderModal(); // kod kaydedilmeden pencere kapanmasın
+    else closeModal();
     Profile.opts.onSignedIn();
   }
 
@@ -452,6 +594,21 @@
       const body = { username: $('login-username').value, password: $('login-password').value };
       const data = await apiWhenReady('POST', '/api/profile/login', body, onWait);
       signedIn(data, `Hoş geldin ${data.profile.name}!`);
+    });
+
+    bindForm('profile-recover-form', 'rec-error', async (form, onWait) => {
+      const body = { username: $('rec-username').value, code: $('rec-code').value, newPassword: $('rec-password').value };
+      signedIn(await apiWhenReady('POST', '/api/profile/recover', body, onWait), 'Şifren yenilendi. Yeni kurtarma kodunu kaydet.');
+    });
+    $('rec-back').addEventListener('click', () => openModal('login'));
+    for (const id of ['club-wait', 'join-club', 'recovery-box']) $(id).addEventListener('click', onClubAction);
+    $('join-club').addEventListener('submit', onJoinClub);
+    $('recovery-new-btn').addEventListener('click', async () => {
+      try {
+        await CLUB_ACTIONS.code();
+      } catch (err) {
+        toast(err.message, 'error');
+      }
     });
 
     bindForm('profile-register-form', 'reg-error', async (form, onWait) => {
@@ -560,7 +717,13 @@
     getToken: () => Profile.token,
     getProfile: () => Profile.data?.profile || null,
     getSessions: () => Profile.data?.stats?.sessions || [],
+    /** Kod verilirse yoklamaya girer, verilmezse bugünkü durumu getirir. */
+    async attendance(code, onWait = () => {}) {
+      const { attendance } = await apiWhenReady(code ? 'POST' : 'GET', '/api/profile/attendance', code ? { code } : undefined, onWait);
+      return attendance;
+    },
     getBows: () => Profile.data?.bows || {},
+    getMoment: (query) => api('GET', `/api/profile/moment?${new URLSearchParams(query)}`),
     getSeason: (id) => api('GET', `/api/profile/season?id=${encodeURIComponent(id)}`),
     async saveBow(type, body) {
       const { bows } = await api('PUT', `/api/profile/bows/${type}`, body);

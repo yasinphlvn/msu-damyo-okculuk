@@ -21,7 +21,9 @@
   <link rel="stylesheet" href="/css/penalty.css" />
   <link rel="stylesheet" href="/css/profile-photo.css" />
   <link rel="stylesheet" href="/css/announcements.css" />
+  <link rel="stylesheet" href="/css/attendance.css" />
   <link rel="stylesheet" href="/css/honors.css" />
+  <link rel="stylesheet" href="/css/weekly.css" />
   <link rel="stylesheet" href="/css/final-night.css" />
   <link rel="stylesheet" href="/css/club.css" />
 </head>
@@ -42,22 +44,23 @@
     </div>
 
     <form id="gate-login" class="panel-card club-form">
-      <label class="form-section-label">Kulüp kodu<input name="code" lang="en" class="input-field club-code-input" type="text" maxlength="12" autocapitalize="characters" autocomplete="username" spellcheck="false" required /></label>
-      <label class="form-section-label">Kulüp şifresi<input name="password" class="input-field" type="password" autocomplete="current-password" required /></label>
+      <label class="form-section-label">Kulüp kodu<input name="code" lang="en" class="input-field club-code-input" type="text" maxlength="12" autocapitalize="characters" autocomplete="off" spellcheck="false" required /></label>
+      <label class="form-section-label">Kullanıcı adın (ortak kulüp şifresiyle giriyorsan boş bırak)<input name="username" lang="en" class="input-field" type="text" maxlength="24" autocapitalize="none" autocomplete="username" spellcheck="false" /></label>
+      <label class="form-section-label">Şifre<input name="password" class="input-field" type="password" autocomplete="current-password" required /></label>
       <button type="button" class="forgot-btn" data-forgot>Şifremi unuttum</button>
       <p class="gate-note hidden" role="status"></p>
       <button type="submit" class="btn-primary">Giriş Yap</button>
     </form>
 
     <form id="gate-apply" class="panel-card club-form hidden">
-      <p>Başvurun yöneticiye gider. Onaylanınca burada yazdığın kod ve şifreyle girersin.</p>
+      <p>Kulübün hemen açılır, onay beklemezsin. Sporcuların kulüp koduyla girer, kimin katılacağına sen karar verirsin.</p>
       <label class="form-section-label">Kulüp adı<input name="name" class="input-field" type="text" minlength="2" maxlength="40" required /></label>
       <label class="form-section-label">Kulüp kodu (sporcuların yazacağı kısa ad, sonradan değişmez)<input name="code" lang="en" class="input-field club-code-input" type="text" pattern="[A-Za-zİı0-9]{3,12}" title="3-12 İngilizce harf veya rakam" maxlength="12" placeholder="Örn. KARTAL" autocapitalize="characters" autocomplete="off" spellcheck="false" required /></label>
       <label class="form-section-label">Adın ve soyadın<input name="coachName" class="input-field" type="text" minlength="3" maxlength="60" autocomplete="name" required /></label>
       <label class="form-section-label">Telefonun veya e-postan (yalnızca yönetici görür)<input name="contact" class="input-field" type="text" minlength="5" maxlength="80" required /></label>
       <label class="form-section-label">Kulüp şifresi (6-16 karakter)<input name="password" class="input-field" type="password" minlength="6" maxlength="16" autocomplete="new-password" required /></label>
       <p class="gate-note hidden" role="status"></p>
-      <button type="submit" class="btn-primary">Başvuruyu Gönder</button>
+      <button type="submit" class="btn-primary">Kulübümü Aç</button>
     </form>
 
     <footer>
@@ -76,7 +79,7 @@
       <div class="crest-block">
         <img class="crest-svg" src="/img/okzar-icon.svg" alt="" />
         <div class="crest-text">
-          <div id="panel-role" class="panel-role">Antrenör Paneli</div>
+          <div class="panel-role"><span id="panel-role">Antrenör Paneli</span> <span id="panel-coach" translate="no"></span></div>
           <div id="admin-club-name" class="crest-org"></div>
           <div id="admin-session-heading" class="crest-title">OKZAR</div>
         </div>
@@ -93,8 +96,15 @@
       </div>
     </header>
 
+    <button type="button" id="weekly-banner" class="weekly-banner hidden">
+      <svg class="ico" aria-hidden="true"><use href="/img/icons.svg#bell"/></svg>
+      <span><strong>Pazartesi özeti hazır</strong><small id="weekly-banner-text"></small></span>
+      <b>Aç</b>
+    </button>
+
     <!-- 4 Top Command KPIs -->
     <div id="owner-setup-note" class="wa-rule-note hidden" style="margin-bottom:12px;">Yönetici girişin henüz ayrılmadı. <a href="/yonetici">Yönetici şifreni belirle</a>; bu şifreden sonra kulüp şifresiyle girenler yalnızca antrenör yetkisi alır.</div>
+    <div id="coach-notice" class="wa-rule-note coach-notice hidden"><span></span> <button type="button" class="btn-secondary"></button></div>
     <section class="admin-grid-4">
       <div class="kpi-tile primary">
         <div class="kpi-label">Toplam / Çevrimiçi Sporcu</div>
@@ -121,6 +131,8 @@
     <!-- Admin Section Tabs -->
     <div class="admin-tabs">
       <button type="button" class="filter-tab active" data-adm-tab="live"><svg class="ico" aria-hidden="true"><use href="/img/icons.svg#chart"/></svg> Canlı Sıralama &amp; İzleme</button>
+      <button type="button" class="filter-tab" data-adm-tab="attendance"><svg class="ico" aria-hidden="true"><use href="/img/icons.svg#qr"/></svg> Yoklama</button>
+      <button type="button" class="filter-tab" data-adm-tab="weekly"><svg class="ico" aria-hidden="true"><use href="/img/icons.svg#bell"/></svg> Pazartesi Özeti <span id="weekly-new" class="pen-tab-count hidden">Yeni</span></button>
       <button type="button" class="filter-tab" data-adm-tab="brackets"><svg class="ico" aria-hidden="true"><use href="/img/icons.svg#swords"/></svg> Eleme Maçları</button>
       <button type="button" class="filter-tab" data-adm-tab="honors"><svg class="ico" aria-hidden="true"><use href="/img/icons.svg#belt"/></svg> Kemer ve Hafta</button>
       <button type="button" class="filter-tab" data-adm-tab="penalties"><svg class="ico" aria-hidden="true"><use href="/img/icons.svg#penalty"/></svg> Cezalar <span id="pen-tab-count" class="pen-tab-count hidden"></span></button>
@@ -131,6 +143,7 @@
       <button type="button" data-system class="filter-tab" data-adm-tab="drive"><svg class="ico" aria-hidden="true"><use href="/img/icons.svg#cloud"/></svg> Google Drive Yedekleri</button>
       <button type="button" class="filter-tab" data-adm-tab="sessions"><svg class="ico" aria-hidden="true"><use href="/img/icons.svg#folder"/></svg> Oturum, Kilit &amp; Arşivler</button>
       <button type="button" class="filter-tab" data-adm-tab="profiles"><svg class="ico" aria-hidden="true"><use href="/img/icons.svg#card"/></svg> Sporcu Profilleri <span id="photo-count" class="filter-count hidden" title="Onay bekleyen"></span></button>
+      <button type="button" class="filter-tab" data-adm-tab="coaches"><svg class="ico" aria-hidden="true"><use href="/img/icons.svg#lock"/></svg> Antrenörler <span id="coach-count" class="filter-count hidden" title="Şifresini unutan"></span></button>
     </div>
 
     <!-- ====================================================================
@@ -215,6 +228,8 @@
 
     <section id="adm-pane-honors" class="panel-card hidden"></section>
 
+    <section id="adm-pane-weekly" class="panel-card hidden"></section>
+
     <section id="adm-pane-penalties" class="panel-card hidden">
       <h2 style="margin:0 0 4px; font-family:var(--font-display); font-size:1.15rem; color:var(--gold-300);">Ceza Puanı</h2>
       <p style="margin:0 0 14px; font-size:0.86rem; color:var(--text-secondary);">Cezadan sonra atılan okların puanı önce cezadan düşer. Ceza bitene ve siz onaylayana kadar sporcu sıralamaya giremez.</p>
@@ -270,6 +285,24 @@
       </div>
     </section>
 
+    <section id="adm-pane-attendance" class="panel-card hidden">
+      <div class="att-head">
+        <div>
+          <h2 id="att-title">Bugünün yoklaması</h2>
+          <p>Karekodu gösterin, sporcular telefonlarının kamerasıyla okutsun. Telefonu olmayanı listeden elle işaretleyin.</p>
+        </div>
+        <button type="button" id="att-show" class="btn-primary">Karekodu Göster</button>
+        <button type="button" id="att-open" class="btn-primary hidden">Bu Gün İçin Yoklama Aç</button>
+      </div>
+      <div class="att-tools">
+        <label>Gün<input id="att-day" class="input-field" type="date" /></label>
+        <div id="att-days" class="chip-row"></div>
+      </div>
+      <div id="att-counts" class="att-counts hidden"></div>
+      <ul id="att-list" class="att-list"></ul>
+      <button type="button" id="att-delete" class="btn-secondary hidden">Bu Yoklamayı Sil</button>
+    </section>
+
     <section id="adm-pane-brackets" class="panel-card hidden">
       <h2 style="margin:0 0 4px; font-family:var(--font-display); font-size:1.15rem; color:var(--gold-300);">Eleme Maçları</h2>
       <p style="margin:0 0 14px; font-size:0.8rem; color:var(--text-secondary);">Eşleşmeler müsabaka sıralamasından kurulur. Sporcular puanlarını telefonlarından girer; maça dokunarak puanı düzeltebilir veya hakem kararı verebilirsiniz.</p>
@@ -291,6 +324,44 @@
         <button type="button" id="bk-delete-btn" class="btn-secondary" style="color:#fda4af;">🗑️ Tabloyu Sil</button>
       </div>
       <div id="bk-admin-view"></div>
+    </section>
+
+    <section id="adm-pane-coaches" class="hidden">
+      <div class="admin-split">
+        <div class="panel-card coach-admin">
+          <form id="coach-self" class="club-form hidden">
+            <h2>Kendi hesabını aç</h2>
+            <p>Kendi kullanıcı adın ve şifrenle girersen yaptığın işlemler adınla kaydedilir.</p>
+            <label class="form-section-label">Adın ve soyadın<input name="name" class="input-field" type="text" minlength="3" maxlength="60" autocomplete="name" required /></label>
+            <label class="form-section-label">Kullanıcı adı<input name="username" lang="en" class="input-field" type="text" minlength="3" maxlength="24" autocapitalize="none" autocomplete="username" spellcheck="false" required /></label>
+            <label class="form-section-label">Şifren (en az 6 karakter)<input name="password" class="input-field" type="password" minlength="6" maxlength="64" autocomplete="new-password" required /></label>
+            <button type="submit" class="btn-primary">Hesabımı Aç</button>
+          </form>
+          <h2>Antrenörler</h2>
+          <ul id="coach-list" class="owner-list"></ul>
+          <form id="coach-add" class="club-form hidden" autocomplete="off">
+            <h2>Antrenör ekle</h2>
+            <label class="form-section-label">Adı ve soyadı<input name="name" class="input-field" type="text" minlength="3" maxlength="60" required /></label>
+            <label class="form-section-label">Kullanıcı adı<input name="username" lang="en" class="input-field" type="text" minlength="3" maxlength="24" autocapitalize="none" spellcheck="false" required /></label>
+            <button type="submit" class="btn-primary">Hesap Aç</button>
+          </form>
+          <form id="coach-password" class="club-form hidden">
+            <h2>Şifremi değiştir</h2>
+            <label class="form-section-label">Şimdiki şifren<input name="currentPassword" class="input-field" type="password" autocomplete="current-password" required /></label>
+            <label class="form-section-label">Yeni şifren (en az 6 karakter)<input name="newPassword" class="input-field" type="password" minlength="6" maxlength="64" autocomplete="new-password" required /></label>
+            <button type="submit" class="btn-primary">Şifreyi Kaydet</button>
+          </form>
+          <div id="coach-shared" class="hidden">
+            <h2>Ortak kulüp şifresiyle giriş</h2>
+            <p id="coach-shared-state"></p>
+            <button type="button" id="coach-shared-btn" class="btn-secondary"></button>
+          </div>
+        </div>
+        <div id="coach-activity-box" class="panel-card coach-admin hidden">
+          <h2>Kim ne yaptı</h2>
+          <div id="coach-activity" class="owner-activity"></div>
+        </div>
+      </div>
     </section>
 
     <section id="adm-pane-profiles" class="panel-card hidden">
@@ -462,7 +533,7 @@
           </ol>
 
           <p style="margin:0 0 12px; font-size:0.82rem; color:var(--text-secondary);">
-            <strong>Daha önce kurduysanız:</strong> kodu aynı projeye yapıştırıp kaydedin, sonra <strong>Dağıt → Dağıtımları yönet → ✏️ → Sürüm: Yeni sürüm → Dağıt</strong> yolunu izleyin. Link değişmez.
+            <strong>Daha önce kurduysanız:</strong> kodu aynı projeye yapıştırıp kaydedin. Üstteki listeden <strong>epostaIzniVer</strong> işlevini seçip <strong>Çalıştır</strong> deyin, izinleri onaylayın. İzin vermeden dağıtırsanız yedekleme durur. Deneme e-postası gelince <strong>Dağıt → Dağıtımları yönet → ✏️ → Sürüm: Yeni sürüm → Dağıt</strong> yolunu izleyin. Link değişmez.
           </p>
 
           <button type="button" id="copy-apps-script-btn" class="btn-primary" style="margin-bottom:10px; padding:10px; text-transform:none;">📋 Google Apps Script Kodunu Kopyala</button>
@@ -520,8 +591,8 @@
               <input id="setting-public-url" class="input-field mono" type="url" placeholder="Boş bırakın (Otomatik Cloudflare / Wi-Fi IP algılanır) veya https://..." />
             </div>
 
-            <div>
-              <label for="setting-new-pin" class="form-section-label">Yeni kulüp şifresi (antrenör girişi)</label>
+            <div id="setting-new-pin-box">
+              <label for="setting-new-pin" class="form-section-label">Yeni ortak kulüp şifresi (antrenör girişi)</label>
               <input id="setting-new-pin" class="input-field" type="password" placeholder="Boş bırakırsan şifre değişmez (4-16 karakter)" autocomplete="new-password" />
             </div>
 
@@ -1003,6 +1074,18 @@
     </form>
   </div>
 
+  <div id="att-screen" class="att-screen hidden" role="dialog" aria-modal="true" aria-labelledby="att-screen-title">
+    <button type="button" id="att-screen-close" class="icon-btn" aria-label="Kapat">✕</button>
+    <div class="att-qr-box"><img id="att-qr" alt="Yoklama karekodu" class="hidden" /></div>
+    <div>
+      <h2 id="att-screen-title">Yoklama</h2>
+      <p id="att-screen-code" class="att-screen-code"></p>
+      <p id="att-screen-note" class="att-screen-note" role="status"></p>
+      <p id="att-screen-count"></p>
+      <ul id="att-screen-names"></ul>
+    </div>
+  </div>
+
   <div id="coach-view" class="bow-lab hidden" role="dialog" aria-modal="true" aria-labelledby="cv-title">
     <div class="lab-body">
       <div class="lab-head">
@@ -1026,6 +1109,8 @@
   <script src="/js/final-night.js"></script>
   <script src="/js/tuning.js"></script>
   <script src="/js/training-rules.js"></script>
+  <script src="/js/gear-rules.js"></script>
+  <script src="/js/gear-care.js"></script>
   <script src="/js/insights.js"></script>
   <script src="/js/pressure-rules.js"></script>
   <script src="/js/score-forecast.js"></script>
@@ -1036,7 +1121,10 @@
   <script src="/js/admin-photos.js"></script>
   <script src="/js/admin-identity.js"></script>
   <script src="/js/admin-announcements.js"></script>
+  <script src="/js/admin-attendance.js"></script>
+  <script src="/js/admin-weekly.js"></script>
   <script src="/js/admin-club.js"></script>
+  <script src="/js/admin-coaches.js"></script>
   <script src="/js/coach-gate.js"></script>
   <script src="/js/admin.js"></script>
 </body>

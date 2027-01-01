@@ -216,5 +216,5 @@
     };
   }
 
-  return { WINDOW_DAYS, MIN_SESSION_ARROWS, MIN_SESSIONS, Tuning: T, points, clearMean, endSeries, modeGap, analyze };
+  return { WINDOW_DAYS, MIN_SESSION_ARROWS, MIN_SESSIONS, Tuning: T, points, critical, clearMean, endSeries, modeGap, analyze };
 });
