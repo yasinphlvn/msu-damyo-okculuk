@@ -231,6 +231,12 @@ async function run() {
   adb('reverse', `tcp:${PORT}`, `tcp:${PORT}`);
   launch();
   page = await connect();
+  // Emülatörün dili İngilizce: uygulama da İngilizce açılmalı. Sonraki adımlar Türkçe seçilerek sürer.
+  const isLang = (lang) => () => page.eval((l) => document.documentElement.lang === l && Boolean(document.querySelector('#club-gate [data-lang-switch] button')), lang);
+  await until('İngilizce telefonda İngilizce açılış', isLang('en'));
+  await page.eval(() => document.querySelector('#club-gate [data-lang-switch] button[lang="tr"]').click());
+  await until('elle seçilen Türkçe', isLang('tr'));
+  console.log('✅ 0. Telefonun dilinde açılış ve elle dil seçimi');
   await soloUse();
 
   await until('kulüp kodu ekranı', () => visible('#club-code'));
@@ -327,7 +333,7 @@ async function run() {
   // Duvardaki karekod bu sürüme yabancıdır: okunur ama açılmaz
   await click('#club-gate [data-scan-qr]');
   await allowCamera();
-  await until('mağaza sürümü karekod okur', async () => (await pageText()).includes('Bu bir OKZAR karekodu değil.'), 60000);
+  await until('mağaza sürümü karekod okur', async () => (await pageText()).includes('This is not an OKZAR QR code.'), 60000);
   assert.ok(!/pkgFlags=\[[^\]]*DEBUGGABLE/.test(shell('dumpsys', 'package', PKG)), 'Mağaza sürümünde hata ayıklama kapalı olmalı');
   console.log('✅ 6. Mağaza sürümü açılıyor ve karekod okuyor');
 }
