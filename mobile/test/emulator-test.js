@@ -189,6 +189,8 @@ async function soloUse() {
   await sleep(1000);
   screenshot('foto-kirpma');
   await click('#photo-send');
+  await until('fotoğraf yayında yazısı', async () => (await pageText()).includes('Fotoğrafın yayında.'));
+  await until('kırpma ekranı kapanır', async () => !(await visible('#photo-crop')));
   await until('fotoğraf sunucuda', () => JSON.stringify(soloState().profiles).includes('"photo"') && page.eval(() => Boolean(document.querySelector('#profile-photo img')?.naturalWidth)));
   await sleep(1000);
   screenshot('foto-profilde');
