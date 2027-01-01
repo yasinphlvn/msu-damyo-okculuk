@@ -93,7 +93,7 @@
   /** Profil bilgisini tazeler; sunucu yedeği henüz yüklemediyse girişi düşürmez. */
   async function refresh() {
     clearTimeout(Profile.retryTimer);
-    if (!Profile.token) return false;
+    if (!Profile.token || Profile.deleting) return false;
     const token = Profile.token;
     try {
       const data = await api('GET', '/api/profile/me');
@@ -495,6 +495,23 @@
       Profile.opts.onUpdated();
     });
 
+    $('delete-forgot').addEventListener('click', (e) => askReset(e.currentTarget, Profile.data.profile.username, 'delete-error'));
+    bindForm('profile-delete-form', 'delete-error', async (form) => {
+      form.querySelector('button[type="submit"]').textContent = 'Siliniyor, bekle...'; // yedek de yazılana kadar sürer
+      Profile.deleting = true;
+      try {
+        await api('POST', '/api/profile/delete', { password: $('delete-password').value });
+      } finally {
+        Profile.deleting = false;
+      }
+      form.reset();
+      $('profile-delete').open = false;
+      clear();
+      closeModal();
+      Profile.opts.onDeleted();
+      toast('Hesabın silindi.', 'success');
+    });
+
     bindForm('watch-link-form', 'watch-error', async (form) => {
       const { watch } = await api('POST', '/api/profile/watch', {
         code: $('watch-code').value,
@@ -507,6 +524,7 @@
     });
     bindWatchButton('watch-consent-btn', async () => {
       const allow = !Profile.data.watch.pulseConsent;
+      if (!allow && !window.confirm('Nabız kaydı kapansın ve kayıtlı bütün nabız verilerin silinsin mi?')) return;
       if (allow && !window.confirm('Atış sırasındaki nabzının profiline kaydedilmesine açık rıza veriyor musun? İznini istediğin an geri alabilirsin.')) return;
       await api('PUT', '/api/profile/watch', { pulseConsent: allow });
     });

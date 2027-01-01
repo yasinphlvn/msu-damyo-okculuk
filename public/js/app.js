@@ -1639,6 +1639,13 @@
       }),
       onSignedIn: onProfileChanged,
       onUpdated: onProfileChanged,
+      onDeleted: () => {
+        Pending.items = [];
+        for (const key of [STORAGE_KEY, PENDING_KEY, DRAFT_KEY]) safeStore.remove(key);
+        leaveWorkspace();
+        window.Announcements.sync();
+        window.Attendance.sync();
+      },
       onSignedOut: () => {
         els.athleteNameInput.value = '';
         els.athleteRankInput.value = '';
@@ -1921,6 +1928,7 @@
         els.entryView.classList.remove('hidden');
         showStep('menu');
         window.ArcheryProfile.refresh();
+        if (reason === 'account_deleted') return; // profil girişi düşünce kendi mesajını gösterir
         if (reason === 'new_day') {
           joinAsAthlete(saved, true); // aynı kategoride 0'dan yeni kart
           showToast('Yeni gün, kartın 0\'dan başladı. Önceki atışların geçmişinde duruyor.');

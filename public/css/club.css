@@ -114,3 +114,28 @@ body.no-system [data-system] { display: none !important; }
 .coach-notice { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 10px; margin-bottom: 12px; }
 .coach-notice.hidden { display: none; }
 #panel-coach { color: #fff; }
+
+/* Hesap silme ve yasal metinler */
+.btn-danger { min-height: 48px; padding: 11px 22px; border: 1px solid #ff9aa9; background: none; font: 700 1rem var(--font-display); color: #ff9aa9; cursor: pointer; }
+.btn-danger:hover, .btn-danger:focus-visible { background: #7f1d2d; color: #fff; }
+.btn-danger:disabled { opacity: 0.6; cursor: wait; }
+.legal-links { display: flex; flex-wrap: wrap; gap: 4px 18px; margin-top: 8px; }
+.legal-links a { display: inline-flex; align-items: center; min-height: 44px; font-size: 0.9rem; color: var(--text-secondary); }
+.profile-hint a, .watch-consent a, .lab-lead a { color: var(--gold-400); }
+.legal { max-width: 760px; }
+.legal h1 { margin: 12px 0 8px; font-family: var(--font-display); font-weight: 800; font-size: 2.2rem; line-height: 1.05; }
+.legal h2 { margin: 32px 0 8px; font-family: var(--font-display); font-size: 1.45rem; font-weight: 700; }
+.legal p, .legal li { line-height: 1.6; color: #dbe4f3; }
+.legal li { margin-bottom: 6px; }
+.legal a { color: var(--gold-400); }
+.legal table { width: 100%; border-collapse: collapse; font-size: 0.95rem; }
+.legal th, .legal td { padding: 10px 8px; border-top: 1px solid var(--border-slate); text-align: left; vertical-align: top; line-height: 1.5; }
+.legal .panel-card { margin-top: 20px; }
+.legal form { display: grid; gap: 12px; }
+html[lang="en"] .legal [lang="tr"]:not(button), html[lang="tr"] .legal [lang="en"]:not(button) { display: none; }
+@media (max-width: 560px) {
+  .legal thead { display: none; }
+  .legal tr { display: block; padding: 10px 0; border-top: 1px solid var(--border-slate); }
+  .legal td { display: block; padding: 2px 0; border: 0; }
+  .legal td:first-child { font-weight: 700; }
+}
