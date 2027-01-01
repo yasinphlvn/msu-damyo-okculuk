@@ -6,6 +6,7 @@ const path = require('path');
 const { Server } = require('socket.io');
 const { normalizePublicUrl, getLocalLanIPs } = require('./lib/club');
 const { createClubs, CODE_PATTERN, SOLO_CODE } = require('./lib/clubs');
+const { wordFilter } = require('./lib/word-filter');
 
 const PORT = Number(process.env.PORT) || 3000;
 const DATA_DIR = process.env.DATA_DIR || path.join(__dirname, 'data');
@@ -74,7 +75,7 @@ for (const [url, file] of Object.entries(PAGES)) app.get(url, (req, res) => res.
 app.get('/admin', (req, res) => res.redirect(req.query.k ? `/antrenor?k=${encodeURIComponent(req.query.k)}` : '/antrenor'));
 app.get('/kulupler', (req, res) => res.redirect('/yonetici'));
 
-app.use(['/api/owner', '/api/coach', '/api/athlete'], express.json());
+app.use(['/api/owner', '/api/coach', '/api/athlete'], express.json(), wordFilter);
 clubs.mountOwnerRoutes(app);
 clubs.mountClubRoutes(app);
 

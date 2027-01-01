@@ -1,0 +1,27 @@
+/* ---- Şikâyet, engelleme ve iletişim ---- */
+#safety { z-index: 9450; }
+#safety h3 { margin: 0 0 8px; font-family: var(--font-display); font-size: 1.3rem; }
+#safety p { margin: 0 0 10px; color: var(--text-secondary); }
+#safety p .ico { vertical-align: -0.2em; }
+#safety .panel-card { margin-bottom: 14px; }
+.person-more { flex: none; display: grid; place-items: center; width: 44px; height: 44px; padding: 0; border: 0; background: none; color: var(--text-secondary); font-size: 1.3rem; cursor: pointer; }
+.row.has-more { grid-template-columns: 40px minmax(0, 1fr) auto 44px; gap: 8px; padding-right: 0; }
+.week-winner .person-more, .belt-holder .person-more { color: inherit; }
+.safety-person { display: flex; align-items: center; gap: 14px; margin: 0 0 14px; }
+.safety-person h3 { margin: 0; overflow-wrap: anywhere; }
+#safety fieldset { margin: 0 0 12px; padding: 0; border: 0; }
+#safety legend { margin-bottom: 6px; padding: 0; font-weight: 700; }
+.safety-choice { display: flex; align-items: center; gap: 10px; min-height: 44px; cursor: pointer; }
+.safety-choice input { flex: none; width: 22px; height: 22px; margin: 0; accent-color: var(--gold-400); }
+.safety-hint { font-size: 0.86rem; }
+.safety-blocked { display: grid; gap: 8px; margin: 0; padding: 0; list-style: none; }
+.safety-blocked li { display: flex; align-items: center; justify-content: space-between; gap: 12px; }
+.safety-blocked strong { min-width: 0; overflow-wrap: anywhere; }
+.safety-blocked button { flex: none; width: auto; }
+.safety-mail { display: inline-block; text-decoration: none; overflow-wrap: anywhere; }
+.duel-challenge-report { margin-top: 10px; min-height: 44px; padding: 6px 10px; border: 0; background: none; color: var(--text-secondary); font: inherit; font-size: 0.9rem; text-decoration: underline; text-underline-offset: 3px; cursor: pointer; }
+.menu-safety { display: block; margin: 0 auto; min-height: 44px; padding: 6px 10px; border: 0; background: none; color: var(--text-secondary); font-family: var(--font-display); font-size: 1rem; font-weight: 600; cursor: pointer; }
+
+/* Antrenör paneli */
+.report-queue { border-left-color: var(--crimson-500); }
+.report-queue blockquote { margin: 4px 0 8px; padding-left: 10px; border-left: 2px solid var(--border-slate); overflow-wrap: anywhere; }
