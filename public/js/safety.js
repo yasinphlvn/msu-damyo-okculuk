@@ -73,6 +73,11 @@
             : '<p>Kimseyi engellemedin.</p>'
         }
       </section>
+      <section class="panel-card">
+        <h3>Bilgilerin</h3>
+        <p>Hesabını Profilim bölümünün altındaki "Hesabımı sil" ile silebilirsin.</p>
+        <nav class="legal-links" aria-label="Yasal metinler"><a href="/gizlilik" target="_blank">Gizlilik</a> <a href="/kvkk" target="_blank">KVKK</a> <a href="/acik-riza" target="_blank">Açık rıza metinleri</a></nav>
+      </section>
       ${
         email
           ? `<section class="panel-card"><h3>İletişim</h3><p>Soru, şikâyet ve önerilerin için bize yaz.</p><a class="btn-secondary safety-mail" href="mailto:${escapeHtml(email)}" translate="no">${escapeHtml(email)}</a></section>`
