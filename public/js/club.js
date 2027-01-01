@@ -10,6 +10,8 @@
   const CLUB_KEY = 'okzar_club_v1';
   const PROFILE_KEY = 'msu_damyo_profile_token_v1';
   const RETRY_MS = 3000;
+  const SLOW_MS = 4000; // uykudaki sunucunun uyanması bir dakikayı bulabilir; bu süreden sonra bekleme nedeni yazılır
+  const WAKING = 'Sunucu uyanıyor, bekle...';
   // Kulüp ayrımından önce bu telefonda açılmış kayıtlar ilk kulübündür
   const OLD_KEYS = ['msu_damyo_archery_session_v1', PROFILE_KEY, 'msu_damyo_admin_token'];
   // Eski karekod ve davet bağlantılarında kulüp yazmaz
@@ -81,10 +83,20 @@
     }
   };
 
+  /** Yanıt gecikirse sporcu boş ekrana bakmasın. */
+  async function sayIfSlow(promise, onWait) {
+    const timer = setTimeout(() => onWait(WAKING), SLOW_MS);
+    try {
+      return await promise;
+    } finally {
+      clearTimeout(timer);
+    }
+  }
+
   /** Uykudan uyanan sunucu kayıtlarını yükleyene kadar bekler. */
   async function lookupWhenReady(wanted, onWait) {
     for (;;) {
-      const result = await lookup(wanted);
+      const result = await sayIfSlow(lookup(wanted), onWait);
       if (!result.notReady) return result;
       onWait(result.error);
       await new Promise((r) => setTimeout(r, RETRY_MS));
@@ -96,11 +108,14 @@
     for (;;) {
       let result;
       try {
-        const resp = await fetch('/api/athlete/find-club', {
-          method: 'POST',
-          headers: { 'Content-Type': 'application/json' },
-          body: JSON.stringify({ username, password }),
-        });
+        const resp = await sayIfSlow(
+          fetch('/api/athlete/find-club', {
+            method: 'POST',
+            headers: { 'Content-Type': 'application/json' },
+            body: JSON.stringify({ username, password }),
+          }),
+          onWait
+        );
         result = await resp.json();
       } catch {
         return { ok: false, error: 'Sunucuya bağlanılamadı. Lütfen tekrar deneyin.' };

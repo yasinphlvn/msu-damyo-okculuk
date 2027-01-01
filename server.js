@@ -1,3 +1,4 @@
+const compression = require('compression');
 const crypto = require('crypto');
 const express = require('express');
 const fs = require('fs');
@@ -8,6 +9,7 @@ const { normalizePublicUrl, getLocalLanIPs } = require('./lib/club');
 const { createClubs, CODE_PATTERN, SOLO_CODE } = require('./lib/clubs');
 const { createDatabase } = require('./lib/database');
 const { wordFilter } = require('./lib/word-filter');
+const { trustProxyAddress } = require('./lib/client-ip');
 
 const PORT = Number(process.env.PORT) || 3000;
 const DATA_DIR = process.env.DATA_DIR || path.join(__dirname, 'data');
@@ -32,16 +34,29 @@ const APP_VERSION = (() => {
   return hash.digest('hex').slice(0, 12);
 })();
 
+let server = null;
+// One request's mistake must not close the site for everyone; the log tells what to fix
+process.on('uncaughtException', (err) => {
+  console.error('[HATA] Yakalanmayan hata:', err);
+  if (!server?.listening) process.exit(1); // could not even start: the host must see that
+});
+process.on('unhandledRejection', (err) => console.error('[HATA] Yakalanmayan söz reddi:', err));
+
 const app = express();
 app.set('trust proxy', true);
-const server = http.createServer(app);
+app.disable('x-powered-by');
+app.use(compression()); // phones on mobile data, and the hosting plan's monthly traffic limit
+server = http.createServer(app);
 const io = new Server(server, {
   cors: { origin: '*', methods: ['GET', 'POST'] },
   transports: ['polling', 'websocket'],
   pingInterval: 20000,
   pingTimeout: 30000,
   connectTimeout: 20000,
+  // Leaderboards repeat the same words, so they shrink to a fraction. No memory is kept per connection.
+  perMessageDeflate: { threshold: 1024, serverNoContextTakeover: true, clientNoContextTakeover: true, concurrencyLimit: 4 },
 });
+trustProxyAddress(server);
 
 // publicUrl: tunnel / public address reported by the launcher or the environment
 const net = { publicUrl: normalizePublicUrl(process.env.PUBLIC_URL || process.env.RENDER_EXTERNAL_URL || '') };
@@ -52,6 +67,8 @@ const clubs = createClubs({ firstCode: FIRST_CLUB_CODE, dataDir: DATA_DIR, io, a
 // Cross-device CORS & fresh API responses (prevents stale Safari/WebView caches)
 app.use((req, res, next) => {
   res.setHeader('Access-Control-Allow-Origin', '*');
+  res.setHeader('X-Content-Type-Options', 'nosniff');
+  res.setHeader('X-Frame-Options', 'SAMEORIGIN');
   res.setHeader('Access-Control-Allow-Methods', 'GET, POST, PUT, DELETE, OPTIONS');
   res.setHeader('Access-Control-Allow-Headers', 'Content-Type, Authorization, x-admin-token');
   if (req.method === 'OPTIONS') return res.sendStatus(204);
@@ -98,6 +115,11 @@ async function handleGracefulShutdown(signal) {
 
 process.on('SIGTERM', () => handleGracefulShutdown('SIGTERM'));
 process.on('SIGINT', () => handleGracefulShutdown('SIGINT'));
+
+server.on('error', (err) => {
+  console.error('[SYS] Sunucu başlatılamadı:', err.message);
+  process.exit(1);
+});
 
 server.listen(PORT, '0.0.0.0', () => {
   const lanIps = getLocalLanIPs();

@@ -4,7 +4,7 @@
   "description": "OKZAR: canlı okçuluk müsabaka, antrenman, düello ve sıralama sistemi",
   "main": "server.js",
   "scripts": {
-    "start": "node server.js",
+    "start": "node --max-old-space-size=400 server.js",
     "online": "node scripts/launch-online.js",
     "dev": "node --watch server.js",
     "test": "node scripts/load-test.js",
@@ -37,12 +37,14 @@
     "test:phones": "node scripts/old-phone-test.js",
     "test:push": "node scripts/push-test.js",
     "test:erasure": "node scripts/erasure-test.js",
-    "test:restart": "node scripts/restart-test.js"
+    "test:restart": "node scripts/restart-test.js",
+    "test:abuse": "node scripts/abuse-test.js"
   },
   "engines": {
     "node": ">=18.0.0"
   },
   "dependencies": {
+    "compression": "^1.8.2",
     "express": "^4.21.2",
     "pg": "^8.23.1",
     "qrcode": "^1.5.4",
