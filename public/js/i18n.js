@@ -1,5 +1,5 @@
 /* ==========================================================================
-   Dil seçeneği. Uygulamanın dili Türkçedir; İngilizce seçilince ekrana gelen
+   Dil seçeneği. Uygulamanın dili Türkçedir; dil İngilizceyse ekrana gelen
    Türkçe metinler lang-en.js sözlüğünden çevrilir. Yeni metin ekleyince
    `node scripts/i18n-scan.js` eksik çevirileri listeler.
    Kişilerin yazdığı metinler translate="no" ile çevirinin dışında tutulur.
@@ -13,12 +13,14 @@
   const ATTRS = ['placeholder', 'title', 'aria-label', 'alt', 'label'];
   const CACHE_MAX = 6000;
 
-  let lang = 'tr';
+  // Elle seçilen dil kalır; seçmeyende telefonun dili İngilizceyse İngilizce açılır
+  let chosen = null;
   try {
-    if (localStorage.getItem(KEY) === 'en') lang = 'en';
+    chosen = localStorage.getItem(KEY);
   } catch {
     // gizli sekmede depolama kapalı olabilir
   }
+  const lang = LANGS[chosen] ? chosen : /^en\b/i.test(navigator.language || '') ? 'en' : 'tr';
 
   function setLang(next) {
     if (next === lang || !LANGS[next]) return;

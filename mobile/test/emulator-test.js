@@ -143,6 +143,14 @@ function soloState() {
 }
 const soloEnds = () => Object.values(soloState().athletes).find((a) => a.name === 'Deniz Demir')?.ends.length || 0;
 
+/** Emülatörün dili İngilizce: kaydı silinmiş uygulama da İngilizce açılmalı. Adımlar Türkçe seçilerek sürer. */
+async function chooseTurkish() {
+  const isLang = (lang) => () => page.eval((l) => document.documentElement.lang === l && Boolean(document.querySelector('#club-gate [data-lang-switch] button')), lang);
+  await until('İngilizce telefonda İngilizce açılış', isLang('en'));
+  await page.eval(() => document.querySelector('#club-gate [data-lang-switch] button[lang="tr"]').click());
+  await until('elle seçilen Türkçe', isLang('tr'));
+}
+
 async function soloUse() {
   await click('[data-solo]');
   await until('bireysel menü', () => page.eval(() => document.documentElement.classList.contains('solo') && Boolean(document.querySelector('[data-menu="training"]')?.getClientRects().length)));
@@ -221,6 +229,7 @@ async function soloUse() {
   shell('pm', 'clear', PKG);
   launch();
   page = await connect();
+  await chooseTurkish(); // silme, dil seçimini de sildi
 }
 
 async function run() {
@@ -231,6 +240,8 @@ async function run() {
   adb('reverse', `tcp:${PORT}`, `tcp:${PORT}`);
   launch();
   page = await connect();
+  await chooseTurkish();
+  console.log('✅ 0. Telefonun dilinde açılış ve elle dil seçimi');
   await soloUse();
 
   await until('kulüp kodu ekranı', () => visible('#club-code'));
@@ -327,7 +338,7 @@ async function run() {
   // Duvardaki karekod bu sürüme yabancıdır: okunur ama açılmaz
   await click('#club-gate [data-scan-qr]');
   await allowCamera();
-  await until('mağaza sürümü karekod okur', async () => (await pageText()).includes('Bu bir OKZAR karekodu değil.'), 60000);
+  await until('mağaza sürümü karekod okur', async () => (await pageText()).includes('This is not an OKZAR QR code.'), 60000);
   assert.ok(!/pkgFlags=\[[^\]]*DEBUGGABLE/.test(shell('dumpsys', 'package', PKG)), 'Mağaza sürümünde hata ayıklama kapalı olmalı');
   console.log('✅ 6. Mağaza sürümü açılıyor ve karekod okuyor');
 }
