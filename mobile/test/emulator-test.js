@@ -143,6 +143,14 @@ function soloState() {
 }
 const soloEnds = () => Object.values(soloState().athletes).find((a) => a.name === 'Deniz Demir')?.ends.length || 0;
 
+/** Emülatörün dili İngilizce: kaydı silinmiş uygulama da İngilizce açılmalı. Adımlar Türkçe seçilerek sürer. */
+async function chooseTurkish() {
+  const isLang = (lang) => () => page.eval((l) => document.documentElement.lang === l && Boolean(document.querySelector('#club-gate [data-lang-switch] button')), lang);
+  await until('İngilizce telefonda İngilizce açılış', isLang('en'));
+  await page.eval(() => document.querySelector('#club-gate [data-lang-switch] button[lang="tr"]').click());
+  await until('elle seçilen Türkçe', isLang('tr'));
+}
+
 async function soloUse() {
   await click('[data-solo]');
   await until('bireysel menü', () => page.eval(() => document.documentElement.classList.contains('solo') && Boolean(document.querySelector('[data-menu="training"]')?.getClientRects().length)));
@@ -221,6 +229,7 @@ async function soloUse() {
   shell('pm', 'clear', PKG);
   launch();
   page = await connect();
+  await chooseTurkish(); // silme, dil seçimini de sildi
 }
 
 async function run() {
@@ -231,11 +240,7 @@ async function run() {
   adb('reverse', `tcp:${PORT}`, `tcp:${PORT}`);
   launch();
   page = await connect();
-  // Emülatörün dili İngilizce: uygulama da İngilizce açılmalı. Sonraki adımlar Türkçe seçilerek sürer.
-  const isLang = (lang) => () => page.eval((l) => document.documentElement.lang === l && Boolean(document.querySelector('#club-gate [data-lang-switch] button')), lang);
-  await until('İngilizce telefonda İngilizce açılış', isLang('en'));
-  await page.eval(() => document.querySelector('#club-gate [data-lang-switch] button[lang="tr"]').click());
-  await until('elle seçilen Türkçe', isLang('tr'));
+  await chooseTurkish();
   console.log('✅ 0. Telefonun dilinde açılış ve elle dil seçimi');
   await soloUse();
 
